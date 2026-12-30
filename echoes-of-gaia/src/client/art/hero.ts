@@ -199,10 +199,10 @@ function swordPose(a: Anim, k: number): Pose {
 
 const STEEL = mat('#5d6f8c #93a8c2 #cfdeec #ffffff'), GOLD = mat('#8f5a2c #cf9238 #ffcf5e #fff0a8');
 const MAGIC = mat('#b8a8ff #dcd4ff #ffffff', { glow: true });
-const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-const mid = (a: V3, b: V3, push: V3): V3 => [(a[0] + b[0]) / 2 + push[0], (a[1] + b[1]) / 2 + push[1], (a[2] + b[2]) / 2 + push[2]];
+export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+export const mid = (a: V3, b: V3, push: V3): V3 => [(a[0] + b[0]) / 2 + push[0], (a[1] + b[1]) / 2 + push[1], (a[2] + b[2]) / 2 + push[2]];
 /** People stand this much taller than the joint tables say. */
-const TALL = 1.1, tall = (p: V3): V3 => [p[0], p[1], 1.6 + (p[2] - 1.6) * TALL];
+export const TALL = 1.1, tall = (p: V3): V3 => [p[0], p[1], 1.6 + (p[2] - 1.6) * TALL];
 /** Builds one frame. arm: the weapon, and hundreds for its rarity. fine: pixels to a pixel, for larger pictures in menus. */
 export function sculptHero(look: Look, a: Anim, k: number, yaw: number, arm = 0, fine = 1): Sculpt {
   const w = arm % 100, q = pose(a, k, w, look.cls), N = HERO.cell * fine, g = new Sculpt(N, N, N / 2, HERO.foot * fine, 0.36, fine).face(yaw).zoom(look.size), { legs: LG, boot: B, skin: S, wide: W } = look, hip = tall(q.hip);

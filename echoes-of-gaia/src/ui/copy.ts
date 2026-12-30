@@ -101,3 +101,6 @@ export const TREE_TEXT = {
 export const PLACES = ['First', 'Second', 'Third'] as const;
 export const SECRET = (n: number, of: number) => n ? ` ${n} of ${of} secrets found.` : '';
 export const HERO_LIMIT = 'You have six heroes here. Erase one to make room for another.';
+/** Villagers. */
+export const TALK = { next: 'Next', skip: 'Skip', bye: 'Goodbye', to: (n: string) => 'Talk to ' + n, short: 'Talk' };
+export const SHOP = { of: (n: string) => n.split(' ')[0] + "'s stall", today: 'Only today', always: 'Always here', sold: 'Sold', same: 'No change in your numbers', empty: 'If you wear it', against: (n: string) => `Instead of ${n}`, have: (n: number) => `You have ${n}.`, charm: (lv: number) => `For wild creatures up to level ${lv}.`, stuff: ['For forging and trade.', 'For better forging.', 'For the best pieces.'] };

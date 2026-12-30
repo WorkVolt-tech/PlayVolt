@@ -12,7 +12,8 @@ export interface Checkpoint { v: 1; clock: number; players: { token: string; id:
 export interface JoinOptions { resume?: string; /** Use this name for the seat instead of making one up. */ token?: string; /** A hero from another room: starts at their own waystone, and the clock here stays as it is. */ visit?: boolean; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save; /** Solo only: everything unlocked, nothing kept. */ practice?: boolean }
 
 export class Room {
-  readonly seed: number; readonly sim: Sim; clock = START_CLOCK;
+  readonly seed: number; readonly sim: Sim;
+  get clock() { return this.sim.clock; } set clock(n: number) { this.sim.clock = n; }
   readonly seats = new Map<number, Seat>(); readonly gone = new Map<string, { p: Player; until: number }>();
   private makeToken: () => string;
   constructor(seed: number, makeToken: () => string) { this.seed = seed; this.makeToken = makeToken; this.sim = new Sim(new World(seed)); this.sim.era = Math.floor(Math.random() * 1e6); }

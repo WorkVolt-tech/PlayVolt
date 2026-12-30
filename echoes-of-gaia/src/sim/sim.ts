@@ -6,7 +6,7 @@ import { AFTER, AID, BACK, BASH, BTN, DT, HZ, PARRY, RELAY, SLIDE, WAKE, become,
 import { MASTERY, addEcho, addMastery, addXp, awake, born, dress, equip, grow, growth, killXp, learn, practiceBuild, prune, rank, respec, setSlot, statsOf, strip, uproot, wear, xpFrom, type Build } from './progress.ts';
 import { BLOOM, CAST, HEAT, HIDE, HOLD, KINDS, SKILLS, SPRING, WARD_TIME, affinity, bloom, briar, cinder, natural, ring, shard, tow, ward, wisp, wisps } from './skills.ts';
 import { BLEED, LANTERN, ULT, WEAPONS, weaponAt, type Charged, type Move, type Weapon } from './weapons.ts'; import type { Rule } from './tree.ts';
-import { CLASSES } from './classes.ts'; import { ARMOUR, BAG, BETTER, CHARM0, CHEST, DRILL, DROP, FORGE, GEM0, GEMS, MOST, SADDLE, STRAYS, STUFF, affords, baseOfWeapon, canForge, find, forge, improveCost, make, pay, renewCost, reroll, rerollCost, salvaged, socketsMost, stuffFrom, type Cost, type Item } from './items.ts'; import { newBeast, stepBeast, type Beast, type Pack } from './beasts.ts'; import { CHARMS, COATS, FALL, FLEE, KEEP, KNEEL, STABLE, TAME_RANGE, charmUsed, isKin, isRare, learned, newPet, petAtk, petBond, petDef, petHp, petName, raise, tameChance, type Pet } from './kin.ts'; import { BOAR, HERD, MOUNTS, SADDLE_COST, charmOn, luckOf, newSteed } from './mounts.ts'; import { GRID, bolt, herdAt, newWild, stepWild, type Spot, type Wild } from './herds.ts'; import { CHUNK, inTown, waystoneAt, type World } from './world.ts';
+import { CLASSES } from './classes.ts'; import { ARMOUR, BAG, BETTER, CHARM0, CHEST, DRILL, DROP, FORGE, GEM0, GEMS, MOST, SADDLE, STRAYS, STUFF, affords, baseOfWeapon, canForge, find, forge, improveCost, make, pay, renewCost, reroll, rerollCost, salvaged, socketsMost, stuffFrom, type Cost, type Item } from './items.ts'; import { newBeast, stepBeast, type Beast, type Pack } from './beasts.ts'; import { CHARMS, COATS, FALL, FLEE, KEEP, KNEEL, STABLE, TAME_RANGE, charmUsed, isKin, isRare, learned, newPet, petAtk, petBond, petDef, petHp, petName, raise, tameChance, type Pet } from './kin.ts'; import { BOAR, HERD, MOUNTS, SADDLE_COST, charmOn, luckOf, newSteed } from './mounts.ts'; import { GRID, bolt, herdAt, newWild, stepWild, type Spot, type Wild } from './herds.ts'; import { CHUNK, inTown, waystoneAt, type World } from './world.ts'; import { FOLK, TALK, folkAt, waresOf } from './folk.ts'; import { START_CLOCK, dayAt } from './time.ts'; import { bought, soldOut } from './story.ts';
 export type EvKind = 'hit' | 'hurt' | 'block' | 'parry' | 'break' | 'kill' | 'mastery' | 'level' | 'echo' | 'awake' | 'down' | 'up' | 'found' | 'way' | 'alert' | 'daze' | 'freeze' | 'crash' | 'land' | 'pop' | 'cast' | 'blast' | 'heal' | 'ward' | 'spring' | 'loot' | 'stuff' | 'full' | 'made' | 'kneel' | 'tamed' | 'shy' | 'felled' | 'lost' | 'grown' | 'steed' | 'startle' | 'shove';
 /** n is an amount or an index, by the player who caused it, r a radius, el an element, weak: 1 when a creature minds that more, -1 when it minds it less, -2 when it does not mind at all. */
 export interface Ev { k: EvKind; x: number; y: number; n: number; by: number; crit?: boolean; r?: number; el?: number; weak?: 1 | -1 | -2 }
@@ -44,12 +44,14 @@ const haven = (x: number, y: number) => LANDMARKS.some(l => Math.hypot(l.x - x, 
 export type PetChange = { c: 'charm'; tier: number } | { c: 'side' | 'free'; id: number } | { c: 'name'; id: number; name: string };
 /** Animals to ride. id names one of ours. */
 export type SteedChange = { c: 'saddle' } | { c: 'mount' | 'loose'; id: number } | { c: 'call'; id: number; name: string };
-export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; cls: number; style: number; tone: number } | { c: 'dress'; style: number; tone: number } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' } | GearChange | PetChange | SteedChange;
+export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; cls: number; style: number; tone: number } | { c: 'dress'; style: number; tone: number } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' } | GearChange | PetChange | SteedChange | FolkChange;
+/** Villagers. n: place among today's wares. day: as the buyer saw it, since wares change overnight. */
+export type FolkChange = { c: 'talk'; who: number } | { c: 'buy'; who: number; n: number; day: number };
 /** Gear and crafting. id names an item, at a place it is worn or a socket. */
 export type GearChange = { c: 'wear'; id: number; hand?: number } | { c: 'strip'; at: number } | { c: 'bare'; on: boolean } | { c: 'keep'; id: number } | { c: 'salvage'; ids: number[] } | { c: 'stash' | 'fetch' | 'improve' | 'renew' | 'reroll' | 'drill'; id: number } | { c: 'forge'; base: number; grade: number } | { c: 'set'; id: number; at: number; gem: number } | { c: 'fuse'; gem: number };
 
 export class Sim implements Mind, Pack {
-  readonly world: World; tick = 0; players = new Map<number, Player>(); enemies = new Map<string, Enemy>(); orbs = new Map<number, Orb>(); bolts = new Map<number, Bolt>(); drops = new Map<number, Drop>(); dead = new Map<string, number>(); events: Ev[] = [];
+  readonly world: World; /** Seconds since the island's first midnight. */ clock = START_CLOCK; tick = 0; players = new Map<number, Player>(); enemies = new Map<string, Enemy>(); orbs = new Map<number, Orb>(); bolts = new Map<number, Bolt>(); drops = new Map<number, Drop>(); dead = new Map<string, number>(); events: Ev[] = [];
   /** How far in the past each player sees everyone else, in ticks. Set by the room. */ lag = new Map<number, number>();
   /** Practice: every creature has this level, and nothing is earned. */ practice = 0;
   /** Kindred on their knees, companions by whose they are, and which creatures are kindred at present. */ kneeling = new Map<string, Kneel>(); beasts = new Map<number, Beast>(); era = 0; /** Wild animals, where their herds belong, and those that are gone for a while. */ wilds = new Map<string, Wild>(); private herds = new Map<string, Spot[]>(); private away = new Map<string, number>(); private struckBy = new Map<number, [id: string, tick: number]>();
@@ -112,7 +114,7 @@ export class Sim implements Mind, Pack {
   }
   /** Learning, quick slots, weapons and starting the skills over. Every request is checked against the rules here. */
   change(id: number, c: Change): boolean {
-    const p = this.players.get(id); if (!p || p.act === 'down') return false; const g = this.gear(p, c) ?? this.kennel(p, c) ?? this.stall(p, c); if (g !== null) return g; let b: Build | null = null;
+    const p = this.players.get(id); if (!p || p.act === 'down') return false; const g = this.gear(p, c) ?? this.kennel(p, c) ?? this.stall(p, c) ?? this.speak(p, c); if (g !== null) return g; let b: Build | null = null;
     if (c.c === 'learn') b = learn(p.b, c.i); else if (c.c === 'slot') b = setSlot(p.b, c.slot, c.i); else if (c.c === 'equip') { if (this.fighting(p)) return false; b = equip(p.b, c.hand, c.weapon); } else if (c.c === 'grow') b = grow(p.b, c.path);
     else if (c.c === 'born') { b = born(this.practice ? { ...p.b, k: -1, n: [] } : p.b, c.cls, c.style, c.tone); if (b) { become(p, b); p.hp = p.maxHp; p.mp = p.maxMp; if (this.practice) this.stock(p); } }
     else if (this.practice || waystoneNear(p.x, p.y) >= 0) b = c.c === 'respec' ? respec(p.b) : c.c === 'uproot' ? uproot(p.b) : c.c === 'prune' ? prune(p.b, c.id) : c.c === 'dress' ? dress(p.b, c.style, c.tone) : null;
@@ -377,6 +379,16 @@ export class Sim implements Mind, Pack {
     if (!town || p.fall || this.fighting(p)) return false;
     if (c.c === 'free') { p.pets = p.pets.filter(o => o !== q); if (p.side === q!.i) p.side = p.vigor = 0; return true; }
     if (p.side === c.id || (!c.id && p.pets.length > STABLE)) return false; p.side = c.id; p.vigor = q ? petHp(q) : 0; return true;
+  }
+  // ---- villagers
+  /** Who each player is talking to, and where they stood when it began. The villager may have to walk on for others, so that spot is what counts. */ private chats = new Map<number, { who: number; x: number; y: number }>();
+  /** Null when this is not about villagers. */
+  private speak(p: Player, c: Change): boolean | null {
+    if (c.c === 'talk') { if (!Number.isInteger(c.who) || !FOLK[c.who] || p.act !== 'idle') return false; const q = folkAt(c.who, this.clock); if (Math.hypot(q.x - p.x, q.y - p.y) > TALK + 0.8) return false; this.chats.set(p.id, { who: c.who, x: p.x, y: p.y }); if (!(p.story.met & 1 << c.who)) p.story = { ...p.story, met: p.story.met | 1 << c.who }; return true; }
+    if (c.c !== 'buy') return null; const day = dayAt(this.clock), at = this.chats.get(p.id); if (!at || at.who !== c.who || c.day !== day || Math.hypot(at.x - p.x, at.y - p.y) > 2) return false;
+    const w = waresOf(c.who, day, p.b.k, p.b.lv)[c.n]; if (!w || soldOut(p.story, day, w.key) || !affords(p.mats, w.cost)) return false;
+    if ('item' in w) { if (!this.give(p, w.item)) return false; p.mats = pay(p.mats, w.cost); } else { if (p.mats[w.at] + w.n > MOST) return false; p.mats = pay(p.mats, w.cost).map((n, i) => i === w.at ? n + w.n : n); }
+    if (w.key) p.story = bought(p.story, day, w.key); return true;
   }
   // ---- animals to ride
   /** A boar at a gallop throws ordinary creatures aside. It does no harm, and big ones stand firm. */

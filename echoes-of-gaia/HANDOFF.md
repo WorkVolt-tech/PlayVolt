@@ -4,11 +4,11 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-7-gear`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-8-story`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-7-gear` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-8-story` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -25,8 +25,9 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
    - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (branch `echoes-of-gaia/classes`, included here).
    - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (branch `echoes-of-gaia/signatures`, included here).
-7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: built and tested on this machine; (3) mounts: built and tested on this machine.
-8. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
+7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: built and tested on this machine; (3) mounts: built and tested on this machine (branch `echoes-of-gaia/step-7-gear`, included here).
+8. **Quests, NPCs and story.** Approved on 30 December 2026 in three parts, each with an updated preview: (1) villagers, conversations and merchants: built and tested on this machine; (2) quests, the journal and chapter 1: outstanding; (3) chapters 2 to 5, side quests, class quests and task boards: outstanding.
+9. and 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
 
@@ -161,6 +162,17 @@ Approved by the owner on 30 December 2026.
 - Attacking, blocking, casting or a heavy hit gets the rider off, so fights stay on foot. The companion keeps up, also in water, and creatures ignore it meanwhile. Nobody can get off in the water; a save made there puts the hero back on the shore.
 - Rules in `src/sim/mounts.ts`, `src/sim/herds.ts` and `stepPlayer`; drawing in `src/client/art/mounts.ts`; page in `src/ui/Beasts.tsx`. Save version 8, protocol 7.
 
+## What the story branch adds (`echoes-of-gaia/step-8-story`)
+
+Approved by the owner on 30 December 2026.
+
+### Part 1: villagers, conversations and merchants
+
+- **Thirteen villagers** at Hearthhome, Old Mill Ford, Amberfall, Snowmelt Shrine, Lanternmoss and Gullrest, each with their own figure, voice and daily round. Where someone is follows from the shared clock alone (`folkAt` in `src/sim/folk.ts`), so it costs no traffic.
+- **Conversations** with a portrait, always skippable, by keyboard, touch and controller. The world waits in solo and never in a room. Six of them have a remark for each class.
+- **Five merchants** trade in scraps, amber and starmetal. There is no money. Their pieces suit whoever asks and change every island day (12 minutes). Swapping materials round in a circle always loses.
+- Rules in `src/sim/folk.ts`, `story.ts` and `time.ts`; words in `src/tale/folk.ts`; drawing in `src/client/art/folk.ts`; panels in `src/ui/Talk.tsx`. Save version 9, protocol 8.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
 - Rules, world, netcode, screen logic and art: 167 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
@@ -173,6 +185,7 @@ Approved by the owner on 30 December 2026.
 - Real Chromium (`gear` part): picking a find up, wearing it and seeing it, hiding headgear, forging, improving, joining gems, chest, salvaging, saving, and every gear page at five sizes.
 - `tests/kin.test.ts` and the Chromium `beasts` part: odds, taming, refusal, failing, following, fighting, falling, help by owner and friend, loss, disconnecting, stable limits, forged requests, saving, and the page at five sizes. A bot that stands still while its companion fights takes heavy damage.
 - `tests/mounts.test.ts` and the Chromium `mounts` part: herds, shyness, charms, saddle, speeds, ledges, water, shoving, being thrown, exact prediction while riding under delay, friends seeing the animal, saving, forged requests, keyboard, touch, simulated gamepad (`pad` part) and the page at five sizes.
+- `tests/folk.test.ts` and the Chromium `folk` part: free paths and reachable places at every hour, stalls, prices, forged and late requests, saving, talking by keyboard and touch, and every panel at four sizes.
 - Bot fights with ordinary gear win 16 of 16 with every weapon at levels 1, 25 and 50. The best gear adds 11 to 28% health and 27 to 48% damage.
 - Real Chromium (`hero` part): creation at five sizes, refresh before and after choosing, several heroes, erasing one, and the tree by finger, pinch, keyboard and simulated gamepad.
 - One hero frame takes about 1 ms to draw on this machine. A full sheet is 672 frames and about 19 MB, and at most seven or so are kept.
@@ -196,7 +209,8 @@ Approved by the owner on 30 December 2026.
 4. Owner's feel for the six moves and combos, the three new weapons (spirit lantern, hex cards, frost bell), each class's tree, and how often creatures resist.
 5. Owner's feel for taming: how often hearts appear, how often charms fail, how much a companion helps.
 6. Owner's feel for mounts: speeds, how often animals are met, how shy the stag is.
-7. Step 8: quests, characters and story.
+7. Owner's feel for the villagers: looks, voices, prices.
+8. Step 8, parts 2 and 3.
 
 ## Known limits and risks
 

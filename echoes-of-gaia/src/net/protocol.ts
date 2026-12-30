@@ -1,7 +1,7 @@
 import type { Change, Ev, Mood } from '../sim/sim.ts'; import type { Act, Player } from '../sim/player.ts'; import type { Build } from '../sim/progress.ts'; import type { BeastMood } from '../sim/beasts.ts'; import type { WildMood } from '../sim/herds.ts';
 export const SNAP_EVERY = 3, VIEW = 22, CAPACITY = 4;         // 20 snapshots a second; events and enemies within VIEW tiles
 /** Raise this whenever a message or a rule both sides run changes. An older client is asked to reload. */
-export const PROTOCOL = 7;
+export const PROTOCOL = 8;
 export const HOLD_SECONDS = 300;                              // a locked phone or lost connection keeps its seat this long
 /** id, name, x, y, fx, fy, gait, act, t, combo, hp, max hp, aid, weapon in hand (armOf), spell being cast, level, 1 warded and 2 in the air, class, colours and gear (lookOf), what they ride (rideLook) */
 export type PeerRow = [number, string, number, number, number, number, 0 | 1 | 2, Act, number, number, number, number, number, number, number, number, number, number, number];
@@ -30,5 +30,4 @@ export type Up = { t: 'join'; v: number; name: string; /** Our hero's key, from 
 export type Gone = 'full' | 'missing' | 'replaced' | 'idle' | 'old';
 /** Server to client. */
 export type Down = Snap | { t: 'seat'; id: number; /** Names our hero on the server. Whoever holds it plays that hero, so it is never shown to others. */ token: string; seed: number } | { t: 'gone'; why: Gone };
-export const DAY = 720;                                       // seconds in one in-game day
-export const START_CLOCK = DAY * 9 / 24;                      // journeys begin at nine in the morning
+export { DAY, START_CLOCK } from '../sim/time.ts';

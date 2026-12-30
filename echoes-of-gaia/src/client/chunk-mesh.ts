@@ -105,14 +105,14 @@ interface Dress { x: number; y: number; detail: number }
 const SWAY: Partial<Record<Prop['kind'], number>> = { tree: 0.07, bush: 0.05, flower: 0.06, grass: 0.06 };
 /** Which drawing in the atlas shows a prop. */
 export function pictureOf(p: Prop, biome: string): string {
-  switch (p.kind) { case 'tree': return `tree-${biome}-${p.v % 3}`; case 'rock': return (biome === 'frost' ? 'ice-' : 'rock-') + p.v; case 'bush': case 'flower': case 'grass': return `${p.kind}-${biome}-${p.v & 1}`; case 'pillar': return 'pillar-' + p.v; default: return p.kind; }
+  switch (p.kind) { case 'tree': return `tree-${biome}-${p.v % 3}`; case 'rock': return (biome === 'frost' ? 'ice-' : 'rock-') + p.v; case 'bush': case 'flower': case 'grass': return `${p.kind}-${biome}-${p.v & 1}`; case 'pillar': case 'stall': return p.kind + '-' + p.v; default: return p.kind; }
 }
 function billboards(w: World, props: (Prop | Dress)[], kit: Kit) {
   const pos: number[] = [], normal: number[] = [], uv: number[] = [], color: number[] = [], sway: number[] = [], flick: number[] = [], idx: number[] = [], { box, w: W, h: H } = kit.atlas;
   for (const p of props) {
     const t = w.tileAt(p.x, p.y), kind = 'kind' in p ? p.kind : null, tree = kind === 'tree', y = t.level * STEP - (tree ? 0.1 : 0.04);
     const [bx, by, bw, bh, frames] = box['kind' in p ? pictureOf(p, t.biome) : `detail-${t.biome}-${p.detail}`], s = tree ? 0.8 + hash(2, p.x * 9, p.y * 9) * 0.28 : 1, hw = bw / 2 / PX * s, h = bh / PX * s * TALL, b = pos.length / 3, foot = (tree ? 5 : 4) / PX * s * TALL;
-    const f = kind !== 'pillar' && kind !== 'fire' && hash(8, p.x * 5, p.y * 5) > 0.5 && kind !== 'waystone', u0 = (f ? bx + bw : bx) / W, u1 = (f ? bx : bx + bw) / W;   // half of the plants are mirrored
+    const f = kind !== 'pillar' && kind !== 'fire' && kind !== 'stall' && hash(8, p.x * 5, p.y * 5) > 0.5 && kind !== 'waystone', u0 = (f ? bx + bw : bx) / W, u1 = (f ? bx : bx + bw) / W;   // half of the plants are mirrored
     pos.push(p.x - hw, y + h - foot, p.y, p.x + hw, y + h - foot, p.y, p.x + hw, y - foot, p.y, p.x - hw, y - foot, p.y);
     uv.push(u0, 1 - by / H, u1, 1 - by / H, u1, 1 - (by + bh) / H, u0, 1 - (by + bh) / H);
     const bright = 0.92 + hash(4, p.x * 7, p.y * 7) * 0.14, bend = kind ? SWAY[kind] : 0;

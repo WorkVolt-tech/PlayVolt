@@ -1,14 +1,14 @@
 // Deterministic world. Any chunk can be built from the seed and atlas alone, in any order, on
 // the server or a client. Nothing here knows about rendering.
 import { COAST, LANDMARKS, REGIONS, ROADS, WORLD_HALF, type Biome } from './atlas.ts';
-import { clamp01, hash, noise, smooth } from './noise.ts';
+import { clamp01, hash, noise, smooth } from './noise.ts'; import { STALLS } from './folk.ts';
 export const CHUNK = 16;            // tiles per chunk side; 1 tile = 1 unit
 export const STEP = 0.5;            // height of one terrain level
 export const WATER = 0.3;           // water surface height
 export const TERRACE = 3;           // levels between plateaus: too tall to walk, short enough to hop down
 const ROAD_HALF = 1.9;
 
-export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone' | 'log' | 'spring' | 'anvil' | 'chest' | 'pen';
+export type PropKind = 'tree' | 'rock' | 'bush' | 'flower' | 'grass' | 'lantern' | 'fire' | 'house' | 'tent' | 'tower' | 'pillar' | 'waystone' | 'log' | 'spring' | 'anvil' | 'chest' | 'pen' | 'stall';
 /** How a body is moving. A slide fits under what is low; the air carries it over everything a person could see across. */
 export const PASS = { walk: 0, slide: 1, air: 2 } as const; export type Pass = 0 | 1 | 2;
 /** r: round collider. hx/hy: box collider half extents. Neither: walk-through. low: the least way of moving that gets past it, or none. */
@@ -42,10 +42,10 @@ const LAYOUT: Record<string, Prop[]> = {
 export const waystoneAt = (i: number) => { const l = LANDMARKS[i]; return l.kind === 'town' ? { x: l.x + 0.5, y: l.y - 7.5 } : l.kind === 'camp' ? { x: l.x + 0.2, y: l.y - 4.6 } : { x: l.x, y: l.y - 1 }; };
 /** Safe standing spot just south of a waystone. Four seats spread out so players never overlap. */
 export const arrivalAt = (i: number, seat = 0) => { const w = waystoneAt(i); return { x: w.x + (seat % 4 - 1.5) * 0.8, y: w.y + 1.7 }; };
-const FIXED: Prop[] = LANDMARKS.flatMap((l, i) => [
+const FIXED: Prop[] = [...STALLS.map((s, v): Prop => ({ kind: 'stall', x: s.x, y: s.y, v, hx: 1.1, hy: 0.4 })), ...LANDMARKS.flatMap((l, i) => [
   ...LAYOUT[l.kind].map(p => ({ ...p, x: p.x + l.x, y: p.y + l.y })),
   ...(l.way && l.kind !== 'town' ? [{ ...waystone(0, 0), ...waystoneAt(i) }] : []),
-]);
+])];
 
 export class World {
   readonly seed: number; readonly maxCached: number;

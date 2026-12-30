@@ -73,3 +73,9 @@ export function compare(b: Build, it: Item): Diff[] {
 export function gain(b: Build, it: Item): number { if (!canWear(b.k, it)) return -1; const n = wear(b, it)?.b; if (!n) return -1; const all = (q: Build) => Math.log(statsOf(q).hp / taken(q)) + q.w.reduce((s, w) => s + Math.log(weaponWorth(q, w)), 0) / 3 + Math.log(statsOf(q).spell) * 0.3 + statsOf(q).mp / 1200 + statsOf(q).regen / 60 + (statsOf(q).run - 1); return all(n) - all(b); }
 /** What salvaging everything up to a rarity would take, and the scraps it gives. */
 export const clearance = (bag: readonly Item[], most: number) => { const out = bag.filter(q => q.r <= most && !q.k); return { ids: out.map(q => q.i), scraps: out.reduce((n, q) => n + SALVAGE[q.r][0], 0) }; };
+import { LINES } from '../tale/folk.ts'; import type { Story } from '../sim/story.ts';
+/** What someone opens with: an introduction the first time, then a greeting that changes with the day. */
+export function greeting(who: number, s: Story, cls: number, day: number, hour: number): string[] {
+  const L = LINES[who], own = cls >= 0 && L.cls ? [L.cls[cls]] : []; if (!(s.met >> who & 1)) return [...L.first, ...own]; if (hour >= 21 || hour < 5) return [L.night];
+  const all = [...L.hello, ...own]; return [all[(day * 2 + (hour >= 13 ? 1 : 0) + who) % all.length]];
+}

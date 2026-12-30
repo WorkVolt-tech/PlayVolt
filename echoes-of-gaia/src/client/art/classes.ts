@@ -3,9 +3,9 @@
 import { readLook } from '../../sim/classes.ts'; import { readWorn } from '../../sim/items.ts'; import { STUFFS, bootOf, drape, helm, vest, wears } from './gear.ts'; import { mat, rgb, type Mat, type RGB, type Sculpt, type V3 } from './sculpt.ts';
 export interface Look { cls: number; style: number; /** Overall size, and breadth on top of it. */ size: number; wide: number; skin: Mat; hair: Mat; /** Main and second cloth. */ main: Mat; second: Mat; metal: Mat; leather: Mat; legs: Mat; boot: Mat; /** Upper arm, forearm, hand. */ arm: Mat; fore: Mat; hand: Mat; eye: string; /** Gear worn: head, chest, cloak, hands, feet. make -1: nothing. */ worn: { make: number; r: number }[] }
 /** Five shades from one colour: shadows lean to violet, light to warm yellow. soft: how far from the middle they go. */
-const shades = (c: string, soft = 1): Mat => { const b = rgb(c), to = (t: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * k * soft)) as unknown as RGB, d: RGB = [38, 22, 70], l: RGB = [255, 244, 214]; return { ramp: [to(d, 0.6), to(d, 0.32), b, to(l, 0.26), to(l, 0.52)] }; };
-const flesh = (c: string): Mat => { const b = rgb(c), to = (t: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * k)) as unknown as RGB; return { ramp: [to([110, 40, 60], 0.5), to([150, 60, 66], 0.26), b, b, to([255, 240, 220], 0.35)] }; };
-const STEEL = mat('#343c58 #55658a #8194b6 #aec0d8 #e6eef8'), GOLD = mat('#7c4a2c #b87c34 #ecb54a #ffe08a #fff6c8'), BONE = mat('#8c7468 #c4ac94 #ecdcc0 #fff6e4 #ffffff'), WHITE = mat('#8c86a8 #c0bcd4 #ece8f0 #ffffff #ffffff'), DARK = mat('#1c1626 #2a2236 #3c324a #52465e #6c5e78');
+export const shades = (c: string, soft = 1): Mat => { const b = rgb(c), to = (t: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * k * soft)) as unknown as RGB, d: RGB = [38, 22, 70], l: RGB = [255, 244, 214]; return { ramp: [to(d, 0.6), to(d, 0.32), b, to(l, 0.26), to(l, 0.52)] }; };
+export const flesh = (c: string): Mat => { const b = rgb(c), to = (t: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * k)) as unknown as RGB; return { ramp: [to([110, 40, 60], 0.5), to([150, 60, 66], 0.26), b, b, to([255, 240, 220], 0.35)] }; };
+export const STEEL = mat('#343c58 #55658a #8194b6 #aec0d8 #e6eef8'), GOLD = mat('#7c4a2c #b87c34 #ecb54a #ffe08a #fff6c8'), BONE = mat('#8c7468 #c4ac94 #ecdcc0 #fff6e4 #ffffff'), WHITE = mat('#8c86a8 #c0bcd4 #ece8f0 #ffffff #ffffff'), DARK = mat('#1c1626 #2a2236 #3c324a #52465e #6c5e78');
 type Row = [skin: string, hair: string, main: string, second: string, leather: string, eye: string];
 const BODY: { size: number; wide: number; tones: [Row, Row, Row, Row] }[] = [
   { size: 1, wide: 1, tones: [['#f6c49c', '#b8542c', '#3878c0', '#e0483c', '#8c5834', '#2c6cb0'], ['#c88858', '#2e2434', '#3c9468', '#f0b440', '#744830', '#3c7c48'], ['#8c5840', '#2c2028', '#c04848', '#f0e4cc', '#6c4434', '#6c4024'], ['#fcd8bc', '#ecc464', '#7c58b8', '#f08840', '#845034', '#5c4cac']] },
@@ -24,15 +24,15 @@ export function lookOf(n: number): Look {
 }
 /** Skin, hair and main cloth, for showing a choice of colours. */
 export const skinOf = (cls: number, tone: number) => { const r = BODY[cls].tones[tone]; return [r[0], r[1], r[2]] as const; };
-type Place = (s: number, f: number, z: number) => V3;
-const ring = (n: number, fn: (s: number, f: number, i: number) => void) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832; fn(Math.sin(a), Math.cos(a), i); } };
+export type Place = (s: number, f: number, z: number) => V3;
+export const ring = (n: number, fn: (s: number, f: number, i: number) => void) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832; fn(Math.sin(a), Math.cos(a), i); } };
 /** Cloth hanging from the shoulders. long: how far below the hips, flare: how wide there. */
-function cloak(g: Sculpt, up: Place, m: Mat, trail: number, long: number, flare: number, wide: number, edge?: Mat) {
+export function cloak(g: Sculpt, up: Place, m: Mat, trail: number, long: number, flare: number, wide: number, edge?: Mat) {
   const T = Math.min(0, trail), n = 4; g.next(); for (let i = -n; i <= n; i++) { const u = i / n, fold = i & 1 ? 0.5 : 0, mid = up(u * (5 + flare) * wide, -4.2 - fold + T * 0.35, 2 - long * 0.2); g.limb(up(u * 5.4 * wide, -2.6 + Math.abs(u) * 1.6, 9.4), mid, 1.7, 1.9, m).limb(mid, up(u * (5.4 + flare * 2) * wide, -4.8 - fold + T * 1.1, -long - T * 0.6), 1.9, 1.5, m); }
   if (edge) { g.next(); for (let i = -n * 2; i <= n * 2; i++) { const u = i / n / 2; g.ball(up(u * (5.4 + flare * 2) * wide, -4.9 + T * 1.1, -long - T * 0.6 - 0.6), 1.35, edge); } }
 }
 /** Skirts and coat tails round the hips. front: leaves the front open by this share. */
-function skirt(g: Sculpt, up: Place, m: Mat, trail: number, long: number, r0: number, r1: number, wide: number, open = 0, edge?: Mat) {
+export function skirt(g: Sculpt, up: Place, m: Mat, trail: number, long: number, r0: number, r1: number, wide: number, open = 0, edge?: Mat) {
   const n = 16; g.next(); ring(n, (s, f) => { if (f > 1 - open) return; g.limb(up(s * r0 * 0.7 * wide, f * r0 * 0.6, 2), up(s * r1 * wide, f * r1 * 0.86 + trail * 0.3 * (f < 0 ? 1 : 0.35), -long), 1.9, 1.5, m); });
   if (edge) { g.next(); ring(n * 2, (s, f) => { if (f > 1 - open) return; g.ball(up(s * (r1 + 0.25) * wide, f * (r1 + 0.25) * 0.86 + trail * 0.3 * (f < 0 ? 1 : 0.35), -long - 0.2), 1.25, edge); }); }
 }
