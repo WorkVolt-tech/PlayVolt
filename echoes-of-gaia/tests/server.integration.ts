@@ -1,15 +1,15 @@
 // Four independent WebSocket clients against the real Workers runtime, with injected latency and jitter.
 import { Miniflare } from 'miniflare'; import WebSocket from 'ws'; import { readFileSync } from 'node:fs';
-import { Prediction } from '../src/net/prediction.ts'; import { World } from '../src/sim/world.ts'; import type { Snap } from '../src/net/protocol.ts';
-const mf = new Miniflare({ modules: true, script: readFileSync(new URL('../dist-server/worker.js', import.meta.url), 'utf8'), compatibilityDate: '2026-07-30', durableObjects: { ROOMS: 'WildRoom' } });
-const url = (await mf.ready).toString(), sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), one = Number(process.argv[2] ?? 60), jitter = Number(process.argv[3] ?? 30), secs = 20;
+import { Prediction, type Full } from '../src/net/prediction.ts'; import { World } from '../src/sim/world.ts'; import { PROTOCOL, type Snap } from '../src/net/protocol.ts';
+const mf = new Miniflare({ modules: true, script: readFileSync(new URL('../dist-server/worker.js', import.meta.url), 'utf8'), compatibilityDate: '2026-07-30', durableObjects: { ROOMS: 'WildRoom', HEROES: 'WildHero' }, bindings: { STATS: '1' } });
+const url = (await mf.ready).toString(), sleep = (ms: number) => new Promise(r => setTimeout(r, ms)), one = Number(process.env.LAG ?? 60), jitter = Number(process.env.JITTER ?? 30), secs = 20;
 let bad = 0; const ok = (n: string, v: unknown, x: unknown = '') => { console.log(v ? 'PASS' : 'FAIL', n, x); if (!v) bad++; };
-interface C { ws: WebSocket; id: number; token: string; net?: Prediction; last?: Snap; gone?: string; closed: boolean; bytes: number; n: number; acks: number[]; sent: Map<number, number> }
+interface C { ws: WebSocket; id: number; token: string; net?: Prediction; last?: Full; gone?: string; closed: boolean; bytes: number; n: number; acks: number[]; sent: Map<number, number> }
 function client(code: string, name: string, token?: string): C {
-  const c: C = { ws: new WebSocket(url.replace('http', 'ws') + 'room?code=' + code), id: -1, token: '', closed: false, bytes: 0, n: 0, acks: [], sent: new Map() }, tail = { up: 0, down: 0 };
-  const lag = (d: 'up' | 'down', f: () => void) => { const at = tail[d] = Math.max(tail[d], performance.now() + one + Math.random() * jitter); setTimeout(f, at - performance.now()); };
-  c.ws.on('open', () => c.ws.send(JSON.stringify({ t: 'join', name, token }))); c.ws.on('close', () => c.closed = true); c.ws.on('error', () => c.closed = true);
-  c.ws.on('message', d => lag('down', () => { const m = JSON.parse(String(d)); if (m.t === 'seat') { c.id = m.id; c.token = m.token; c.net = new Prediction(new World(m.seed), b => { c.sent.set(b.at(-1)![0], performance.now()); lag('up', () => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ t: 'i', b })); }); }); } else if (m.t === 'gone') c.gone = m.why; else { c.bytes += String(d).length; c.n++; const s = c.sent.get(m.ack); if (s) { c.acks.push(performance.now() - s); c.sent.delete(m.ack); } c.net?.receive(m); c.last = m; } }));
+  const c: C = { ws: new WebSocket(url.replace('http', 'ws') + 'room?code=' + code), id: -1, token: '', closed: false, bytes: 0, n: 0, acks: [], sent: new Map() }, tail = { up: 0, down: 0 }, line = { up: [] as (() => void)[], down: [] as (() => void)[] };
+  const lag = (d: 'up' | 'down', f: () => void) => { const at = tail[d] = Math.max(tail[d], performance.now() + one + Math.random() * jitter); line[d].push(f); setTimeout(() => line[d].shift()!(), at - performance.now()); };   // in order, as a WebSocket delivers
+  c.ws.on('open', () => c.ws.send(JSON.stringify({ t: 'join', v: PROTOCOL, name, token }))); c.ws.on('close', () => c.closed = true); c.ws.on('error', () => c.closed = true);
+  c.ws.on('message', d => lag('down', () => { const m = JSON.parse(String(d)); if (m.t === 'seat') { c.id = m.id; c.token = m.token; c.net = new Prediction(new World(m.seed), b => { c.sent.set(b.at(-1)![0], performance.now()); lag('up', () => { if (c.ws.readyState === 1) c.ws.send(JSON.stringify({ t: 'i', b })); }); }); } else if (m.t === 'gone') c.gone = m.why; else { c.bytes += String(d).length; c.n++; const s = c.sent.get(m.ack); if (s) { c.acks.push(performance.now() - s); c.sent.delete(m.ack); } c.net?.receive(m); c.last = c.net?.snaps.at(-1); } }));
   return c;
 }
 const pct = (a: number[], p: number) => [...a].sort((x, y) => x - y)[Math.floor(a.length * p)] ?? 0, make = async () => ((await (await mf.dispatchFetch(url + 'new', { method: 'POST' })).json()) as { code: string }).code;

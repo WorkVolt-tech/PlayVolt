@@ -20,15 +20,23 @@ export const RULES = [
   'Blocking uses stamina. If it runs out, your guard breaks.',
   'Health returns slowly once you have been out of a fight for a while.',
   'In a room, stand beside a fallen friend and hold use to bring them back.',
+  'In a room, open the Room page to go straight to a friend, as long as neither of you is in a fight.',
   'Creatures never enter towns, camps, shrines, ruins or towers.',
 ];
+export const WEAK: [title: string, detail: string] = ['Weak connection', 'Waiting for the room to answer.'];
+export const COOP_KEPT = 'Your co-op hero is kept for this browser until you stay away for 90 days. No account needed.';
+export const placeHeld = (code: string) => `You still have a place in room ${code}. A hero can be in one room at a time.`;
+export const COOP_ERROR = { busy: 'Too many new rooms from this connection. Wait a minute and try again.', offline: 'Could not reach the co-op server. Check your connection and try again.' };
+export const cannotMeet = (name: string) => `You cannot go to ${name} right now. Wait until neither of you is in a fight.`;
 export const STATUS: Partial<Record<Status, [title: string, detail: string]>> = {
   connecting: ['Joining the room', 'This usually takes a second or two.'],
   reconnecting: ['Reconnecting', 'Your seat is saved. Trying again automatically.'],
-  lost: ['Connection lost', 'We could not reach the room. Your seat is kept for five minutes.'],
+  lost: ['Connection lost', 'We could not reach the room. Your hero is safe. Try again when you are back online.'],
   full: ['Room is full', 'Four players are already in this room.'],
-  missing: ['Room not found', 'Check the code. Rooms close five minutes after everyone leaves.'],
-  replaced: ['Playing somewhere else', 'This seat was opened in another tab or device.'],
+  missing: ['Room not found', 'Check the code. A room closes when everyone has left it, or after half an hour with nobody connected.'],
+  replaced: ['Playing somewhere else', 'Your hero was opened in another tab or room.'],
+  idle: ['You were away a while', 'Your hero left the island so nothing could happen to them. Nothing is lost.'],
+  old: ['There is a newer version', 'Reload the page to keep playing with your friends.'],
 };
 /** Why a skill cannot be raised yet. short: points still missing in that element. */
 export const refusalText = (why: Refusal, s: Skill, short: number) => ({ full: 'Highest rank', asleep: 'Asleep', depth: `${short} more ${short === 1 ? 'point' : 'points'} here first`, first: s.req ? `Learn ${SKILLS[skillAt(s.req)].name} first` : '', points: 'No points left' })[why];

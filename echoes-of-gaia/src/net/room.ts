@@ -2,12 +2,14 @@
 // Durable Object runs the same class for co-op. Clients send intent only, never results.
 import { BTN_MAX, HZ, become, newPlayer, type Input, type Player } from '../sim/player.ts';
 import { practiceBuild } from '../sim/progress.ts'; import { BOLTS, LAG_MAX, Sim, type Change, type Ev } from '../sim/sim.ts';
-import type { Build } from '../sim/progress.ts'; import { applySave, toSave, type Save } from '../sim/save.ts';
+import { applySave, readSave, toSave, type Save } from '../sim/save.ts';
 import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts';
 import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type EnemyRow, type Me, type OrbRow, type PeerRow, type Snap } from './protocol.ts';
 const r2 = (n: number) => Math.round(n * 100) / 100;
-interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number; /** The build this client already has. */ knows: Build | null }
-export interface JoinOptions { resume?: string; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save; /** Solo only: everything unlocked, nothing kept. */ practice?: boolean }
+interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number; /** Our character as this client last received it. */ knows: Partial<Player>; /** Tick of the last message, and of the last one in which the player did something. */ heard: number; moved: number }
+/** Everything needed to rebuild a room after the server restarts. Creatures are left out: they grow back. */
+export interface Checkpoint { v: 1; clock: number; players: { token: string; id: number; name: string; save: Save }[] }
+export interface JoinOptions { resume?: string; /** Use this name for the seat instead of making one up. */ token?: string; /** A hero from another room: starts at their own waystone, and the clock here stays as it is. */ visit?: boolean; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save; /** Solo only: everything unlocked, nothing kept. */ practice?: boolean }
 
 export class Room {
   readonly seed: number; readonly sim: Sim; clock = START_CLOCK;
@@ -19,12 +21,12 @@ export class Room {
     const old = opt.resume ? this.gone.get(opt.resume) : undefined; let id = 0;
     if (old) id = old.p.id; else while (this.seats.has(id) || [...this.gone.values()].some(g => g.p.id === id)) id++;
     if (id >= CAPACITY) return null;
-    const label = cleanName(name), token = old ? opt.resume! : this.makeToken();
-    const p = old?.p ?? (opt.save ? applySave(this.sim.world, id, label, opt.save) : newPlayer(id, label));
+    const label = cleanName(name), token = old ? opt.resume! : opt.token ?? this.makeToken();
+    const p = old?.p ?? (opt.save ? applySave(this.sim.world, id, label, opt.visit ? { ...opt.save, x: NaN, y: NaN } : opt.save) : newPlayer(id, label));
     if (opt.practice) { this.sim.practice = 40; become(p, practiceBuild()); p.hp = p.maxHp; p.mp = p.maxMp; p.found = p.ways = (1 << LANDMARKS.length) - 1; }
-    if (old) this.gone.delete(opt.resume!); else if (opt.save) this.clock = opt.save.clock;
+    if (old) this.gone.delete(opt.resume!); else if (opt.save && !opt.visit) this.clock = opt.save.clock;
     p.seq = -1; p.prev = 0; this.sim.players.set(id, p);
-    this.seats.set(id, { id, queue: [], last: { seq: -1, mx: 0, my: 0, btn: 0 }, credit: 0, over: 0, send, token, ev: [], nextCommand: 0, knows: null });
+    this.seats.set(id, { id, queue: [], last: { seq: -1, mx: 0, my: 0, btn: 0 }, credit: 0, over: 0, send, token, ev: [], nextCommand: 0, knows: {}, heard: this.sim.tick, moved: this.sim.tick });
     return { id, token };
   }
   /** Connection lost: hold the seat so the player can come back to it. */
@@ -34,21 +36,35 @@ export class Room {
   /** A new connection holding a live seat's token takes that seat over (a second tab, or a reconnect that beat the close event). */
   seatByToken(token: string) { for (const s of this.seats.values()) if (s.token === token) return s.id; return -1; }
 
+  /** Is there no place left? coming: players let in but not seated yet. */
+  full(coming = 0) { return this.seats.size + this.gone.size + coming >= CAPACITY; }
+  /** Takes a hero out for good, seated or away, and returns them as they were. */
+  release(token: string): Save | null { const id = this.seatByToken(token), p = id >= 0 ? this.sim.players.get(id) : this.gone.get(token)?.p; if (!p) return null; const s = toSave(p, this.clock); if (id >= 0) this.leave(id); this.gone.delete(token); return s; }
+  /** Everyone who has a place here, seated or away. */
+  heroes() { return [...[...this.seats.values()].map(s => ({ token: s.token, p: this.sim.players.get(s.id)! })), ...[...this.gone].map(([token, g]) => ({ token, p: g.p }))]; }
+  checkpoint(): Checkpoint { return { v: 1, clock: this.clock, players: this.heroes().map(({ token, p }) => ({ token, id: p.id, name: p.name, save: toSave(p, this.clock) })) }; }
+  /** Rebuilds a room with everyone away, so each player gets their own seat back as they reconnect. */
+  static restore(raw: unknown, seed: number, makeToken: () => string): Room | null {
+    const c = raw as Partial<Checkpoint> | null; if (!c || c.v !== 1 || !Array.isArray(c.players)) return null; const r = new Room(seed, makeToken); r.clock = typeof c.clock === 'number' && Number.isFinite(c.clock) ? c.clock : START_CLOCK;
+    for (const q of c.players) { const s = readSave(q.save); if (s && q.id >= 0 && q.id < CAPACITY) r.gone.set(q.token, { p: applySave(r.sim.world, q.id, cleanName(q.name), s), until: HOLD_SECONDS * HZ }); } return r;
+  }
+
   /** seen: the tick this player had on screen. It is clamped, and moves slowly, so it cannot be used to jump about in time. */
   input(id: number, batch: unknown, seen?: unknown) {
-    const s = this.seats.get(id); if (!s || !Array.isArray(batch) || batch.length > 12) return;
+    const s = this.seats.get(id); if (!s || !Array.isArray(batch) || batch.length > 12) return; s.heard = this.sim.tick;
     if (Number.isInteger(seen) && (seen as number) > 0) { const lag = Math.min(LAG_MAX, Math.max(0, this.sim.tick - (seen as number))), was = this.sim.lag.get(id); this.sim.lag.set(id, was === undefined ? lag : was + Math.sign(lag - was)); }
     for (const b of batch) {
       if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isInteger)) return;
       const [seq, mx, my, btn] = b as number[], top = s.queue.length ? s.queue[s.queue.length - 1].seq : s.last.seq;
       if (seq <= top || Math.abs(mx) > 100 || Math.abs(my) > 100 || btn < 0 || btn > BTN_MAX) continue;   // stale, duplicate or malformed
+      if (mx || my || btn) s.moved = this.sim.tick;
       if (s.queue.length < 30) s.queue.push({ seq, mx, my, btn });
     }
   }
   command(id: number, cmd: unknown): boolean {
     const s = this.seats.get(id); if (!s || !cmd || typeof cmd !== 'object' || this.sim.tick < s.nextCommand) return false;
-    const c = cmd as Partial<{ c: string; to: number }>, move = c.c === 'travel' || c.c === 'recall'; s.nextCommand = this.sim.tick + (move ? 30 : 3);
-    return c.c === 'travel' ? this.sim.travel(id, c.to as number) : c.c === 'recall' ? this.sim.recall(id) : this.sim.change(id, cmd as Change);
+    const c = cmd as Partial<{ c: string; to: number }>, move = c.c === 'travel' || c.c === 'recall' || c.c === 'meet'; s.moved = this.sim.tick; s.nextCommand = this.sim.tick + (move ? 30 : 3);
+    return c.c === 'travel' ? this.sim.travel(id, c.to as number) : c.c === 'recall' ? this.sim.recall(id)  : c.c === 'meet' ? this.sim.meet(id, c.to as number) : this.sim.change(id, cmd as Change);
   }
   step() {
     for (const s of this.seats.values()) {
@@ -65,11 +81,14 @@ export class Room {
     for (const [k, g] of this.gone) if (g.until <= this.sim.tick) this.gone.delete(k);
     for (const e of this.sim.events) for (const s of this.seats.values()) { const p = this.sim.players.get(s.id)!; if (e.by === s.id || Math.hypot(p.x - e.x, p.y - e.y) < VIEW) s.ev.push({ ...e, x: r2(e.x), y: r2(e.y) }); }
     this.sim.events.length = 0;
-    if (this.sim.tick % SNAP_EVERY === 0) for (const s of this.seats.values()) { s.send(this.snapshot(s)); s.ev = []; }
+    // A client that has gone quiet is probably not reading either: send it one snapshot a second instead of a growing backlog.
+    if (this.sim.tick % SNAP_EVERY === 0) for (const s of this.seats.values()) if (this.sim.tick - s.heard < 120 || this.sim.tick % HZ === 0) { s.send(this.snapshot(s)); s.ev = []; }
   }
   save(id: number): Save | null { const p = this.sim.players.get(id); return p ? toSave(p, this.clock) : null; }
   private snapshot(s: Seat): Snap {
-    const me = this.sim.players.get(s.id)!, ps: PeerRow[] = [], es: EnemyRow[] = [], os: OrbRow[] = [], bs: BoltRow[] = [], { b, ...body } = me, mine: Me = s.knows === b ? body : { ...body, b }; s.knows = b; 
+    const me = this.sim.players.get(s.id)!, ps: PeerRow[] = [], es: EnemyRow[] = [], os: OrbRow[] = [], bs: BoltRow[] = [], mine: Me = {};
+    // Connections deliver in order, so the changes since the last snapshot are enough. This is most of the traffic.
+    for (const k in me) { const key = k as keyof Player; if (me[key] !== s.knows[key]) (mine as Record<string, unknown>)[k] = me[key]; } s.knows = { ...me };
     // Party members are always included, however far apart, so the map and direction arrows can show them.
     for (const p of this.sim.players.values()) if (p !== me) ps.push([p.id, p.name, r2(p.x), r2(p.y), r2(p.fx), r2(p.fy), p.gait, p.act, p.t, p.combo, p.hp, p.maxHp, Math.round(p.aid), p.b.w[p.arm], p.spell, p.b.lv, p.ward > 0 ? 1 : 0]);
     for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) es.push([e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit, r2(e.reach), e.lv, (e.burn ? 1 : 0) | (e.slow ? 2 : 0) | (e.root ? 4 : 0) | (e.ice ? 8 : 0)]);

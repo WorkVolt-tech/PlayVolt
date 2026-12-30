@@ -73,6 +73,11 @@ export class Sim implements Mind {
   fighting(p: Player) { for (const e of this.enemies.values()) if (e.mood !== 'idle' && Math.hypot(e.x - p.x, e.y - p.y) < 10) return true; return false; }
   /** Way out for anyone who is stuck: back to the last waystone, but never as an escape from a fight. */
   recall(id: number): boolean { const p = this.players.get(id); if (!p || p.act !== 'idle' || this.fighting(p)) return false; place(p, p.home); return true; }
+  /** Join a friend anywhere on the island. Not out of or into a fight, so it is no escape and no ambush. */
+  meet(id: number, to: number): boolean {
+    const p = this.players.get(id), q = this.players.get(to); if (!p || !q || p === q || p.act !== 'idle' || q.act === 'down' || q.act === 'hop' || this.fighting(p) || this.fighting(q)) return false;
+    place(p, p.home); p.x = q.x; p.y = q.y; p.fx = q.fx; p.fy = q.fy; return true;
+  }
   /** Learning, quick slots, weapons and starting the skills over. Every request is checked against the rules here. */
   change(id: number, c: Change): boolean {
     const p = this.players.get(id); if (!p || p.act === 'down') return false; let b: Build | null = null;

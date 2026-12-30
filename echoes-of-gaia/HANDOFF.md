@@ -4,11 +4,11 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-5-skills`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-6-multiplayer`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-5-skills` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-6-multiplayer` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -21,8 +21,9 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 2. World exploration and movement: built and tested in emulation (branch `wildreach/step-2-world`, included here). The real-phone check is still open.
 3. Graphics, sprites, animation: built and tested in emulation (branch `wildreach/step-3-graphics`, included here).
 4. Real-time combat: built and tested in emulation (branch `wildreach/step-4-combat`, included here).
-5. **Weapons, magic and skill progression: built and tested in emulation. Waiting for the owner's review.**
-6. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together; step 6 is hardening, not a first version.
+5. Weapons, magic and skill progression: built and tested in emulation (branch `echoes-of-gaia/step-5-skills`, included here).
+6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
+7. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
 
@@ -30,7 +31,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 - Walk, sprint (hold dodge), dodge, hop down cliffs, slide around obstacles. Waystones heal, set the respawn point and allow travel.
 - Map that clears as you explore, with rumours of the next places along the roads. Day and night.
 - Keyboard and mouse, touch (stick appears under the thumb), gamepad including menus.
-- Solo saves on the device. Co-op for four guests by room code or invite link, with seats held five minutes, automatic reconnect, away status, arrows to party members and explicit leave.
+- Solo saves on the device. Co-op for four guests by room code or invite link, with held seats, automatic reconnect, away status, arrows to party members and explicit leave.
 
 ## What step 3 adds
 
@@ -62,10 +63,24 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 - Save version 2. Version 1 saves open, with their old mastery on the sword.
 - Fixed: a quick key tap could be lost when it fell between two game ticks or right after a menu closed.
 
+## What step 6 adds
+
+- **Rooms survive a server restart.** `WildRoom` writes a checkpoint every 15 seconds and whenever someone joins, drops or leaves. After a restart everyone returns to their own seat. Creatures are not stored: they grow back.
+- **Empty rooms stand still.** With nobody connected the timer stops, so nothing is billed, and the room closes after 30 minutes. A room everyone has left closes at once. While others play on, an away player's seat is held five minutes.
+- **Co-op heroes are kept on the server** (`WildHero`) for 90 days after the last visit and can go into any room. The browser holds only a secret key, which is also the seat's credential. Solo journeys stay separate because a player could edit them.
+- **One room per hero.** The game asks before switching rooms. The hero's record names the one room allowed to store it, and the old room hands over the newest state, so a hero is never in two places.
+- **Go to a friend** from the Room page, refused while either is in a fight.
+- **Connections:** the page notices silence, says so after about a second and reconnects after six. The server drops a silent connection after 10 seconds, so nobody stands about undefended. A hidden page waits until it is shown. Fifteen idle minutes free the place.
+- **Protocol version:** an outdated page is asked to reload.
+- **Limits:** new rooms and joins per address, messages per connection, unjoined connections per room. The room's load figures answer only when `STATS=1`.
+- **Less traffic:** snapshots carry only the parts of your own character that changed. Others are shown slightly further in the past on an uneven connection, so they keep moving smoothly.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 78 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
-- Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled.
+- Rules, world, netcode, screen logic and art: 83 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
+- Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms and at 150 to 210 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled. 16 to 20 KB/s down for each player (24 to 26 before step 6).
+- `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
+- Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
 - Balance bots, 12 fights each, solo creature and pack of three, at 7 and 15 ticks of delay: skilled play wins every fight, standing still always loses, mashing costs several times more health than skill. Bots are not people: real difficulty needs the owner's feel.
 - Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: 32 of 32 bot fights won with each weapon at levels 1 and 25; the bow takes about twice as long as the sword and lost more health in bot hands.
 - Real Chromium: learning, equipping, casting, saving and practice by keyboard; spells and swaps by touch and simulated gamepad; learning, swapping and casting through the local server with the other player seeing it.
@@ -77,7 +92,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 - Any real phone, tablet, physical controller or Safari. **Frame rate on real graphics hardware is unknown.**
 - A deployed co-op server or the real internet.
-- Helping a fallen friend between two real browsers: tested through the shared room with two delayed clients only.
+- Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
 
 ## Outstanding, in order
@@ -85,14 +100,15 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
 2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
-4. Step 6, multiplayer architecture and synchronization: room checkpoints, rate limits, keeping progress across rooms.
+4. Step 7: inventory, equipment and crafting, with Soul Harvest as the example.
 
 ## Known limits and risks
 
-- Rooms live in memory: a server restart ends them, and co-op progress is not saved. Checkpoints belong to step 6, accounts and cloud saves to step 10.
-- Room creation has no rate limit. Add one before any public deployment.
-- `ALLOWED_ORIGINS` in `wrangler.jsonc` names one address; Pages branch previews need theirs added.
+- A server crash can lose up to 15 seconds of walking and fighting. A clean reconnect loses nothing.
+- Clearing browser data loses the key to a co-op hero. Accounts (step 10) fix that.
+- Leaving a room stores levels, skills and discoveries, but not the exact spot: a hero enters a new room at their last waystone.
+- Cloudflare's rate limits are approximate and count per location.
 - No sound.
 - About 0.5% of land can be hopped into but not walked out of. The menu's return button is the way out.
-- A player who joins a room starts a new journey there; a solo save is not brought along.
+- Co-op uses its own hero. A solo save is not brought along.
 - Playwright is not a listed dependency; browser tests expect it to be installed on the machine.

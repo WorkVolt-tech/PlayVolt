@@ -39,3 +39,24 @@ test('two delayed clients: one falls, both see it, the other brings them back', 
 });
 test('a client cannot claim an absurd delay', () => { const r = calm(room()); r.join('A', noop); for (let i = 0; i < 400; i++) { r.input(0, [[i, 0, 0, 0]], 1); r.step(); } assert.ok(r.sim.lag.get(0)! <= 24); for (const v of [-5, NaN, 'x', 1.5, null, 1e12]) r.input(0, [[1000, 0, 0, 0]], v); assert.ok(r.sim.lag.get(0)! >= 0 && r.sim.lag.get(0)! <= 24); });
 test('bench: four players spread across the island', () => { const r = room(); [0, 3, 6, 9].forEach((l, i) => { r.join('P' + i, noop); Object.assign(r.sim.players.get(i)!, arrivalAt(l)); }); const T: number[] = []; for (let t = 0; t < 9000; t++) { for (let i = 0; i < 4; i++) r.input(i, [[t, Math.round(100 * Math.cos(t / 400 + i)), Math.round(100 * Math.sin(t / 300)), t % 30 < 2 ? 1 : 0]]); const a = performance.now(); r.step(); T.push(performance.now() - a); } T.sort((a, b) => a - b); console.log('   tick ms median', T[4500].toFixed(3), 'p99', T[8910].toFixed(3), 'max', T.at(-1)!.toFixed(2)); assert.ok(T[8910] < 8); });
+test('a checkpoint brings everyone back to their own seat, spot and skills after a restart', () => {
+  const r = calm(room()), a = r.join('Ada', noop)!, b = r.join('Bo', noop)!, p = r.sim.players.get(1)!; Object.assign(p, arrivalAt(9), { hp: 55, b: { ...p.b, lv: 7 } }); const { x, y } = p; r.drop(0); r.clock = 999; const back = Room.restore(JSON.parse(JSON.stringify(r.checkpoint())), 7, () => 'new')!;
+  assert.equal(back.seats.size, 0); assert.equal(back.full(2), true); assert.equal(back.join('x', noop, { resume: b.token })!.id, 1); const q = back.sim.players.get(1)!; assert.deepEqual([q.name, q.x, q.y, q.hp, q.b.lv, back.clock], ['Bo', x, y, 55, 7, 999]); assert.equal(back.join('x', noop, { resume: a.token })!.id, 0);
+  for (const bad of [null, 5, {}, { v: 2, players: [] }, { v: 1 }]) assert.equal(Room.restore(bad, 7, () => 'x'), null);
+});
+test('a visiting hero keeps skills and waystones, starts at their own waystone, and leaves the clock alone', () => {
+  const r = calm(room()); r.join('Host', noop); r.clock = 500; const s = { ...r.save(0)!, x: 30.5, y: 0.5, home: 6, ways: 0b1000001, found: 0b1000001, clock: 9999, b: { ...r.save(0)!.b, lv: 12 } }; const t = r.join('Guest', noop, { save: s, visit: true, token: 'mine' })!; assert.equal(t.token, 'mine'); assert.equal(r.clock, 500); const p = r.sim.players.get(t.id)!; assert.equal(p.b.lv, 12); assert.ok(Math.hypot(p.x - LANDMARKS[6].x, p.y - LANDMARKS[6].y) < 12);
+  assert.equal(r.release('mine')!.b.lv, 12); assert.equal(r.release('mine'), null); assert.equal(r.seats.size, 1);
+});
+test('going to a friend works across the island, and never into, out of or during trouble', () => {
+  const r = calm(room()); r.join('A', noop); r.join('B', noop); const [a, b] = [0, 1].map(i => r.sim.players.get(i)!), wait = () => { for (let i = 0; i < 31; i++) r.step(); }, go = (to: unknown) => { wait(); return r.command(0, { c: 'meet', to }); }; Object.assign(b, arrivalAt(9));
+  const foe = (p: typeof a) => r.sim.enemies.set('x', Object.assign(newEnemy('0,0,0', 'meadow', p.x + 2, p.y), { mood: 'chase', foe: p.id })); for (const p of [a, b]) { wait(); foe(p); assert.equal(r.command(0, { c: 'meet', to: 1 }), false); r.sim.enemies.clear(); }
+  b.act = 'down'; b.wake = 1200; assert.equal(go(1), false, 'friend is down'); b.act = 'idle'; for (const bad of [0, 3, '1', null, undefined, 1.5]) assert.equal(go(bad), false); assert.equal(go(1), true); assert.ok(Math.hypot(a.x - b.x, a.y - b.y) < 0.01);
+});
+test('snapshots carry only what changed, and a returning player gets everything again', () => {
+  const r = calm(room()), got: Snap[] = [], c = new Prediction(new World(7), () => {}); const send = (s: Snap) => { const m = JSON.parse(JSON.stringify(s)); got.push(m); c.receive(m); }; const a = r.join('A', send)!; for (let i = 0; i < 60; i++) { r.input(0, [[i, 0, 0, 0]]); r.step(); } assert.ok('b' in got[0].me && !('b' in got.at(-1)!.me)); assert.ok(JSON.stringify(got.at(-1)!.me).length < 80, JSON.stringify(got.at(-1)!.me));
+  const p = r.sim.players.get(0)!; p.hp = 31; for (let i = 0; i < 3; i++) r.step(); assert.equal(c.snaps.at(-1)!.me.hp, 31); r.drop(0); c.reset(); r.join('A', send, { resume: a.token }); for (let i = 0; i < 3; i++) r.step(); assert.equal(c.me!.hp, 31); assert.ok('b' in got.at(-1)!.me);
+});
+test('an uneven connection shows others further in the past, an even one does not', () => {
+  const run = (jitter: number) => { const r = calm(room()), c = new Prediction(new World(7), () => {}); let t = 0; const q: [number, Snap][] = []; r.join('A', s => q.push([Math.max(q.at(-1)?.[0] ?? 0, t + 5 + (t % 60 < 3 ? jitter : 0)), JSON.parse(JSON.stringify(s))])); for (; t < 1200; t++) { r.step(); while (q[0]?.[0] <= t) c.receive(q.shift()![1], t * 1000 / 60); } return c.delay; }; assert.equal(run(0), 6.5); const d = run(9); assert.ok(d > 9 && d <= 14, String(d));
+});

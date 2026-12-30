@@ -13,7 +13,7 @@ scripts/verify.sh    # everything, including real browsers and the real Workers 
 |---|---|---|
 | `src/sim` | World, movement, combat, saves. No browser or network code. | nothing outside `sim` |
 | `src/net` | Room (authoritative), prediction, hosts for solo and co-op | `sim` |
-| `src/server` | Cloudflare Worker and Durable Object around `Room` | `net`, `sim` |
+| `src/server` | Cloudflare Worker (`worker.ts`, the public door), `WildRoom` (one room) and `WildHero` (one saved co-op hero) | `net`, `sim` |
 | `src/client` | three.js rendering, input, browser storage, game loop | `sim`, `net` |
 | `src/ui` | React screens, wording (`copy.ts`), display decisions (`logic.ts`) | everything |
 
@@ -22,12 +22,14 @@ Rules that keep this healthy:
 - Solo and co-op run the same `Room`. A mechanic is added once, in `sim`, and tested there.
 - Clients send input only. The room decides everything else.
 - `stepPlayer` must stay pure apart from the player it is given, or prediction breaks.
+- Raise `PROTOCOL` in `src/net/protocol.ts` when a message, or a rule both sides run, changes. Older pages are then asked to reload.
+- A co-op hero belongs to one room at a time. Only that room may store it (`src/server/hero.ts`). The hero's key is a secret: never log it, show it or send it to other players.
 - Landmark order in `src/sim/atlas.ts` is part of the save format: only append.
 - All art is original and drawn in code in `src/client/art/`. `sculpt.ts` turns small 3D figures into pixel art; `hero.ts` holds poses and looks, `creatures.ts` one creature per region, `props.ts` plants and stones, `textures.ts` ground and buildings.
 - Pixels saved with alpha 200 are light sources. Everything is 24 pixels to a tile.
 - Creature numbers and behaviour are in `src/sim/creatures.ts`. Attacks add harm zones per tick, and `Sim` decides who is hit, using what each player saw. `tests/bots.ts` checks balance.
 - Weapons are in `src/sim/weapons.ts`, spells and skills in `src/sim/skills.ts`, levels, mastery and the player's build in `src/sim/progress.ts`. Weapon and skill order is part of the save format: only append. `tests/progress.test.ts` holds the pacing and balance targets.
 - Weather is a pure function of the shared clock (`src/sim/weather.ts`), so it needs no network traffic.
-- `node scripts/shots.ts [places|weather|fight|warn|party|tricky]` takes pictures for looking at by eye. `node scripts/shots-skills.ts [spells|charged|ults|menus]` does the same for every spell, charged attack and ultimate.
+- `node scripts/shots.ts [places|weather|fight|warn|party|tricky]` takes pictures for looking at by eye. `node scripts/shots-skills.ts [spells|charged|ults|menus]` does the same for every spell, charged attack and ultimate, and `node scripts/shots-coop.ts [s m l d]` for the co-op screens.
 
 Co-op needs a server address at build time: `VITE_WILDREACH_SERVER=https://... npm run build`. Without it the co-op tabs say that this build has none.
