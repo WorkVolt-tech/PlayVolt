@@ -118,7 +118,7 @@ export const treeOf = (cls: number): readonly TreeNode[] => TREES[Math.max(0, cl
 
 const pct = (n: number) => `${n > 0 ? '+' : '−'}${+(Math.abs(n) * 100).toFixed(1)}%`;
 const SAY: Record<string, (n: number) => string> = {
-  hp: n => `${pct(n)} health`, mp: n => `+${n} mana`, reg: n => `${pct(n)} mana returning`, def: n => `${pct(n)} defence`, dmg: n => `${pct(n)} weapon damage`, shot: n => `${pct(n)} damage with everything that shoots`, crit: n => `${pct(n)} critical chance`, cdm: n => `${pct(n)} critical damage`, pace: n => `${pct(n)} attack speed`,
+  hp: n => `${pct(n)} health`, mp: n => `+${Math.round(n)} mana`, luck: n => `${pct(n)} luck in finding things`, reg: n => `${pct(n)} mana returning`, def: n => `${pct(n)} defence`, dmg: n => `${pct(n)} weapon damage`, shot: n => `${pct(n)} damage with everything that shoots`, crit: n => `${pct(n)} critical chance`, cdm: n => `${pct(n)} critical damage`, pace: n => `${pct(n)} attack speed`,
   spl: n => `${pct(n)} spell power`, cd: n => `Spells ready ${+(-n * 100).toFixed(1)}% sooner`, cost: n => `${pct(n)} mana cost`, sta: n => `${pct(n)} stamina returning`, block: n => `${pct(n)} stamina for blocking`, dodge: n => `${pct(n)} stamina for dodging`, run: n => `${pct(n)} running speed`, heal: n => `${pct(n)} healing received`, poi: n => `${pct(n)} dazing power`, area: n => `${pct(n)} reach of charged attacks and bursts`, chg: n => `Charged attacks ready ${+(-n * 100).toFixed(1)}% sooner`,
 };
 /** One effect in words. Every number a player reads comes from the value the rules use. */

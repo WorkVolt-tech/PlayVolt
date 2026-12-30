@@ -25,12 +25,12 @@ export const CLASSES: readonly Class[] = [
     special: 'brace', move: ['Ice Wall', 'Brace behind a shield of ice that also covers your sides. Attack while bracing to bash'], combo: ['Held Breath', 'Each hit you block makes your next attack 35% stronger, up to three times'], after: 'after a blocked hit', flow: [3, 480] },
 ];
 export const specialOf = (k: number): Special | null => CLASSES[k]?.special ?? null;
-/** The class a weapon belongs to, or -1: some are not in anyone's hands for now. */
+/** The class a weapon belongs to, or -1 for a stray: a rare find that anyone can use. */
 export const ownerOf = (weapon: number) => CLASSES.findIndex(k => k.weapons.includes(weapon));
-/** Someone who has not chosen yet may hold anything. */
-export const canUse = (k: number, weapon: number) => k < 0 || CLASSES[k].weapons.includes(weapon);
+/** Everyone can use the weapons of their class, and strays. Someone who has not chosen yet may hold anything. */
+export const canUse = (k: number, weapon: number) => k < 0 || CLASSES[k].weapons.includes(weapon) || ownerOf(weapon) < 0;
 /** Colour sets each class can wear. */
 export const TONES = 4, STYLES = 3;
-/** Class, headgear and colours in one small number, for the picture and for other players. -1: not chosen yet. */
+/** Class, headgear and colours in one small number, for the picture and for other players. -1: not chosen yet. Thousands and up are the gear on top, from packWorn. */
 export const packLook = (k: number, style: number, tone: number) => k < 0 ? -1 : k * 100 + style * 10 + tone;
-export const readLook = (n: number): [cls: number, style: number, tone: number] => [Math.floor(n / 100), Math.floor(n / 10) % 10, n % 10];
+export const readLook = (n: number): [cls: number, style: number, tone: number] => [Math.floor(n % 1000 / 100), Math.floor(n / 10) % 10, n % 10];

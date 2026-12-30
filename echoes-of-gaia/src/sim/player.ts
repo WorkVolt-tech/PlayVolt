@@ -1,7 +1,7 @@
 // Player rules: movement, stamina and action timing. stepPlayer() is pure apart from mutating p,
 // so solo play, the co-op server and client prediction all call exactly this function.
 import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, type Move, type Weapon } from './weapons.ts';
-import { PASS, arrivalAt } from './world.ts'; import { CLASSES, specialOf } from './classes.ts';
+import { PASS, arrivalAt } from './world.ts'; import { CLASSES, specialOf } from './classes.ts'; import { noStuff, type Item } from './items.ts';
 export const HZ = 60, DT = 1 / HZ;
 /** s1, s2 and s3 cast the spell in that quick slot. */
 export const BTN = { attack: 1, block: 2, dodge: 4, use: 8, swap: 16, s1: 32, s2: 64, s3: 128 } as const, BTN_MAX = 255;
@@ -32,6 +32,7 @@ export interface Player {
   calm: number;                           // ticks since last fighting; health returns slowly after a while
   wake: number; aid: number;              // when down: ticks until waking at a waystone, and a friend's progress helping
   found: number; ways: number; home: number;              // landmark bitmasks and respawn point
+  /** What is carried but not worn, what lies in the town chest, materials and gems in the order of STUFF, and the number the next item gets. The lists are replaced, never changed in place. */ bag: Item[]; box: Item[]; mats: number[]; nid: number;
   seq: number;
 }
 export const PARRY = 9;
@@ -46,7 +47,7 @@ export const MOVE = { walk: 5.2, sprint: 8.2, drain: 14, regen: 22, recover: 30,
 
 export function newPlayer(id: number, name: string): Player {
   const a = arrivalAt(0, id);
-  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, home: 0, seq: -1 };
+  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, home: 0, bag: [], box: [], mats: noStuff(), nid: 1, seq: -1 };
 }
 export const weaponOf = (p: Player): Weapon => WEAPONS[p.b.w[p.arm]], rankOf = (p: Player) => p.b.m[p.b.w[p.arm]];
 /** Has the weapon in hand been learned this far? */

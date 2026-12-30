@@ -1,5 +1,5 @@
 // Plausible characters for the balance checks: a class, a weapon, and a tree grown towards it the way a player would.
-import { CLASSES } from '../src/sim/classes.ts'; import { TREE, pathTo, treeOf } from '../src/sim/tree.ts'; import { grow, growing, newBuild, type Build } from '../src/sim/progress.ts'; import { WEAPONS } from '../src/sim/weapons.ts';
+import { CLASSES } from '../src/sim/classes.ts'; import { TREE, pathTo, treeOf } from '../src/sim/tree.ts'; import { grow, growing, newBuild, wear, type Build } from '../src/sim/progress.ts'; import { baseOfWeapon, make, socketsMost, type Item } from '../src/sim/items.ts'; import { WEAPONS } from '../src/sim/weapons.ts';
 /** Mastery a player has with their main weapon at a level. */
 export const masteryAt = (lv: number) => Math.min(30, 1 + Math.floor(lv * 0.6));
 export const person = (k: number, w: number, lv: number, carry: number[] = CLASSES[k].weapons): Build => ({ ...newBuild(), k, lv, e: [0, 1, 2, 3].map(i => i === CLASSES[k].el ? 3 : 0), w: [w, ...carry.filter(x => x !== w), 0, 1, 2].slice(0, 3) as Build['w'], m: WEAPONS.map(() => masteryAt(lv)) });
@@ -11,3 +11,8 @@ export function focused(b: Build, w: number): Build {
 }
 /** Points spent with no plan: whatever is near, in a fixed pseudo-random order. */
 export function drifting(b: Build, seed = 1): Build { while (growing(b) > 0) { const open = treeOf(b.k).filter(n => pathTo(b.k, b.n, n.id).length === 1 && n.kind !== 'key'); seed = seed * 48271 % 2147483647; b = grow(b, [open[seed % open.length].id])!; } return b; }
+/** Dresses a hero the way ordinary play would by that level: mostly uncommon and rare, a little behind their level. fine: legendary, improved and full of gems. */
+export function geared(b: Build, w: number, fine = false, seed = 5): Build {
+  const d = () => (seed = seed * 48271 % 2147483647) / 2147483647, lv = Math.max(1, fine ? b.lv : b.lv - 2), piece = (base: number): Item => { const r = fine ? 4 : base % 3 ? 1 : 2, it = { ...make(base, r, lv, d), i: base + 1 }; return fine ? { ...it, u: 5, g: Array.from({ length: socketsMost(it) }, () => 1) } : it; };
+  const kind = WEAPONS[w].way === 'magic' ? 0 : 1; for (let s = 0; s < 5; s++) b = wear(b, piece(s * 4 + (s === 1 || s === 4 ? 3 : kind)))!.b; for (const q of b.w) b = wear(b, piece(baseOfWeapon(q)))?.b ?? b; return b;
+}

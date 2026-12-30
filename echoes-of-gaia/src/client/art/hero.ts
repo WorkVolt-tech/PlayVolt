@@ -1,7 +1,7 @@
 // Everyone who can be played: six classes sharing one skeleton. Poses are plain functions of a phase, so animation
 // can be tuned and tested without drawing anything. Sizes are in pixels, 24 to a world tile.
 import { BACK, BASH, DODGE, GLIDE, CHARGE, type Act } from '../../sim/player.ts';
-import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { ownerOf } from '../../sim/classes.ts'; import { CAST } from '../../sim/skills.ts'; import { drawWeapon, iceWall, wings } from './weapon.ts'; import { back, crown, mantle, masked, torso, type Look } from './classes.ts';
+import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { ownerOf } from '../../sim/classes.ts'; import { CAST } from '../../sim/skills.ts'; import { drawWeapon, gild, iceWall, wings } from './weapon.ts'; import { cuff, shin, wears } from './gear.ts'; import { back, crown, mantle, masked, torso, type Look } from './classes.ts';
 import { Sculpt, mat, type V3 } from './sculpt.ts';
 /** All eight directions are really drawn, never mirrored, so the weapon stays in the right hand whichever way someone faces. */
 export const HERO = { cell: 72, foot: 58, cols: 28, dirs: 8 };
@@ -200,9 +200,9 @@ const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2]
 const mid = (a: V3, b: V3, push: V3): V3 => [(a[0] + b[0]) / 2 + push[0], (a[1] + b[1]) / 2 + push[1], (a[2] + b[2]) / 2 + push[2]];
 /** People stand this much taller than the joint tables say. */
 const TALL = 1.1, tall = (p: V3): V3 => [p[0], p[1], 1.6 + (p[2] - 1.6) * TALL];
-/** Builds one frame. fine: pixels to a pixel, for larger pictures in menus. */
-export function sculptHero(look: Look, a: Anim, k: number, yaw: number, w = 0, fine = 1): Sculpt {
-  const q = pose(a, k, w, look.cls), N = HERO.cell * fine, g = new Sculpt(N, N, N / 2, HERO.foot * fine, 0.36, fine).face(yaw).zoom(look.size), { legs: LG, boot: B, skin: S, wide: W } = look, hip = tall(q.hip);
+/** Builds one frame. arm: the weapon, and hundreds for its rarity. fine: pixels to a pixel, for larger pictures in menus. */
+export function sculptHero(look: Look, a: Anim, k: number, yaw: number, arm = 0, fine = 1): Sculpt {
+  const w = arm % 100, q = pose(a, k, w, look.cls), N = HERO.cell * fine, g = new Sculpt(N, N, N / 2, HERO.foot * fine, 0.36, fine).face(yaw).zoom(look.size), { legs: LG, boot: B, skin: S, wide: W } = look, hip = tall(q.hip);
   // Everything above the hips turns with the torso: twist about the spine, lean forward, then an optional tumble or fall.
   const turn = (p: V3): V3 => {
     let [s, f, z] = p; if (q.roll !== undefined) { const r = -q.roll, cz = 9, y = f, h = z - cz; f = y * Math.cos(r) - h * Math.sin(r); z = cz + y * Math.sin(r) + h * Math.cos(r) + (1 - Math.cos(q.roll)) * 9.5; }
@@ -212,12 +212,12 @@ export function sculptHero(look: Look, a: Anim, k: number, yaw: number, w = 0, f
   const upper = (s: number, f: number, z: number): V3 => { const ct = Math.cos(q.twist), st = Math.sin(q.twist), x = s * ct - f * st, y = s * st + f * ct, cl = Math.cos(q.lean), sl = Math.sin(q.lean); return turn([hip[0] + x, hip[1] + y * cl + z * sl, hip[2] + z * cl - y * sl]); };
   const tuck = q.roll !== undefined, foot = (p: V3): V3 => tuck ? turn([p[0] * 0.8, 5.5, 5]) : turn(p), hand = (p: V3): V3 => tuck ? turn([p[0] * 0.65, 7, 10]) : turn(tall(p)), stout = Math.sqrt(W);
   const fr = foot(q.footR), fl = foot(q.footL), hr = hand(q.handR), hl = hand(q.handL), headZ = tuck ? 11 : 18.2, headF = tuck ? 4.5 : 0.6 + q.nod * -2;
-  for (const [ft, side] of [[fl, -1], [fr, 1]] as const) { const h = turn([hip[0] + side * 2.4 * W, hip[1], hip[2]]), kn = mid(h, ft, [0, 1.6, 0.4]); g.next().limb(h, kn, 2.5 * stout, 2.1 * stout, LG).limb(kn, add(ft, [0, 0, 2]), 2.1, 1.9, LG); g.next().limb(add(ft, [0, -0.6, 4]), add(ft, [0, -0.4, 0.6]), 2.4, 2.2, B).limb(ft, add(ft, [0, 2.6, -0.1]), 2.2, 1.7, B); }
+  for (const [ft, side] of [[fl, -1], [fr, 1]] as const) { const h = turn([hip[0] + side * 2.4 * W, hip[1], hip[2]]), kn = mid(h, ft, [0, 1.6, 0.4]); g.next().limb(h, kn, 2.5 * stout, 2.1 * stout, LG).limb(kn, add(ft, [0, 0, 2]), 2.1, 1.9, LG); g.next().limb(add(ft, [0, -0.6, 4]), add(ft, [0, -0.4, 0.6]), 2.4, 2.2, B).limb(ft, add(ft, [0, 2.6, -0.1]), 2.2, 1.7, B); if (!tuck && wears(look, 4)) shin(g, look, kn, ft); }
   back(g, look, upper, q.trail, tuck); torso(g, look, upper, q.trail, tuck);
   const shR = upper(5.2 * W, 0, 8), shL = upper(-5.2 * W, 0, 8), robe = look.cls === 3;
-  for (const [sh, hd, side] of [[shL, hl, -1], [shR, hr, 1]] as const) { const el = mid(sh, hd, [side * 1.6, -1.6, -1]), wrist = mid(el, hd, [0, 0, 0]); g.next().limb(sh, el, 2.4 * stout, 1.9 * stout, look.arm); if (!robe) g.next(); g.limb(el, wrist, robe ? 2.2 : 2.1 * stout, robe ? 2.9 : 2 * stout, look.fore); if (robe) g.next().limb(wrist, add(wrist, [hd[0] - wrist[0], hd[1] - wrist[1], hd[2] - wrist[2]], 0.25), 2.9, 2.9, look.second); else g.limb(wrist, hd, 1.9 * stout, 1.6, look.fore); g.next().ball(hd, 1.95 * stout, look.hand); }
+  for (const [sh, hd, side] of [[shL, hl, -1], [shR, hr, 1]] as const) { const el = mid(sh, hd, [side * 1.6, -1.6, -1]), wrist = mid(el, hd, [0, 0, 0]); g.next().limb(sh, el, 2.4 * stout, 1.9 * stout, look.arm); if (!robe) g.next(); g.limb(el, wrist, robe ? 2.2 : 2.1 * stout, robe ? 2.9 : 2 * stout, look.fore); if (robe) g.next().limb(wrist, add(wrist, [hd[0] - wrist[0], hd[1] - wrist[1], hd[2] - wrist[2]], 0.25), 2.9, 2.9, look.second); else g.limb(wrist, hd, 1.9 * stout, 1.6, look.fore); g.next().ball(hd, 1.95 * stout, look.hand); if (wears(look, 3)) cuff(g, look, el, wrist, hd); }
   mantle(g, look, upper, shR, shL, q.trail);
-  if (!q.prone || q.prone < 0.5) { const z = look.size, big = (p: V3): V3 => [p[0] * z, p[1] * z, p[2] * z]; g.zoom(1); drawWeapon(g, w, q, big(hr), big(hl), tuck ? turn([0, 1, 9]) : null); g.zoom(z); }
+  if (!q.prone || q.prone < 0.5) { const z = look.size, big = (p: V3): V3 => [p[0] * z, p[1] * z, p[2] * z]; g.zoom(1); g.swap = gild(Math.floor(arm / 100)); drawWeapon(g, w, q, big(hr), big(hl), tuck ? turn([0, 1, 9]) : null); g.swap = null; g.zoom(z); }
   const wall = look.cls === 5 && (a === 'block' || a === 'move'); if (wall) iceWall(g, [hl[0] + 0.4, hl[1] + 3.4, Math.max(13, hl[2] - 3)]); if (q.hang !== undefined) wings(g, hr, hl, q.hang);
   if (w === 0 && a !== 'cast' && a !== 'move' && look.cls !== 5) { // round shield, flat against the forearm or raised in front
     const c = q.guard ? add(hl, [0, 1.6, 0]) : add(hl, [-1.6, 0, 1.2]), r = tuck ? 0 : 5.8; if (r) { g.next(); for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const d = Math.hypot(i, j); if (d > r) continue; const m = d > 4.7 ? STEEL : (i === 0 || j === 0) && d < 4 ? look.second : look.main, bulge = (1 - d * d / 40) * 1.3; g.ball(q.guard ? add(c, [i, bulge, j]) : add(c, [-bulge, i, j]), 0.95, m); } g.ball(q.guard ? add(c, [0, 1.8, 0]) : add(c, [-1.8, 0, 0]), 1.6, GOLD); } }

@@ -14,7 +14,7 @@ export class Prediction {
   /** After a reconnect the server restarts input numbering, so the client must too. */
   reset() { this.me = this.base = null; this.stamp = []; this.lead = NaN; this.snaps = []; this.pending = []; this.out = []; this.seq = 0; this.view = 0; this.err = { x: 0, y: 0 }; }
   receive(got: Snap, now = performance.now()) {
-    if (!this.base && !got.me.b) return; const base = this.base = { ...this.base, ...got.me } as Player, s: Full = { ...got, me: base }; this.watch(s, now);
+    if (!this.base && !got.me.b) return; const base = this.base = { ...this.base, ...got.me, b: got.me.b ? { ...this.base?.b, ...got.me.b } : this.base!.b } as Player, s: Full = { ...got, me: base }; this.watch(s, now);
     if (this.snaps.length && s.tick <= this.snaps[this.snaps.length - 1].tick) return;                     // arrived out of order
     this.snaps.push(s); if (this.snaps.length > 30) this.snaps.shift(); this.events.push(...s.ev);
     const old = this.me, me: Player = { ...base }; this.pending = this.pending.filter(i => i.seq > s.ack);

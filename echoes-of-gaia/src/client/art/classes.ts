@@ -1,7 +1,7 @@
 // What the six classes look like. Everyone is human and shares one skeleton (hero.ts); the class is told by its
 // outline: hat, helm, cloak, robe, shoulders. Each class has three kinds of headgear and four sets of colours.
-import { readLook } from '../../sim/classes.ts'; import { mat, rgb, type Mat, type RGB, type Sculpt, type V3 } from './sculpt.ts';
-export interface Look { cls: number; style: number; /** Overall size, and breadth on top of it. */ size: number; wide: number; skin: Mat; hair: Mat; /** Main and second cloth. */ main: Mat; second: Mat; metal: Mat; leather: Mat; legs: Mat; boot: Mat; /** Upper arm, forearm, hand. */ arm: Mat; fore: Mat; hand: Mat; eye: string }
+import { readLook } from '../../sim/classes.ts'; import { readWorn } from '../../sim/items.ts'; import { STUFFS, bootOf, drape, helm, vest, wears } from './gear.ts'; import { mat, rgb, type Mat, type RGB, type Sculpt, type V3 } from './sculpt.ts';
+export interface Look { cls: number; style: number; /** Overall size, and breadth on top of it. */ size: number; wide: number; skin: Mat; hair: Mat; /** Main and second cloth. */ main: Mat; second: Mat; metal: Mat; leather: Mat; legs: Mat; boot: Mat; /** Upper arm, forearm, hand. */ arm: Mat; fore: Mat; hand: Mat; eye: string; /** Gear worn: head, chest, cloak, hands, feet. make -1: nothing. */ worn: { make: number; r: number }[] }
 /** Five shades from one colour: shadows lean to violet, light to warm yellow. soft: how far from the middle they go. */
 const shades = (c: string, soft = 1): Mat => { const b = rgb(c), to = (t: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * k * soft)) as unknown as RGB, d: RGB = [38, 22, 70], l: RGB = [255, 244, 214]; return { ramp: [to(d, 0.6), to(d, 0.32), b, to(l, 0.26), to(l, 0.52)] }; };
 const flesh = (c: string): Mat => { const b = rgb(c), to = (t: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * k)) as unknown as RGB; return { ramp: [to([110, 40, 60], 0.5), to([150, 60, 66], 0.26), b, b, to([255, 240, 220], 0.35)] }; };
@@ -16,11 +16,11 @@ const BODY: { size: number; wide: number; tones: [Row, Row, Row, Row] }[] = [
   { size: 1.05, wide: 1.12, tones: [['#f4c49c', '#784830', '#3458ac', '#ecb54a', '#6c4838', '#345cac'], ['#8c5840', '#28202c', '#b03440', '#f0e4cc', '#5c3c34', '#744424'], ['#fcd8bc', '#ecc878', '#3c8060', '#ecb54a', '#745038', '#3c8860'], ['#c88c64', '#a8a4b8', '#5c4480', '#d8dce8', '#584048', '#6c50a0']] },
 ];
 const memo = new Map<number, Look>();
-/** n: from packLook. -1, someone still choosing, looks like an adventurer. */
+/** n: from lookOf in progress.ts. -1, someone still choosing, looks like an adventurer. */
 export function lookOf(n: number): Look {
-  let l = memo.get(n); if (l) return l; const [k, style, tone] = n < 0 ? [0, 0, 0] : readLook(n), b = BODY[k] ?? BODY[0], r = b.tones[tone] ?? b.tones[0], skin = flesh(r[0]), [hair, main, second, leather] = [r[1], r[2], r[3], r[4]].map(c => shades(c)), cloth = shades('#6c5a54');
+  let l = memo.get(n); if (l) return l; const [k, style, tone] = n < 0 ? [0, 0, 0] : readLook(n), b = BODY[k] ?? BODY[0], r = b.tones[tone] ?? b.tones[0], skin = flesh(r[0]), [hair, main, second, leather] = [r[1], r[2], r[3], r[4]].map(c => shades(c)), cloth = shades('#6c5a54'), worn = readWorn(n < 0 ? 0 : Math.floor(n / 1000)), [glove, sole] = [worn[3].make, worn[4].make]; if (memo.size > 300) memo.clear();
   const arms: [Mat, Mat, Mat] = [[WHITE, leather, skin], [skin, leather, skin], [cloth, leather, leather], [main, main, skin], [main, main, DARK], [STEEL, STEEL, STEEL]][k] as [Mat, Mat, Mat];
-  l = { cls: k, style, size: b.size, wide: b.wide, skin, hair, main, second, metal: k === 5 ? STEEL : GOLD, leather, legs: [cloth, main, cloth, main, DARK, STEEL][k], boot: k === 5 ? STEEL : k === 4 ? DARK : leather, arm: arms[0], fore: arms[1], hand: arms[2], eye: r[5] }; memo.set(n, l); return l;
+  l = { cls: k, style, size: b.size, wide: b.wide, skin, hair, main, second, metal: k === 5 ? STEEL : GOLD, leather, legs: [cloth, main, cloth, main, DARK, STEEL][k], boot: sole >= 0 ? bootOf(sole) : k === 5 ? STEEL : k === 4 ? DARK : leather, arm: arms[0], fore: arms[1], hand: glove >= 0 ? STUFFS[glove][glove ? 'dark' : 'soft'] : arms[2], eye: r[5], worn }; memo.set(n, l); return l;
 }
 /** Skin, hair and main cloth, for showing a choice of colours. */
 export const skinOf = (cls: number, tone: number) => { const r = BODY[cls].tones[tone]; return [r[0], r[1], r[2]] as const; };
@@ -38,12 +38,12 @@ function skirt(g: Sculpt, up: Place, m: Mat, trail: number, long: number, r0: nu
 }
 /** Behind the body. */
 export function back(g: Sculpt, l: Look, up: Place, trail: number, tuck: boolean) {
-  const W = l.wide; if (tuck) return;
-  if (l.cls === 2) { cloak(g, up, l.main, trail, 7, 1.4, W); g.next().limb(up(-3.6, -6.4, 0), up(3.2, -6.8, 10.5), 2.3, 2.6, l.leather); g.next(); for (const [s, z] of [[2.2, 13], [4.4, 13.6], [3.6, 12.2]]) g.limb(up(3.2, -6.8, 10), up(s, -7 + z * 0.02, z), 0.5, 0.5, BONE).ball(up(s, -7, z + 0.8), 1.1, l.second, 1.5); }
-  if (l.cls === 3) cloak(g, up, l.main, trail, 9, 1.2, W, l.second);
-  if (l.cls === 5) { cloak(g, up, l.main, trail, 8.5, 1.6, W, l.second); }
-  if (l.cls === 1) { g.next(); for (let i = -3; i <= 3; i++) g.limb(up(i * 1.7, -3.8, 9.5), up(i * 1.9, -5.4 + trail * 0.5, -2 + Math.abs(i) * 1.1), 2.2, 1.3, l.second); }
-  if (l.cls === 0) { cloak(g, up, l.second, trail * 1.2, 1, 0.6, W); g.next().limb(up(-5.4, -2.4, 0), up(-5.2, -1, -3), 2.5, 2.5, l.leather); }
+  const W = l.wide; if (tuck) return; const own = !wears(l, 2); if (!own) drape(g, l, up, trail);
+  if (l.cls === 2) { if (own) cloak(g, up, l.main, trail, 7, 1.4, W); g.next().limb(up(-3.6, -6.4, 0), up(3.2, -6.8, 10.5), 2.3, 2.6, l.leather); g.next(); for (const [s, z] of [[2.2, 13], [4.4, 13.6], [3.6, 12.2]]) g.limb(up(3.2, -6.8, 10), up(s, -7 + z * 0.02, z), 0.5, 0.5, BONE).ball(up(s, -7, z + 0.8), 1.1, l.second, 1.5); }
+  if (l.cls === 3 && own) cloak(g, up, l.main, trail, 9, 1.2, W, l.second);
+  if (l.cls === 5 && own) { cloak(g, up, l.main, trail, 8.5, 1.6, W, l.second); }
+  if (l.cls === 1 && own) { g.next(); for (let i = -3; i <= 3; i++) g.limb(up(i * 1.7, -3.8, 9.5), up(i * 1.9, -5.4 + trail * 0.5, -2 + Math.abs(i) * 1.1), 2.2, 1.3, l.second); }
+  if (l.cls === 0) { if (own) cloak(g, up, l.second, trail * 1.2, 1, 0.6, W); g.next().limb(up(-5.4, -2.4, 0), up(-5.2, -1, -3), 2.5, 2.5, l.leather); }
 }
 /** Chest, belt and skirts. */
 export function torso(g: Sculpt, l: Look, up: Place, trail: number, tuck: boolean) {
@@ -57,6 +57,7 @@ export function torso(g: Sculpt, l: Look, up: Place, trail: number, tuck: boolea
     case 4: chest(WHITE, 3.5, 4.4); g.next(); for (const s of [-1, 1]) g.limb(up(s * 3.2, 1.6, 9), up(s * 3.3, 1.7, 1), 2.5, 2.4, l.main); g.limb(up(0, -1.2, 8.6), up(0, -1.2, 1), 3.9, 3.7, l.main); skirt(g, up, l.main, trail * 1.3, tuck ? 2 : 8, 4.3, 6.4, W, 0.32, tuck ? undefined : l.second); belt(l.leather, 4.4); g.next(); for (let i = 0; i < 6; i++) g.ball(up(-3 + i * 1.2, 4.9, 4.2 + i * 0.7), 0.8, GOLD); break;
     case 5: chest(STEEL, 4.1, 5); g.next().limb(up(0, 2.4, 7.4), up(0, 2.6, 1), 3.2, 2.9, l.main); skirt(g, up, STEEL, trail, 2.6, 4.7, 6, W); if (!tuck) g.next().limb(up(0, 5.2, 0.6), up(0, 6.4, -6.4), 2.6, 2.4, l.main); belt(l.leather, 4.8); g.next().ball(up(0, 5.8, 5.6), 1.5, l.second); break;
   }
+  if (wears(l, 1)) vest(g, l, up, tuck);
 }
 /** Shoulders and collar, over the arms. */
 export function mantle(g: Sculpt, l: Look, up: Place, R: V3, L: V3, trail: number) {
@@ -82,6 +83,8 @@ export function crown(g: Sculpt, l: Look, hd: Place, trail: number, drag: number
   const fall = (long: number, r = 2.5) => { g.next(); for (const [s, f] of [[6, -2.8], [5.4, -4.4], [3.8, -6], [1.2, -7], [-1.2, -7], [-3.8, -6], [-5.4, -4.4], [-6, -2.8]]) g.limb(hd(s, f, 1), hd(s * 1.05, f * 1.02 + drag * (0.3 + long * 0.05), 0.5 - long), r, r * 0.6, H); };
   const hood = (m: Mat, lined: Mat, point = 5) => { g.next().ball(hd(0, -4, 1.2), 8.4, m, 8.4).limb(hd(0, -5, 4), hd(0, -9.4 + drag, 4 + point * 0.3), 4.6, 1, m); g.next(); ring(22, (s, c) => { if (c > -0.82) g.ball(hd(s * 6.9, 1.8 - Math.abs(c + 0.2) * 0.6, c * 7.2 + 1), 1.4, lined); }); };
   const brim = (r: number, z: number, m: Mat, band: Mat, tilt = 0) => { g.next(); for (const q of [1, 0.86, 0.72, 0.58, 0.44].map(k => k * r)) ring(Math.ceil(q * 2.6), (s, f) => g.ball(hd(s * q, f * q - 0.6, z + (q / r) ** 2 * (Math.abs(s) * tilt - f * 0.8)), 1.5, m, 0.95)); g.next(); ring(20, (s, f) => g.ball(hd(s * 6.3, f * 6.3 - 0.8, z + 1.5), 1.25, band)); };
+  // Headgear that was found goes on top of the class's own hair, in place of its hat.
+  if (wears(l, 0)) { cap(7.2); if (l.cls !== 5) { fringe(l.cls !== 2); sides(l.cls === 3 ? -6 : -4); if (l.cls !== 2) fall(l.cls === 3 ? 8 : l.cls === 1 ? 6 : 3, 2.3); } else fringe(); helm(g, l, hd, drag); return; }
   switch (l.cls) {
     case 0: cap(); fringe(S === 2); sides();
       if (S === 0) { g.next(); lock([[0, 0, 6, -1.5, 0.6, 11], [3.4, -1, 5.6, 6, -2, 10], [-3.4, -1, 5.6, -7.4, -1.6, 8.8], [1, -4, 5.6, 2.4, -7.6, 9.6], [-2.6, -5, 4, -5, -9, 6.4], [4, -5, 2, 7.6, -8, 2.6], [0, -6.4, 1, 0, -10.6, 1], [-4, -5, 0, -7, -8.4, -2], [2.6, -5.4, -1, 4, -8.8, -4]], H, 2.7, 0.6); g.next(); ring(24, (s, f) => { g.ball(hd(s * 7.1, f * 6.9 - 0.8, 3.2 + (f > 0 ? 0 : -1)), 1, l.second); }); g.next(); lock([[1, -7.6, 2, 3, -12, 0], [-0.6, -7.6, 2, -1.4, -12.4, -2.4]], l.second, 1.1, 0.8); }
@@ -109,4 +112,4 @@ export function crown(g: Sculpt, l: Look, hd: Place, trail: number, drag: number
   }
 }
 /** A helm without a face. */
-export const masked = (l: Look) => l.cls === 5 && l.style === 1;
+export const masked = (l: Look) => l.cls === 5 && l.style === 1 && !wears(l, 0);

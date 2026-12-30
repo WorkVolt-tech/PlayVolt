@@ -1,6 +1,6 @@
 // Small pictures for weapons and spells, sculpted like everything else, as data URLs for the interface.
-import { Sculpt, mat, type V3 } from './sculpt.ts'; import * as W from './weapon.ts'; import { WEAPONS } from '../../sim/weapons.ts'; import { SKILLS } from '../../sim/skills.ts';
-const N = 28, M = (c: string) => mat(c), GREEN = M('#2c6a3c #4fa04c #8fd66a #d6f7a0'), PINK = M('#b84a6c #f08aa0 #ffd0d8'), GOLD = M('#c98a2c #ffd25c #fff4b8'), FIRE = M('#b8302c #f0642c #ffb040 #fff0a0'), ICE = M('#3c78b8 #6cb8ec #b4e8ff #ffffff'), DARK = M('#3c2470 #6c46b4 #a884ec #e4d0ff');
+import { Sculpt, mat, type V3 } from './sculpt.ts'; import * as W from './weapon.ts'; import { WEAPONS } from '../../sim/weapons.ts'; import { BASES } from '../../sim/items.ts'; import { cuff, drape, helm, shin, vest } from './gear.ts'; import { lookOf } from './classes.ts'; import { SKILLS } from '../../sim/skills.ts';
+const M = (c: string) => mat(c), GREEN = M('#2c6a3c #4fa04c #8fd66a #d6f7a0'), PINK = M('#b84a6c #f08aa0 #ffd0d8'), GOLD = M('#c98a2c #ffd25c #fff4b8'), FIRE = M('#b8302c #f0642c #ffb040 #fff0a0'), ICE = M('#3c78b8 #6cb8ec #b4e8ff #ffffff'), DARK = M('#3c2470 #6c46b4 #a884ec #e4d0ff');
 const D: V3 = [0.68, 0, 0.73], ring = (g: Sculpt, r: number, n: number, f: (p: V3, a: number, i: number) => void) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283; f([Math.sin(a) * r, 0, Math.cos(a) * r], a, i); } };
 const DRAW: Record<string, (g: Sculpt) => void> = {
   sword: g => W.sword(g, [-6, 0, -7], D, 21), spear: g => W.spear(g, [-2, 0, -2.2], D, 10, 13), hammer: g => W.hammer(g, [-5, 0, -6], D, 13), knives: g => { W.knife(g, [-5, 1, -6], [0.6, 0, 0.8], 15); W.knife(g, [5, -1, -6], [-0.6, 0, 0.8], 15); }, bow: g => W.bow(g, [3, 0, 3], [0.7, 0, -0.7], [0.7, 0, 0.7], [-6, 0, -6]),
@@ -13,6 +13,26 @@ const DRAW: Record<string, (g: Sculpt) => void> = {
   ward: g => { g.next(); for (let i = -7; i <= 7; i++) for (let j = -9; j <= 8; j++) if (Math.abs(i) < 7.6 - Math.max(0, -j) * 0.75) g.ball([i, 0, j + 1], 1, ICE); g.next().limb([0, 3, -5], [0, 3, 6], 1.1, 1.1, GOLD).limb([-4, 3, 2], [4, 3, 2], 1.1, 1.1, GOLD); },
   wisp: g => { for (const [x, z] of [[-5, 4], [6, 5], [0, -4]]) { g.next().limb([x, 0, z], [x - 4, 0, z - 6], 3.4, 0.5, DARK); g.next().ball([x + 0.5, 3, z + 0.5], 1.5, PINK); } }, tow: g => { for (let k = 0; k < 3; k++) { g.next(); for (let i = 0; i < 12; i++) { const a = k * 2.094 + i * 0.17, r = 11 - i * 0.75; g.ball([Math.cos(a) * r, 0, Math.sin(a) * r], 0.8 + i * 0.16, DARK); } } g.next().ball([0, 4, 0], 2.6, M('#1c1038 #2c1a50')); },
 };
-const memo = new Map<string, string>();
-function icon(id: string): string { let u = memo.get(id); if (u) return u; const g = new Sculpt(N, N, N / 2, N / 2, 0).face(Math.PI); g.face(0); DRAW[id](g); const c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d')!.putImageData(new ImageData(g.render().color, N, N), 0, 0); u = c.toDataURL(); memo.set(id, u); return u; }
-export const weaponIcon = (w: number) => icon(WEAPONS[w].id), skillIcon = (i: number) => icon(SKILLS[i].id), hasIcon = (i: number) => Boolean(SKILLS[i].spell);
+const pics = new Map<string, HTMLCanvasElement>(), memo = new Map<string, string>();
+function picture(key: string, draw: (g: Sculpt) => void, N = 28): HTMLCanvasElement { let c = pics.get(key); if (c) return c; const g = new Sculpt(N, N, N / 2, N / 2, 0).face(Math.PI); g.face(0); draw(g); c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d')!.putImageData(new ImageData(g.render().color, N, N), 0, 0); pics.set(key, c); return c; }
+const url = (key: string, c: () => HTMLCanvasElement) => { let u = memo.get(key); if (!u) memo.set(key, u = c().toDataURL()); return u; };
+const thing = (id: string, r = 0) => picture(id + r, g => { g.swap = W.gild(r); DRAW[id](g); g.swap = null; }), icon = (id: string, r = 0) => url(id + r, () => thing(id, r));
+/** A piece of armour as this class would wear it. */
+function armour(g: Sculpt, slot: number, make: number, r: number, cls: number) {
+  const n = cls * 100 + 1000 * (1 + make * 6 + r) * 25 ** slot, l = lookOf(n);
+  if (slot === 0) helm(g, l, (s, f, z) => [s, f, z - (cls === 3 ? 6 : cls === 1 || make === 1 || make === 3 ? 4.5 : 3)], 0); else if (slot === 1) vest(g, l, (s, f, z) => [s * 1.3, f, (z - 4.6) * 1.55], false); else if (slot === 2) drape(g, l, (s, f, z) => [-s * 1.05, -f, z - (cls === 3 || cls === 5 ? 0.6 : cls === 0 || cls === 1 ? 3.4 : 1.6)], 0);
+  else if (slot === 3) for (const s of [1, -1]) { const a: V3 = [s * 9, 0, 9], b: V3 = [s * 4.4, 1.6, -7]; g.next().limb(a, b, 3.4, 3, l.hand); g.next().ball(b, 3.8, l.hand); g.next().limb([b[0] - s * 2, 2, b[2] + 1], [b[0] - s * 4.6, 3, b[2] - 0.6], 1.6, 1.3, l.hand); cuff(g, { ...l, wide: 2.2 }, a, b, b); }
+  else for (const s of [1, -1]) { const a: V3 = [s * 6, -1, 9], b: V3 = [s * 6, 0, -7]; g.next().limb(a, b, 3.6, 3.8, l.boot).ball([b[0] + s * 0.6, 4, b[2] - 0.6], 4.2, l.boot, 3.4); shin(g, l, a, b); }
+}
+/** base and r: as in an item. */
+export const itemCanvas = (base: number, r: number, cls: number) => { const B = BASES[base]; return B.weapon >= 0 ? thing(WEAPONS[B.weapon].id, r) : picture(['a', base, r, cls].join(), g => armour(g, B.slot, B.make, r, Math.max(0, cls))); };
+export const itemIcon = (base: number, r: number, cls: number) => url(['i', base, r, BASES[base].weapon >= 0 ? '' : cls].join(), () => itemCanvas(base, r, cls));
+const GEMS = [M('#8c1c2c #d8343c #ff7c5c #ffd0b0'), M('#24542c #3c8c44 #84cc64 #dcffb0'), M('#4858a8 #84a4ec #d0e4ff #ffffff'), M('#8c5410 #d8982c #ffd854 #fffcc8'), M('#383c50 #6c7490 #a8b4d0 #f0f4ff')];
+/** Materials and gems, by their place in STUFF. */
+export const stuffIcon = (i: number) => url('s' + i, () => picture('s' + i, g => {
+  if (i === 0) { const m = M('#343c58 #64708c #9cacc4 #dce8f4'); g.next().limb([-8, 0, -5], [4, 0, -8], 3, 2.4, m); g.next().limb([-6, 3, 1], [7, 3, -1], 2.8, 3.2, m); g.next().limb([0, 5, 2], [4, 5, 9], 2.6, 1.4, GOLD); }
+  else if (i === 1) { g.next().limb([0, 0, 9], [0, 0, -3], 1, 7.6, FIRE).ball([0, 0, -4], 7.8, FIRE); g.next().ball([2.6, 7, -2], 2, GOLD); }
+  else if (i === 2) { const m = M('#4c3c8c #8c84d8 #d0d0ff #ffffff'); for (let k = 0; k < 5; k++) { const a = k * 1.2566; g.next().limb([0, 0, 0], [Math.sin(a) * 11, 0, Math.cos(a) * 11], 4.6, 0.6, m); } g.next().ball([0, 4, 0], 3, M('#c8c0ff #ffffff')); }
+  else { const q = i - 3, m = GEMS[Math.floor(q / 3)], k = q % 3, r = [5.4, 7, 8.4][k]; g.next().limb([0, 0, -r], [0, 0, 0], 0.8, r, m).limb([0, 0, 0], [0, 0, r * 0.55], r, r * 0.55, m); g.next().limb([-r * 0.3, r, 0], [r * 0.2, r, r * 0.5], 1.2, 0.8, M('#ffffff')); if (k === 2) for (const s of [1, -1]) g.next().ball([s * 10, 4, 8], 1.4, GOLD); }
+}));
+export const weaponIcon = (w: number, r = 0) => icon(WEAPONS[w].id, r), skillIcon = (i: number) => icon(SKILLS[i].id), hasIcon = (i: number) => Boolean(SKILLS[i].spell);

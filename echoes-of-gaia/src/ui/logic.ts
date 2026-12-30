@@ -1,5 +1,5 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
-import { awake, fitOf, growing, points, spentIn, statsOf, type Build } from '../sim/progress.ts'; import { TREE, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, canWear, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { TREE, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -24,8 +24,8 @@ export const startElement = (b: Build) => { const fresh = points(b) > 0 ? [1, 2,
 /** Mana is shown once there is something to spend it on. */
 export const showMana = (b: Build) => b.s.some(i => i >= 0);
 /** Where the Hero menu opens: wherever there is something to spend. */
-export type Page = 'tree' | 'magic' | 'weapons' | 'self';
-export const firstPage = (b: Build): Page => growing(b) > 0 ? 'tree' : points(b) > 0 ? 'magic' : 'weapons';
+export type Page = 'gear' | 'tree' | 'magic' | 'weapons' | 'self';
+export const firstPage = (b: Build): Page => growing(b) > 0 ? 'tree' : points(b) > 0 ? 'magic' : 'gear';
 /** Extra damage a weapon gets from someone's attributes, as a share. */
 export const helpFrom = (b: Build, w: number) => { const s = statsOf(b); return fitOf(s.at, w, s.rules.has('thinking')); };
 /** What a node offers now. route: what would have to be taken, this node last. */
@@ -42,3 +42,24 @@ export function findNodes(text: string, cls: number): Set<number> { const q = te
 export function nodeTowards(from: number, dx: number, dy: number): number {
   const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of treeOf(a.cls)) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
 }
+// ---- gear
+export type GearPage = 'bag' | 'forge' | 'work' | 'chest';
+/** Head to feet, then weapons; the best first. */
+export const inOrder = (items: readonly Item[]) => [...items].sort((a, b) => slotOf(a) - slotOf(b) || b.r - a.r || b.lv - a.lv || a.b - b.b || a.i - b.i);
+/** Share of a blow that gets through. */
+const taken = (b: Build) => { const s = statsOf(b); return damage(1000, s.def, 0.5) / 1000 * s.hurt; };
+/** What a weapon does over time: damage, speed and critical hits. */
+export const weaponWorth = (b: Build, w: number) => { const s = statsOf(b); return s.dmg[w] / s.pace[w] * (1 + s.crit[w] * (s.critMul[w] - 1)) * (WEAPONS[w].way === 'magic' ? s.spell ** 0.4 : 1); };
+export interface Diff { name: string; was: string; now: string; good: boolean }
+/** Every number that would change by wearing something, from the same rules a fight uses. */
+export function compare(b: Build, it: Item): Diff[] {
+  const n = wear(b, it)?.b; if (!n) return []; const p = statsOf(b), q = statsOf(n), out: Diff[] = [], pc = (v: number) => `${Math.round(v * 1000) / 10}%`, row = (name: string, x: number, y: number, show: (v: number) => string, less = false) => { if (show(x) !== show(y)) out.push({ name, was: show(x), now: show(y), good: y > x !== less }); };
+  row('Health', p.hp, q.hp, String); row('Damage taken', taken(b), taken(n), pc, true); row('Mana', p.mp, q.mp, v => String(Math.round(v))); row('Mana each second', p.regen, q.regen, v => v.toFixed(1));
+  // Only the weapon in question when it is a weapon, else every weapon carried. A replaced weapon is compared with the new one.
+  const at = placeFor(b, it), hands = at >= HANDS ? [at - HANDS] : [0, 1, 2]; for (const h of hands) row(`${WEAPONS[n.w[h]].name} damage`, weaponWorth(b, b.w[h]), weaponWorth(n, n.w[h]), v => `${Math.round(v * 100)}%`); if (b.w.every((w, h) => w === n.w[h])) row('Critical hits', p.crit[b.w[hands[0]]], q.crit[b.w[hands[0]]], pc);
+  row('Spell power', p.spell, q.spell, pc); for (let e = 0; e < 4; e++) row(`${['Verdant', 'Ember', 'Rime', 'Gloam'][e]} magic`, p.el[e], q.el[e], pc); row('Spell cost', p.cost, q.cost, pc, true); row('Spell wait', p.cd, q.cd, pc, true); row('Healing', p.heal, q.heal, pc); row('Running speed', p.run, q.run, pc); row('Stamina', p.sta, q.sta, pc); row('Dodge cost', p.dodge, q.dodge, pc, true); row('Block cost', p.block, q.block, pc, true); row('Staggering', p.poise, q.poise, pc); row('Reach of charged attacks', p.area, q.area, pc); row('Charging time', p.charge, q.charge, pc, true); row('Luck', p.luck, q.luck, pc); return out;
+}
+/** How much stronger someone would be overall, below 0 for weaker. */
+export function gain(b: Build, it: Item): number { if (!canWear(b.k, it)) return -1; const n = wear(b, it)?.b; if (!n) return -1; const all = (q: Build) => Math.log(statsOf(q).hp / taken(q)) + q.w.reduce((s, w) => s + Math.log(weaponWorth(q, w)), 0) / 3 + Math.log(statsOf(q).spell) * 0.3 + statsOf(q).mp / 1200 + statsOf(q).regen / 60 + (statsOf(q).run - 1); return all(n) - all(b); }
+/** What salvaging everything up to a rarity would take, and the scraps it gives. */
+export const clearance = (bag: readonly Item[], most: number) => { const out = bag.filter(q => q.r <= most && !q.k); return { ids: out.map(q => q.i), scraps: out.reduce((n, q) => n + SALVAGE[q.r][0], 0) }; };
