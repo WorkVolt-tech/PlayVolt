@@ -1,0 +1,9 @@
+// Pictures of the Quenchmother through her three phases: node scripts/shots-mother.ts [width]
+import { launch, serve } from '../tests/browser-helpers.ts';
+const O = new URL('../test-output/', import.meta.url).pathname, s = await serve(), b = await launch(), W = Number(process.argv[2] ?? 1280), size: Record<number, number> = { 1280: 720, 360: 640, 390: 844, 844: 390 };
+const p: any = await (await b.newContext({ viewport: { width: W, height: size[W] }, hasTouch: W < 900, isMobile: W < 900 })).newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e: Error) => console.log('ERR', e.message)); p.on('console', (m: any) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });
+const sim = (f: string) => p.evaluate(`(() => { const g = window.__game, sim = g.host.room.sim, me = sim.players.get(0), w = sim.world, boss = [...sim.enemies.values()].find(e => e.foe0 && e.maxHp > 900 && e.x > 1500); ${f} })()`);
+await p.goto(s.url); await p.click('text=look at the Ringworks', { timeout: 60000 }); await p.click('.visit button >> nth=1'); await p.waitForFunction('window.__game?.hud', null, { timeout: 60000 }); await p.waitForTimeout(2500);
+await sim('sim.works.gates |= 32 | 1024; me.x = 2044; me.y = -8; me.level = w.level(2044, -8); window.__keep = setInterval(() => { me.hp = me.maxHp; }, 50);'); await p.waitForTimeout(5200);
+let n = 0; for (const part of [0.98, 0.6, 0.28]) { await sim(`if (boss) boss.hp = Math.round(boss.maxHp * ${part});`); for (let i = 0; i < 4; i++) { await p.waitForTimeout(1500); await p.screenshot({ path: `${O}m-${n++}-${W}.png` }); console.log(n - 1, await sim('return boss && [boss.mood, boss.x.toFixed(1), boss.y.toFixed(1), boss.clad, Math.round(boss.hp / boss.maxHp * 100)].join()')); if (i === 1) await sim('if (boss) { boss.clad = false; me.x = 2052; me.y = -9; }'); } }
+await b.close(); s.close();

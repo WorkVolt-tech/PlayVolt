@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { LANDMARKS, WORLD_HALF, WORLD_SEED, type Biome } from '../sim/atlas.ts'; import { World } from '../sim/world.ts';
 import { GRID } from '../client/explored.ts'; import type { Game, Hud } from '../client/game.ts';
-import { DELVE, SECRET } from './copy.ts'; import { BIT, BOTTOM, HALLS, TOP, WIDE, WX, floorAt, hallAt, under, type Hall } from '../sim/ringworks.ts'; import { PLACES_TOTAL, SECRETS_TOTAL, bearing, canTravel, countFound, markDetail, markOf, onMap } from './logic.ts';
+import { DELVE, SECRET } from './copy.ts'; import { BIT, BOTTOM, HALLS, HATCH, TOP, WIDE, WX, floorAt, hallAt, under, type Hall } from '../sim/ringworks.ts'; import { PLACES_TOTAL, SECRETS_TOTAL, bearing, canTravel, countFound, markDetail, markOf, onMap } from './logic.ts';
 const PX = 512, SCALE = WORLD_HALF * 2 / PX;
 const INK: Record<Biome, [number, number, number]> = { meadow: [142, 178, 104], amber: [208, 150, 78], frost: [205, 220, 232], fen: [96, 146, 126] };
 // The island never changes, so it is painted once per visit, a few rows at a time, and reused.
@@ -27,6 +27,8 @@ function WorksMap({ hud }: { hud: Hud }) {
     {HALLS.map((h, i) => hud.seen & 1 << i ? <span key={h.name} className="hall" style={at(WX + (h.x0 + h.x1 + 1) / 2, (h.y0 + h.y1 + 1) / 2)}>{h.name}</span> : null)}{hud.party.filter(p => under(p.x)).map(p => <b key={p.id} className="you mate" data-c={p.id % 4} style={at(p.x, p.y)} title={p.name} />)}<b className="you" style={at(hud.x, hud.y)} title="You" /></div>
     <div className="map-list">{hud.goal && <p className="map-goal"><b>{hud.goal.text}</b>{hud.goal.way}</p>}<p className="map-sum">{DELVE.map}</p><p className="map-sum">{DELVE.sum(found, HALLS.filter(h => h.secret !== undefined).length)}</p></div></div>;
 }
+/** On the island's map, whoever is below is shown at the hatch. */
+const above = (x: number, y: number): [number, number] => under(x) ? [HATCH.x, HATCH.y] : [x, y];
 /** 0 not drawn, 1 a dim outline because we have stood next door, 2 walked. */
 const shownAs = (h: number, seen: number): 0 | 1 | 2 => seen & 1 << h ? 2 : HALLS[h].secret === undefined && HALLS.some((q, i) => q.secret === undefined && seen & 1 << i && beside(q, HALLS[h], 5)) ? 1 : 0;
 const beside = (a: Hall, b: Hall, by: number) => a.x0 - by <= b.x1 && a.x1 + by >= b.x0 && a.y0 - by <= b.y1 && a.y1 + by >= b.y0;
@@ -44,7 +46,7 @@ function IslandMap({ game, hud, onTravel }: { game: Game; hud: Hud; onTravel: (i
   return <div className="map">
     <div className="map-paper"><canvas ref={ref} width={PX} height={PX} role="img" aria-label={`Map of the island. You are in ${hud.region}.`} />
       {shown.map(q => { const [x, y] = onMap(q.l.x, q.l.y); return <button key={q.i} className={'pin ' + q.m} style={{ left: x + '%', top: y + '%' }} aria-pressed={pick === q.i} aria-label={label(q)} onClick={() => setPick(q.i)}><i /><span>{label(q)}</span></button>; })}
-      {hud.party.map(p => { const [x, y] = onMap(p.x, p.y); return <b key={p.id} className="you mate" data-c={p.id % 4} style={{ left: x + '%', top: y + '%' }} title={p.name} />; })}{hud.goal?.x !== undefined && <b className="aim" style={{ left: onMap(hud.goal.x, hud.goal.y!)[0] + '%', top: onMap(hud.goal.x, hud.goal.y!)[1] + '%' }} title={hud.goal.text} />}<b className="you" style={{ left: mx + '%', top: my + '%' }} title="You" /></div>
+      {hud.party.map(p => { const [x, y] = onMap(...above(p.x, p.y)); return <b key={p.id} className="you mate" data-c={p.id % 4} style={{ left: x + '%', top: y + '%' }} title={p.name} />; })}{hud.goal?.x !== undefined && <b className="aim" style={{ left: onMap(...above(hud.goal.x, hud.goal.y!))[0] + '%', top: onMap(...above(hud.goal.x, hud.goal.y!))[1] + '%' }} title={hud.goal.text} />}<b className="you" style={{ left: mx + '%', top: my + '%' }} title="You" /></div>
     <div className="map-list">{hud.goal && <p className="map-goal"><b>{hud.goal.text}</b>{hud.goal.way}</p>}<p className="map-sum">{countFound(hud.found)} of {PLACES_TOTAL} places discovered.{SECRET(countFound(hud.found, true), SECRETS_TOTAL)} {hud.at < 0 ? 'Stand at a waystone to travel.' : 'Choose a waystone to travel to.'}</p>
       <ul>{shown.map(q => <li key={q.i} className={pick === q.i ? 'on' : ''}><button className="place" onClick={() => setPick(q.i)}><i className={'dot ' + q.m} /><span><b>{label(q)}</b><small>{q.d < q.l.r + 3 ? 'You are here' : `${Math.round(q.d)} paces ${bearing(q.l.x - hud.x, q.l.y - hud.y)}`}. {markDetail(q.i, q.m)}</small></span></button>{canTravel(q.i, q.m, hud.at) && <button className="go" onClick={() => onTravel(q.i)}>Travel</button>}</li>)}</ul></div>
   </div>;

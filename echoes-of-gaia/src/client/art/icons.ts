@@ -1,5 +1,5 @@
 // Small pictures for weapons and spells, sculpted like everything else, as data URLs for the interface.
-import { Sculpt, mat, type V3 } from './sculpt.ts'; import * as W from './weapon.ts'; import { WEAPONS } from '../../sim/weapons.ts'; import { BASES } from '../../sim/items.ts'; import { cuff, drape, helm, shin, vest } from './gear.ts'; import { lookOf } from './classes.ts'; import { SKILLS } from '../../sim/skills.ts';
+import { Sculpt, mat, type V3 } from './sculpt.ts'; import * as W from './weapon.ts'; import { WEAPONS } from '../../sim/weapons.ts'; import { PIECES, BASES } from '../../sim/items.ts'; import { cuff, drape, helm, shin, vest } from './gear.ts'; import { lookOf } from './classes.ts'; import { SKILLS } from '../../sim/skills.ts';
 const M = (c: string) => mat(c), GREEN = M('#2c6a3c #4fa04c #8fd66a #d6f7a0'), PINK = M('#b84a6c #f08aa0 #ffd0d8'), GOLD = M('#c98a2c #ffd25c #fff4b8'), FIRE = M('#b8302c #f0642c #ffb040 #fff0a0'), ICE = M('#3c78b8 #6cb8ec #b4e8ff #ffffff'), DARK = M('#3c2470 #6c46b4 #a884ec #e4d0ff');
 const D: V3 = [0.68, 0, 0.73], ring = (g: Sculpt, r: number, n: number, f: (p: V3, a: number, i: number) => void) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283; f([Math.sin(a) * r, 0, Math.cos(a) * r], a, i); } };
 const DRAW: Record<string, (g: Sculpt) => void> = {
@@ -19,7 +19,7 @@ const url = (key: string, c: () => HTMLCanvasElement) => { let u = memo.get(key)
 const thing = (id: string, r = 0) => picture(id + r, g => { g.swap = W.gild(r); DRAW[id](g); g.swap = null; }), icon = (id: string, r = 0) => url(id + r, () => thing(id, r));
 /** A piece of armour as this class would wear it. */
 function armour(g: Sculpt, slot: number, make: number, r: number, cls: number) {
-  const n = cls * 100 + 1000 * (1 + make * 6 + r) * 25 ** slot, l = lookOf(n);
+  const n = cls * 100 + 1000 * (1 + make * 6 + r) * PIECES ** slot, l = lookOf(n);
   if (slot === 0) helm(g, l, (s, f, z) => [s, f, z - (cls === 3 ? 6 : cls === 1 || make === 1 || make === 3 ? 4.5 : 3)], 0, false); else if (slot === 1) vest(g, l, (s, f, z) => [s * 1.3, f, (z - 4.6) * 1.55], false); else if (slot === 2) drape(g, l, (s, f, z) => [-s * 1.05, -f, z - (cls === 3 || cls === 5 ? 0.6 : cls === 0 || cls === 1 ? 3.4 : 1.6)], 0);
   else if (slot === 3) for (const s of [1, -1]) { const a: V3 = [s * 9, 0, 9], b: V3 = [s * 4.4, 1.6, -7]; g.next().limb(a, b, 3.4, 3, l.hand); g.next().ball(b, 3.8, l.hand); g.next().limb([b[0] - s * 2, 2, b[2] + 1], [b[0] - s * 4.6, 3, b[2] - 0.6], 1.6, 1.3, l.hand); cuff(g, { ...l, wide: 2.2 }, a, b, b); }
   else for (const s of [1, -1]) { const a: V3 = [s * 6, -1, 9], b: V3 = [s * 6, 0, -7]; g.next().limb(a, b, 3.6, 3.8, l.boot).ball([b[0] + s * 0.6, 4, b[2] - 0.6], 4.2, l.boot, 3.4); shin(g, l, a, b); }

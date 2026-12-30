@@ -48,7 +48,7 @@ export const hallAt = (x: number, y: number) => { const i = Math.floor(x) - WX, 
 
 // ---- ways in and out
 /** The hatch behind the forge in Hearthhome. */
-export const HATCH = { x: -10.2, y: 0.2 }, HATCH_OUT = { x: -10.2, y: 2.2 };
+export const HATCH = { x: -10.2, y: 0.2 }, HATCH_OUT = { x: -11.4, y: 1.4 };
 export const STAIR = at(48, 91.4), STAIR_IN = at(48, 89.6), LIFT = at(48, -18.6);
 /** Two old lamps. Whoever falls wakes beside the furthest one that is lit. */
 export const LAMPS = [{ bit: BIT.lamp, ...at(48, 59) }, { bit: BIT.rest, ...at(43, 8.5) }] as const;

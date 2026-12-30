@@ -4,11 +4,11 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-8-story`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-9-ringworks`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-8-story` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-9-ringworks` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -27,7 +27,8 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
    - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (branch `echoes-of-gaia/signatures`, included here).
 7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: built and tested on this machine; (3) mounts: built and tested on this machine (branch `echoes-of-gaia/step-7-gear`, included here).
 8. **Quests, NPCs and story.** Approved on 30 December 2026 in three parts, each with an updated preview: (1) villagers, conversations and merchants: built and tested on this machine; (2) quests, the journal and chapter 1: built and tested on this machine; (3) chapters 2 to 5, side quests, class quests and task boards: built and tested on this machine.
-9. and 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
+9. **More regions, dungeons and bosses.** Approved on 30 December 2026 in four parts, each with an updated preview: (1) the Ringworks: built and tested on this machine, **waiting for the owner's opinion before part 2**; (2) Wren's ship, Saltcathar (levels 18 to 27) and Maren's Wake; (3) Vhorrun Shelf (27 to 38) and the Glass Throat; (4) Umbrelune (38 to 50), the Listening House and the ending. The other three dungeons are to copy how the first one plays.
+10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
 
@@ -191,9 +192,22 @@ Approved by the owner on 30 December 2026.
 - **Notice boards** at six places, three jobs each, new every day and the same for everyone. Jobs follow from day, board and place (`questOf` from `JOBS` up), pay at once, three at a time. The screen is `src/ui/Board.tsx`.
 - Save version stays 9. Protocol 9.
 
+## What step 9 part 1 adds (`echoes-of-gaia/step-9-ringworks`)
+
+- **The Ringworks**, a level 16 dungeon under Hearthhome, entered by a hatch beside the forge once Oda gives the key in the quest "The Fourth Ring" (after the main story). Friends without a key can come along with someone who has one.
+- It is part of the same world, far off the map at x 2000 (`src/sim/ringworks.ts`: plan, gates, levers, chests, fire timing; `src/sim/works.ts`: what happens there). `World.gates` is a bit set that rules and prediction both read, sent as `g` in each snapshot.
+- Sixteen halls, six of them hidden, one for each class's way of moving. None is needed. Two lamps to wake by, and a short way back to the stair.
+- Keepers: known creatures in iron coats that turn most of a blow until cold water cracks them.
+- **The Quenchmother**: three phases. Lure her charge through a pool to crack her. Pools dry up for a while, she sets hard again, and later she pours and spits. Harder with more players. Everyone gets their own chest and find.
+- **Ringwrought** gear: found only there, cannot be forged. Three pieces and five pieces each wake one rule from the class's own tree.
+- Held seats keep the place open while a connection is lost. It closes up five seconds after the last hero has really left.
+- The dungeon's own map, drawn as you walk. Falling or "Return to" underground leads to the last lamp.
+- `VITE_WILDREACH_TRIAL=1` adds "New: look at the Ringworks" to the title: six ready-made level 16 heroes, nothing saved. Use it for previews only, never for production.
+- Save version 10, protocol 10. Saves from 0.13.0 load.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 198 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
+- Rules, world, netcode, screen logic and art: 225 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
 - Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms and at 150 to 210 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled. 16 to 20 KB/s down for each player (24 to 26 before step 6).
 - `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
 - Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
@@ -214,13 +228,18 @@ Approved by the owner on 30 December 2026.
 - Crossing 3,000 tiles: memory levels off near 65 MB (45 MB before weapon art). Building a chunk takes under 5 ms for 99 in 100.
 - Phone layout with the processor slowed four times: 4.2 s from Start to playing, 120 draw calls. This uses software graphics, so it says nothing about frame rate.
 
+- `tests/ringworks.test.ts` and the Chromium `works` part: every gate in order without a class move, each hidden room by its class only, fire timing, the boss for all 18 class and weapon pairs with water and never by standing still, a whole run alone and with delay, two players sharing gates, lost connections, forged requests, chests, set bonuses, the map at four sizes, and that the ready-made visit leaves the player's own save untouched.
+- Drawing the dungeon with the processor slowed four times costs the same as the town: 22 to 28 ms of work a frame against 25, in software graphics.
+
 ## Not tested
+
+- The Ringworks with several real browsers in one room, and with real people: its length (a bot walks it in about five minutes without searching; 15 to 20 for a person is a guess) and how hard the boss feels.
 
 - Any real phone, tablet, physical controller or Safari. **Frame rate on real graphics hardware is unknown.**
 - A deployed co-op server or the real internet.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
-- One full run of 20 parts: 18 passed at once; `keys` and `fight` failed once under load and then passed three times each alone. In `keys` the hero never fights back, so a wild creature on the road can probably send it home.
+- The last full run of 21 parts: 20 passed at once. `net` failed once and showed a real fault, now fixed with a test: a connection that stalled in the middle of a key press counted it as two presses. `keys` and `fight` have flaked under load before.
 - Quests and boards with two real browsers in one room. Sharing is tested in the rules engine only.
 
 ## Outstanding, in order
@@ -233,7 +252,7 @@ Approved by the owner on 30 December 2026.
 6. Owner's feel for mounts: speeds, how often animals are met, how shy the stag is.
 7. Owner's feel for the villagers: looks, voices, prices.
 8. Owner's feel for the story: tone, length of conversations, how hard the five elders are, and whether the endings are visible enough.
-9. Step 9: more regions, dungeons and bosses. Suggest a plan first.
+9. Owner's opinion on the Ringworks: length, darkness, how clear the water trick is, how hard the boss is, the look of the Ringwrought set. Then step 9 part 2.
 
 ## Known limits and risks
 

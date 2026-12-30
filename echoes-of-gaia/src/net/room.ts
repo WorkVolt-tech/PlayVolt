@@ -3,7 +3,7 @@
 import { BTN_MAX, HZ, become, newPlayer, rideLook, type Input, type Player } from '../sim/player.ts';
 import { armOf, lookOf, practiceBuild, type Build } from '../sim/progress.ts'; import { BOLTS, LAG_MAX, Sim, type Change, type Ev } from '../sim/sim.ts';
 import { petHp } from '../sim/kin.ts'; import { KINDS } from '../sim/skills.ts'; import { applySave, readSave, toSave, type Save } from '../sim/save.ts';
-import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { blankStory } from '../sim/story.ts';
+import { under } from '../sim/ringworks.ts'; import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { blankStory } from '../sim/story.ts';
 import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type DropRow, type EnemyRow, type KneelRow, type MateRow, type Me, type OrbRow, type PeerRow, type Snap, type WildRow } from './protocol.ts';
 const r2 = (n: number) => Math.round(n * 100) / 100;
 interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number; /** Our character as this client last received it. */ knows: Partial<Player>; /** Tick of the last message, and of the last one in which the player did something. */ heard: number; moved: number }
@@ -68,13 +68,15 @@ export class Room {
     return c.c === 'travel' ? this.sim.travel(id, c.to as number) : c.c === 'recall' ? this.sim.recall(id)  : c.c === 'meet' ? this.sim.meet(id, c.to as number) : this.sim.change(id, cmd as Change);
   }
   step() {
+    this.sim.works.held = [...this.gone.values()].filter(g => under(g.p.x)).length;
     for (const s of this.seats.values()) {
       // One tick of real time buys one input. Late packets can catch up on ticks they missed (at most
       // 20), but flooding buys nothing, so a modified client cannot move or attack faster.
       s.credit = Math.min(20, s.credit + 1); let n = s.queue.length > 5 ? 3 : 1;
       while (n-- > 0 && s.credit >= 1 && s.queue.length) { s.credit--; s.last = s.queue.shift()!; this.sim.stepInput(s.id, s.last); }
-      // A silent client stands still but stays vulnerable.
-      if (!s.queue.length && s.credit >= 20) { s.credit--; this.sim.stepInput(s.id, { ...s.last, mx: 0, my: 0, btn: 0 }); }
+      // A silent client stands still but stays vulnerable. What was held still counts as held, so a stall in
+      // the middle of a press is not a second press when the rest of it arrives.
+      if (!s.queue.length && s.credit >= 20) { s.credit--; const p = this.sim.players.get(s.id), was = p?.prev ?? 0; this.sim.stepInput(s.id, { ...s.last, mx: 0, my: 0, btn: 0 }); if (p) p.prev = was; }
       // A burst after a stall would otherwise sit in the queue as permanent input lag: after half a second, skip to the newest.
       s.over = s.queue.length > 6 ? s.over + 1 : 0; if (s.over > 30) { s.queue.splice(0, s.queue.length - 3); s.over = 0; }
     }

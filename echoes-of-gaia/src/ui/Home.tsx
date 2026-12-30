@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BRAND } from '../config/brand.ts'; import { LANDMARKS, ROADS, WORLD_SEED } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { DAY } from '../net/protocol.ts';
 import { View } from '../client/view.ts'; import { portrait } from '../client/art/portrait.ts'; import { CLASSES, readLook } from '../sim/classes.ts'; import { armOf, lookOf } from '../sim/progress.ts'; import { HEROES, store, type Active } from '../client/storage.ts'; import { createRoom } from '../net/hosts.ts';
-import { TRIAL, trialSave } from '../client/trial.ts'; import { PLACES_TOTAL, cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, DELVE, HERO_LIMIT, PITCH_LINE, placeHeld } from './copy.ts'; import { usePadMenu } from './usePadMenu.ts';
+import { trialSave } from '../client/trial.ts'; import { PLACES_TOTAL, cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, DELVE, HERO_LIMIT, PITCH_LINE, placeHeld } from './copy.ts'; import { usePadMenu } from './usePadMenu.ts';
 export const SERVER: string = import.meta.env.VITE_WILDREACH_SERVER ?? '';
+/** The ready-made heroes are offered in previews and tests only. */
+const TRIAL = Boolean(import.meta.env.VITE_WILDREACH_TRIAL);
 
 /** The real game world behind the menu: a slow glide along the roads at dusk. */
 function Backdrop() {

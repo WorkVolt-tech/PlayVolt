@@ -19,6 +19,7 @@ export class Works {
   constructor(s: Sim) { this.s = s; }
   get gates() { return this.s.world.gates; } set gates(n: number) { this.s.world.gates = n; }
   has(bit: number) { return (this.gates & bit) === bit; }
+  /** Heroes inside whose connection is lost for now. The place waits for them. */ held = 0;
   private here() { return [...this.s.players.values()].filter(p => under(p.x)); }
   /** May this hero go down? With the key, or behind someone who has it and is there already. */
   mayEnter(p: Player) { return this.s.practice > 0 || hasKey(p) || this.here().some(hasKey); }
@@ -58,7 +59,7 @@ export class Works {
 
   step() {
     const ps = this.here(), s = this.s;
-    if (!ps.length) { if ((this.gates || this.beaten.size || this.killed.size || this.met.size) && ++this.empty > EMPTY * HZ) this.reset(); return; } this.empty = 0;
+    if (!ps.length) { if ((this.gates || this.beaten.size || this.killed.size || this.met.size) && !this.held && ++this.empty > EMPTY * HZ) this.reset(); return; } this.empty = 0;
     for (const p of ps) {
       for (const l of LAMPS) if (!this.has(l.bit) && near(p, l, 3.5) && p.act !== 'down') { this.gates |= l.bit; s.say('lamp', l, 0, p.id); }
       if (floorAt(p.x, p.y) !== 'grate' || invulnerable(p) || p.air) continue; const t = s.tick - (s.lag.get(p.id) ?? 0);

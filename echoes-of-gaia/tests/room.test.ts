@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import { route } from './helpers.ts';
-import { newEnemy } from '../src/sim/creatures.ts'; import { Room, cleanName } from '../src/net/room.ts'; import { Prediction } from '../src/net/prediction.ts'; import { World, arrivalAt } from '../src/sim/world.ts'; import { BTN } from '../src/sim/player.ts'; import { LANDMARKS, ROADS } from '../src/sim/atlas.ts'; import { readSave } from '../src/sim/save.ts'; import { HOLD_SECONDS, type Snap } from '../src/net/protocol.ts';
+import { newEnemy } from '../src/sim/creatures.ts'; import { Room, cleanName } from '../src/net/room.ts'; import { Prediction } from '../src/net/prediction.ts'; import { World, arrivalAt } from '../src/sim/world.ts'; import { BTN, become } from '../src/sim/player.ts'; import { newBuild } from '../src/sim/progress.ts'; import { LANDMARKS, ROADS } from '../src/sim/atlas.ts'; import { readSave } from '../src/sim/save.ts'; import { HOLD_SECONDS, type Snap } from '../src/net/protocol.ts';
 const room = () => { let n = 0; return new Room(7, () => 'token-' + n++); }, calm = (r: Room) => { (r.sim as unknown as { population: () => void }).population = () => {}; return r; }, noop = () => {};
 
 test('a character can walk every road, end to end, using only stick input', () => {
@@ -59,4 +59,8 @@ test('snapshots carry only what changed, and a returning player gets everything 
 });
 test('an uneven connection shows others further in the past, an even one does not', () => {
   const run = (jitter: number) => { const r = calm(room()), c = new Prediction(new World(7), () => {}); let t = 0; const q: [number, Snap][] = []; r.join('A', s => q.push([Math.max(q.at(-1)?.[0] ?? 0, t + 5 + (t % 60 < 3 ? jitter : 0)), JSON.parse(JSON.stringify(s))])); for (; t < 1200; t++) { r.step(); while (q[0]?.[0] <= t) c.receive(q.shift()![1], t * 1000 / 60); } return c.delay; }; assert.equal(run(0), 6.5); const d = run(9); assert.ok(d > 9 && d <= 14, String(d));
+});
+test('a stall in the middle of a key press is still one press', () => {
+  const r = calm(room()); r.join('A', noop); const p = r.sim.players.get(0)!; become(p, { ...newBuild(), k: 0, lv: 16 }); let seq = 0; const send = (btn: number, n: number) => { for (let i = 0; i < n; i++) { r.input(0, [[seq++, 0, 0, btn]]); r.step(); } };
+  send(0, 5); assert.equal(p.arm, 0); send(BTN.swap, 2); assert.equal(p.arm, 1); for (let i = 0; i < 60; i++) r.step(); send(BTN.swap, 3); send(0, 5); assert.equal(p.arm, 1, 'one press, one swap'); send(BTN.swap, 2); send(0, 2); assert.equal(p.arm, 2, 'a new press still counts');
 });

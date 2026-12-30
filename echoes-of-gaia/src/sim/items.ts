@@ -134,7 +134,7 @@ export function readItem(raw: unknown): Item | null {
 }
 export const readStuff = (raw: unknown) => STUFF.map((_, i) => { const v = Array.isArray(raw) ? raw[i] : 0; return whole(v, 0, MOST) ? v : 0; });
 // ---- how a hero in gear looks, in one number: five pieces, each 0 for nothing or make and rarity
-const PIECES = 31;
+export const PIECES = 31;
 export const pieceOf = (it: Item | null) => it ? 1 + BASES[it.b].make * 6 + it.r : 0;
 export const packWorn = (g: readonly (Item | null)[], bare: boolean) => { let n = 0; for (let s = 4; s >= 0; s--) n = n * PIECES + (s === 0 && bare ? 0 : pieceOf(g[s] ?? null)); return n; };
 export const readWorn = (n: number): { make: number; r: number }[] => Array.from({ length: 5 }, () => { const c = n % PIECES; n = Math.floor(n / PIECES); return c ? { make: Math.floor((c - 1) / 6), r: (c - 1) % 6 } : { make: -1, r: 0 }; });
