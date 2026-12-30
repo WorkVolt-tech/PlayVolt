@@ -1,5 +1,5 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
-import { FIT, awake, fitOf, growing, points, spentIn, statsOf, type Build } from '../sim/progress.ts'; import { TREE, canTake, nodeText, pathTo, whole, type TreeNode } from '../sim/tree.ts'; import { SKILLS } from '../sim/skills.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { awake, fitOf, growing, points, spentIn, statsOf, type Build } from '../sim/progress.ts'; import { TREE, canTake, nodeText, pathTo, whole, type TreeNode } from '../sim/tree.ts'; import { SKILLS } from '../sim/skills.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -25,8 +25,8 @@ export const showMana = (b: Build) => b.s.some(i => i >= 0);
 /** Where the Hero menu opens: wherever there is something to spend. */
 export type Page = 'tree' | 'magic' | 'weapons' | 'self';
 export const firstPage = (b: Build): Page => growing(b) > 0 ? 'tree' : points(b) > 0 ? 'magic' : 'weapons';
-/** How a weapon agrees with someone's attributes: 2 very well, 1 well, 0 no difference, -1 badly. */
-export const suits = (b: Build, w: number): 2 | 1 | 0 | -1 => { const s = statsOf(b), f = fitOf(s.at, w, s.rules.has('thinking')); return f > FIT * 22 ? 2 : f > FIT * 4 ? 1 : f < -FIT * 1.5 ? -1 : 0; };
+/** Extra damage a weapon gets from someone's attributes, as a share. */
+export const helpFrom = (b: Build, w: number) => { const s = statsOf(b); return fitOf(s.at, w, s.rules.has('thinking')); };
 /** What a node offers now. route: what would have to be taken, this node last. */
 export interface Offer { state: 'taken' | 'gate' | 'open' | 'far'; route: number[]; /** Enough points for the whole way. */ can: boolean; /** Taken, and nothing beyond depends on it. */ loose: boolean }
 export function offer(b: Build, id: number): Offer {

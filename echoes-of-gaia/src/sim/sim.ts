@@ -5,7 +5,7 @@ import { DAZE, FLINCH, ORB, SPEC, STEADY, TRAIL, committed, daze, kindOf, levelA
 import { AID, BTN, DT, HZ, PARRY, WAKE, become, echoes, invulnerable, knows, moveOf, place, rankOf, stepPlayer, weaponOf, type Input, type Player } from './player.ts';
 import { MASTERY, addEcho, addMastery, addXp, awake, born, dress, equip, grow, growth, killXp, learn, practiceBuild, prune, rank, respec, setSlot, statsOf, uproot, xpFrom, type Build } from './progress.ts';
 import { BLOOM, CAST, HEAT, HOLD, KINDS, SKILLS, SPRING, WARD_TIME, affinity, bloom, briar, cinder, ring, shard, tow, ward, wisp, wisps } from './skills.ts';
-import { BLEED, LANTERN, ULT, WEAPONS, weaponAt, type Charged, type Move, type Weapon } from './weapons.ts'; import type { Rule } from './tree.ts'; import { KIN } from './kin.ts';
+import { BLEED, LANTERN, ULT, WEAPONS, weaponAt, type Charged, type Move, type Weapon } from './weapons.ts'; import type { Rule } from './tree.ts';
 import { CHUNK, waystoneAt, type World } from './world.ts';
 export type EvKind = 'hit' | 'hurt' | 'block' | 'parry' | 'break' | 'kill' | 'mastery' | 'level' | 'echo' | 'awake' | 'down' | 'up' | 'found' | 'way' | 'alert' | 'daze' | 'freeze' | 'crash' | 'land' | 'pop' | 'cast' | 'blast' | 'heal' | 'ward' | 'spring';
 /** n is an amount or an index, by the player who caused it, r a radius, el an element, weak 1 or -1 when a creature minds that element more or less. */
@@ -35,7 +35,7 @@ export const USE_RANGE = 2.6;
 /** Index of the waystone within reach of x,y, or -1. */
 export const waystoneNear = (x: number, y: number) => LANDMARKS.findIndex((l, i) => { if (!l.way) return false; const w = waystoneAt(i); return Math.hypot(w.x - x, w.y - y) < USE_RANGE; });
 const haven = (x: number, y: number) => LANDMARKS.some(l => Math.hypot(l.x - x, l.y - y) < l.r + 4);
-export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; kin: number; style: number; tone: number } | { c: 'dress'; style: number; tone: number } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' };
+export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; cls: number; style: number; tone: number } | { c: 'dress'; style: number; tone: number } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' };
 
 export class Sim implements Mind {
   readonly world: World; tick = 0; players = new Map<number, Player>(); enemies = new Map<string, Enemy>(); orbs = new Map<number, Orb>(); bolts = new Map<number, Bolt>(); dead = new Map<string, number>(); events: Ev[] = [];
@@ -84,7 +84,7 @@ export class Sim implements Mind {
   change(id: number, c: Change): boolean {
     const p = this.players.get(id); if (!p || p.act === 'down') return false; let b: Build | null = null;
     if (c.c === 'learn') b = learn(p.b, c.i); else if (c.c === 'slot') b = setSlot(p.b, c.slot, c.i); else if (c.c === 'equip') { if (this.fighting(p)) return false; b = equip(p.b, c.hand, c.weapon); } else if (c.c === 'grow') b = grow(p.b, c.path);
-    else if (c.c === 'born') { const first = p.b.k < 0; b = born(this.practice ? { ...p.b, k: -1, n: [] } : p.b, c.kin, c.style, c.tone); if (b && this.practice && first) b = { ...b, w: [...KIN[c.kin].start] }; if (b) { become(p, b); p.hp = p.maxHp; p.mp = p.maxMp; } }
+    else if (c.c === 'born') { b = born(this.practice ? { ...p.b, k: -1, n: [] } : p.b, c.cls, c.style, c.tone); if (b) { become(p, b); p.hp = p.maxHp; p.mp = p.maxMp; } }
     else if (this.practice || waystoneNear(p.x, p.y) >= 0) b = c.c === 'respec' ? respec(p.b) : c.c === 'uproot' ? uproot(p.b) : c.c === 'prune' ? prune(p.b, c.id) : c.c === 'dress' ? dress(p.b, c.style, c.tone) : null;
     if (!b) return false; become(p, b); if (c.c === 'equip' && p.act !== 'idle') { p.act = 'idle'; p.t = 0; } return true;
   }

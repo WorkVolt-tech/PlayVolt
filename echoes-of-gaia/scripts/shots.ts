@@ -8,8 +8,8 @@ const only = process.argv[2] ?? 'all', want = (n: string) => only === 'all' || o
 if (want('tricky')) { await at('cliff', -151.5, -167.6, 11); await at('bridge', -44.5, -127.5, 11); await at('hop', 100.5, -31.5, 11, 'w'); await at('rim', -43.5, -52.5, 15); }
 if (want('weather')) { await at('rain', 0.5, 4, 15, '', 'meadow'); await at('gale', 200, -24, 15, '', 'amber'); await at('blizzard', 20, -204, 11, '', 'frost'); await at('mist', -200, 66, 11, '', 'fen'); await at('night', 0.5, 4, 22); }
 // Freezes the picture in the middle of each swing.
-if (want('party')) { // all six peoples and creatures side by side, close up
-  await at('warm', 0.5, 4, 11); await p.evaluate(() => { const g = (window as any).__game, d = g.view.actors.draw.bind(g.view.actors), o = g.others.bind(g); g.others = (now: number, dt: number) => { o(now, dt); for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) d('x' + i + j, i < 6 ? { look: i * 100 + j * 11, weapon: i * 3 + j } : { beast: ['meadow', 'amber', 'frost', 'fen'][i - 6] }, 0.5 + (i - 4.5) * 1.5, 4 + j * 1.9, { cell: i < 6 ? 1 : 20 * (j ? 2 : 1), flip: false, flash: 0, lift: 0, settle: 16 }, dt); }; g.view.cam.zoom = 2; g.view.cam.updateProjectionMatrix(); });
+if (want('party')) { // all six classes and creatures side by side, close up
+  await at('warm', 0.5, 4, 11); await p.evaluate(() => { const g = (window as any).__game, d = g.view.actors.draw.bind(g.view.actors), o = g.others.bind(g); g.others = (now: number, dt: number) => { o(now, dt); for (let i = 0; i < 10; i++) for (let j = 0; j < 2; j++) d('x' + i + j, i < 6 ? { look: i * 100 + j * 11, weapon: [[0, 1], [5, 6], [4, 10], [16, 7], [3, 11], [2, 15]][i]?.[j] } : { beast: ['meadow', 'amber', 'frost', 'fen'][i - 6] }, 0.5 + (i - 4.5) * 1.5, 4 + j * 1.9, { cell: i < 6 ? 1 : 20 * (j ? 2 : 1), flip: false, flash: 0, lift: 0, settle: 16 }, dt); }; g.view.cam.zoom = 2; g.view.cam.updateProjectionMatrix(); });
   await p.waitForFunction(() => (window as any).__game.view.actors.live.size >= 20, null, { timeout: 40000 }); await p.waitForTimeout(400); await p.screenshot({ path: O + 's-party.png' });
 }
 // A pack fight on a phone screen: s-pack-0..3

@@ -1,9 +1,9 @@
 import type { Change, Ev, Mood } from '../sim/sim.ts'; import type { Act, Player } from '../sim/player.ts';
 export const SNAP_EVERY = 3, VIEW = 22, CAPACITY = 4;         // 20 snapshots a second; events and enemies within VIEW tiles
 /** Raise this whenever a message or a rule both sides run changes. An older client is asked to reload. */
-export const PROTOCOL = 2;
+export const PROTOCOL = 3;
 export const HOLD_SECONDS = 300;                              // a locked phone or lost connection keeps its seat this long
-/** id, name, x, y, fx, fy, gait, act, t, combo, hp, max hp, aid, weapon, spell being cast, level, 1 when warded, people and colours (packLook) */
+/** id, name, x, y, fx, fy, gait, act, t, combo, hp, max hp, aid, weapon, spell being cast, level, 1 when warded, class and colours (packLook) */
 export type PeerRow = [number, string, number, number, number, number, 0 | 1 | 2, Act, number, number, number, number, number, number, number, number, 0 | 1, number];
 /** id, x, y, dx, dy, mood, t, hp, hit, reach, level, conditions: 1 burning, 2 slowed, 4 held, 8 frozen, 16 bleeding */
 export type EnemyRow = [string, number, number, number, number, Mood, number, number, number, number, number, number];

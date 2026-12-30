@@ -1,5 +1,5 @@
 // Every rule and control is worded once, here.
-import type { Device } from '../client/input.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
+import type { Device } from '../client/input.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { ATTRS, CLASSES } from '../sim/classes.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
 export const PITCH_LINE = 'Walk an island with no loading screens, alone or with three friends.';
 export const CONTROLS: Record<Device, [action: string, how: string][]> = {
   keys: [['Move', 'WASD or arrow keys'], ['Attack', 'J or left click'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'K, Shift or right click'], ['Dodge', 'Space'], ['Sprint', 'Keep holding dodge'], ['Swap weapon', 'Q'], ['Cast spells', '1, 2 and 3'], ['Hero', 'T'], ['Use waystone or help a friend', 'E'], ['Map', 'M'], ['Menu', 'Esc']],
@@ -11,9 +11,9 @@ export const RULES = [
   'Touch a waystone to heal, set where you wake after a fall, and add it to your travel list. You can travel only while standing at one.',
   'Red shapes on the ground show where a hit will land. Step out, or dodge through it.',
   'Tap attack three times for a combo, or hold it and let go for a charged attack. Block just before a hit to parry.',
-  'You carry two of eighteen weapons. Each one gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
+  'Each class uses three weapons and carries two of them. A weapon gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
   'Every level gives one skill point for magic and one point for the tree. Defeat three creatures of a region to wake its magic.',
-  'Anyone can use any weapon. Each weapon is helped by two attributes, and your people decides which of yours grow fastest.',
+  'Your class decides which weapons you can use and which attributes grow fastest. Each weapon is helped by two attributes.',
   'In the tree, everything you take must touch something you already have. Points can be taken back at any waystone, free.',
   'Staff and wand shots carry the element of the last spell you cast.',
   'Mana returns by itself, and faster when you land weapon hits.',
@@ -43,10 +43,11 @@ export const STATUS: Partial<Record<Status, [title: string, detail: string]>> = 
 };
 /** Why a skill cannot be raised yet. short: points still missing in that element. */
 export const refusalText = (why: Refusal, s: Skill, short: number) => ({ full: 'Highest rank', asleep: 'Asleep', depth: `${short} more ${short === 1 ? 'point' : 'points'} here first`, first: s.req ? `Learn ${SKILLS[skillAt(s.req)].name} first` : '', points: 'No points left' })[why];
-// ---- people, attributes and the tree
+// ---- classes, attributes and the tree
 export const ATTR_TEXT = ['Heavier blows. Creatures are dazed sooner.', 'A surer hand. More critical hits.', 'Stronger spells and more mana.', 'Critical hits do more. Spells are ready sooner.', 'More health, and less damage taken.'];
-export const FIT_TEXT: Record<number, string> = { 2: 'Suits you very well', 1: 'Suits you', 0: 'Neither helps nor hinders you', [-1]: 'Goes against your nature' };
-export const CREATE = { title: 'Who are you?', lead: 'Your people decide how you grow. Anyone can use any weapon.', old: 'You keep your level, your weapons and your magic.', fixed: 'This choice stays with this hero. Hair and colours can change at any waystone.', hair: 'Hair', colours: 'Colours', turn: 'Turn around' };
+export const CREATE = { title: 'Choose your class', lead: 'Your class decides how you grow and which three weapons you can use.', old: 'Heroes now have a class. You keep your level, magic and weapon mastery, and get all your tree points back.', fixed: 'The class stays with this hero. Headgear and colours can change at any waystone.', hair: 'Headgear', weapons: 'Weapons this class can use', colours: 'Colours', turn: 'Turn around' };
+/** What a class is best at, from the numbers it grows by. */
+export const expertIn = (cls: number) => { const g = CLASSES[cls].grow, top = Math.max(...g); return g.every(n => n === top) ? 'Balanced in every attribute.' : `Expert in ${ATTRS[g.indexOf(top)]}.`; };
 export const beginAs = (name: string) => `Begin as ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
 export const NODE_KIND = { gate: 'Beginning', step: 'Step', small: 'Node', notable: 'Notable', key: 'Turning point' };
 export const TREE_TEXT = {

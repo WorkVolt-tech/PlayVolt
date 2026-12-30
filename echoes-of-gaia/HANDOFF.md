@@ -4,11 +4,11 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/characters-and-tree`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/classes`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/characters-and-tree` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/classes` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -23,7 +23,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 4. Real-time combat: built and tested in emulation (branch `wildreach/step-4-combat`, included here).
 5. Weapons, magic and skill progression: built and tested in emulation (branch `echoes-of-gaia/step-5-skills`, included here).
 6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
-   - **Characters, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (this branch).
+   - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (this branch).
 7. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
@@ -79,14 +79,29 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 ## What the characters-and-tree branch adds
 
 - **Weapon hand fixed.** Heroes are drawn in eight real directions and never mirrored. The weapon stays in the right hand and passes behind the body on the far side. `tests/art.test.ts` guards this; `scripts/shots-facing.ts` shows it.
-- **Six peoples** (`src/sim/kin.ts`): Hearthkin, Fernfolk, Emberkin, Gloamling, Rimehorn, Stoneborn. Each has its own body, three hair styles, four colour sets, starting weapons, a gift, an element awake from the start, and growth in five attributes: Might, Finesse, Mind, Fortune, Vigour.
-- **Eighteen weapons** in six families (`src/sim/weapons.ts`): sword, twin knives, spear, scythe, whip, hammer, greatsword, axe, gauntlets, bow, crossbow, pistol, revolver, repeater, rifle, cannon, staff, wand. The families follow Soul Harvest; names, art, moves and code are original. Anyone can use any of them. Two attributes help each one.
-- **One shared tree** of 210 nodes (`src/sim/tree.ts`): every people starts at its own gate. Weapon corners, element corners, 36 notables and 12 turning points that change a rule. Many tie weapons to magic. One tree point a level besides the skill point. Give back single nodes or all of them at a waystone, free.
-- **Creation screen** on arrival for new heroes, old saves (which keep level, weapons and magic) and practice. People are fixed afterwards; hair and colours change at a waystone.
+- **Eighteen weapons** in six families (`src/sim/weapons.ts`): sword, twin knives, spear, scythe, whip, hammer, greatsword, axe, gauntlets, bow, crossbow, pistol, revolver, repeater, rifle, cannon, staff, wand. The families follow Soul Harvest; names, art, moves and code are original. Two attributes help each one.
+- **One shared tree** of 210 nodes (`src/sim/tree.ts`): every class starts at its own gate, beside its own three weapons. Weapon corners, element corners, 36 notables and 12 turning points that change a rule. Many tie weapons to magic. One tree point a level besides the skill point. Give back single nodes or all of them at a waystone, free.
+- **Creation screen** on arrival for new heroes and practice. The class is fixed afterwards; headgear and colours change at a waystone.
 - **Up to six heroes** each for solo and co-op on one device.
 - Hero menu: Tree (drag, pinch, search, "Suits my weapons", whole way to a distant node, arrow keys and gamepad), Magic, Weapons, You.
-- Save version 3, protocol 2. Older saves open; older pages are asked to reload.
 - Sprite sheets draw the frame they need at once and the rest in the background, so a weapon change never shows the old weapon.
+
+## What the classes branch adds (`echoes-of-gaia/classes`)
+
+The owner found the six peoples ugly and asked for classes that look like classes, one balanced and one expert in each attribute, with three weapons each. This replaces the peoples and the rule that anyone can use any weapon.
+
+| Class | Attribute | Weapons | Gift | Awake from the start |
+|---|---|---|---|---|
+| Adventurer | all five | sword, spear, whip | mastery 25% faster | Verdant |
+| Warrior | Might | greatsword, axe, gauntlets | dazes 25% sooner | Ember |
+| Ranger | Finesse | bow, crossbow, rifle | shots fly 20% further | Verdant |
+| Mage | Mind | staff, wand, scythe | mana 25% faster | Ember |
+| Rogue | Fortune | twin knives, pistol, revolver | dodging costs 25% less | Gloam |
+| Guardian | Vigour | hammer, hand cannon, repeater | blocking costs 30% less, 5% less damage taken | Rime |
+
+- Classes are in `src/sim/classes.ts`. The room refuses a weapon of another class, and a save holding one is corrected when read.
+- New figures (`src/client/art/classes.ts`, `hero.ts`): everyone is human, with a smaller head, a clearer face, smooth cloth, and an outfit and outline for each class. Three kinds of headgear and four sets of skin, hair and cloth. Menus draw the same figure at twice the detail.
+- Save version 4, protocol 3. Heroes from before keep level, magic and mastery, choose a class, and get their tree points back.
 
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
@@ -95,7 +110,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 - `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
 - Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
 - Balance bots, 12 fights each, solo creature and pack of three, at 7 and 15 ticks of delay: skilled play wins every fight, standing still always loses, mashing costs several times more health than skill. Bots are not people: real difficulty needs the owner's feel.
-- Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: every one of the 18 weapons won 16 of 16 bot fights at levels 1, 25 and 40. At 40, a build tuned to its weapon takes 2.0 to 4.4 seconds and a wandering one 3.3 to 6.6.
+- Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: every one of the 18 weapons won 16 of 16 bot fights at levels 1, 25 and 40. At 40, in the hands of its class, a tuned build takes 2.3 to 4.2 seconds and a wandering one 3.0 to 5.6.
 - Real Chromium (`hero` part): creation at five sizes, refresh before and after choosing, several heroes, erasing one, and the tree by finger, pinch, keyboard and simulated gamepad.
 - One hero frame takes about 1 ms to draw on this machine. A full sheet is 608 frames and about 19 MB, and at most seven or so are kept.
 - Real Chromium: learning, equipping, casting, saving and practice by keyboard; spells and swaps by touch and simulated gamepad; learning, swapping and casting through the local server with the other player seeing it.
@@ -115,7 +130,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
 2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
-4. Owner's feel for the peoples, the tree and the new weapons.
+4. Owner's feel for the look of the classes, which weapons they have, the tree and the new weapons.
 5. Step 7: inventory, equipment and crafting, with Soul Harvest as the example.
 
 ## Known limits and risks

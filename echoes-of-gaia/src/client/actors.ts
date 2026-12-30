@@ -2,7 +2,7 @@
 // wherever terrain or a building hides them.
 import * as THREE from 'three';
 import type { Biome } from '../sim/atlas.ts'; import type { World } from '../sim/world.ts';
-import { canvas, texture } from './art/textures.ts'; import { FRAMES, HERO, heroCell, sculptHero, ANIM, type Anim } from './art/hero.ts'; import { lookOf } from './art/people.ts'; import { BEAST, BEAST_ANIM, beastCell, sculptBeast, type BeastAnim } from './art/creatures.ts'; import { Sheet } from './art/sheets.ts'; import { GLOWS, glow, PX, TALL } from './chunk-mesh.ts';
+import { canvas, texture } from './art/textures.ts'; import { FRAMES, HERO, heroCell, sculptHero, ANIM, type Anim } from './art/hero.ts'; import { lookOf } from './art/classes.ts'; import { BEAST, BEAST_ANIM, beastCell, sculptBeast, type BeastAnim } from './art/creatures.ts'; import { Sheet } from './art/sheets.ts'; import { GLOWS, glow, PX, TALL } from './chunk-mesh.ts';
 export type Kind = { /** From packLook. */ look: number; /** Colour of the seat, for the outline behind walls. */ seat?: number; /** Index in WEAPONS. */ weapon: number } | { beast: Biome };
 export interface Pose { cell: number; flip: boolean; /** 0 to 1, towards white. */ flash: number; lift: number; /** Colour cast, such as blue for frozen. */ tint?: string; /** Ground-follow rate; lower is floatier. */ settle: number }
 interface Actor { body: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; ghost: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shade: THREE.Mesh; maps: THREE.Texture[]; sheet: Sheet; y: number; x: number; z: number; seen: boolean }
