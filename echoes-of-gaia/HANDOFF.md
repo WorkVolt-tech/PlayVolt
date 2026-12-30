@@ -126,14 +126,15 @@ Approved by the owner on 30 December 2026. It replaces the class names, weapons 
 
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 105 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
+- Rules, world, netcode, screen logic and art: 127 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
 - Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms and at 150 to 210 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled. 16 to 20 KB/s down for each player (24 to 26 before step 6).
 - `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
 - Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
 - Balance bots, 12 fights each, solo creature and pack of three, at 7 and 15 ticks of delay: skilled play wins every fight, standing still always loses, mashing costs several times more health than skill. Bots are not people: real difficulty needs the owner's feel.
-- Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: every one of the 18 weapons won 16 of 16 bot fights at levels 1, 25 and 40. At 40, in the hands of its class, a tuned build takes 2.3 to 4.2 seconds and a wandering one 3.0 to 5.6.
+- Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: every one of the 18 carried weapons won 16 of 16 bot fights. At level 1 a fight takes 3.7 to 7.2 seconds. At 40 a tuned build takes 1.7 to 4.1 and a wandering one 2.1 to 5.3.
+- `tests/moves.test.ts`: every class move and combo, three weapons from the air, the decoy, immunity, resistance and weakness, hollows open only to slide and glide, and exact prediction.
 - Real Chromium (`hero` part): creation at five sizes, refresh before and after choosing, several heroes, erasing one, and the tree by finger, pinch, keyboard and simulated gamepad.
-- One hero frame takes about 1 ms to draw on this machine. A full sheet is 608 frames and about 19 MB, and at most seven or so are kept.
+- One hero frame takes about 1 ms to draw on this machine. A full sheet is 672 frames and about 19 MB, and at most seven or so are kept.
 - Real Chromium: learning, equipping, casting, saving and practice by keyboard; spells and swaps by touch and simulated gamepad; learning, swapping and casting through the local server with the other player seeing it.
 - Real Chromium: a fight with real key presses (aim help, defeat, warning before the hit, parry, daze, fall and wake), keyboard journey between two landmarks and refresh, touch, simulated gamepad, waystone travel, layouts at 360x640, 390x844, 844x390, 820x1180 and 1280x720, two guests in one room.
 - Crossing 3,000 tiles: memory levels off near 65 MB (45 MB before weapon art). Building a chunk takes under 5 ms for 99 in 100.
@@ -151,7 +152,7 @@ Approved by the owner on 30 December 2026. It replaces the class names, weapons 
 1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
 2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
-4. Owner's feel for the look of the classes, which weapons they have, the tree and the new weapons.
+4. Owner's feel for the six moves and combos, the three new weapons (spirit lantern, hex cards, frost bell), each class's tree, and how often creatures resist.
 5. Step 7: inventory, equipment and crafting, with Soul Harvest as the example.
 
 ## Known limits and risks
