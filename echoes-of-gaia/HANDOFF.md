@@ -4,11 +4,11 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-6-multiplayer`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/characters-and-tree`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-6-multiplayer` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/characters-and-tree` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -23,6 +23,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 4. Real-time combat: built and tested in emulation (branch `wildreach/step-4-combat`, included here).
 5. Weapons, magic and skill progression: built and tested in emulation (branch `echoes-of-gaia/step-5-skills`, included here).
 6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
+   - **Characters, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (this branch).
 7. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
 
 ## What step 2 contains
@@ -75,14 +76,28 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 - **Limits:** new rooms and joins per address, messages per connection, unjoined connections per room. The room's load figures answer only when `STATS=1`.
 - **Less traffic:** snapshots carry only the parts of your own character that changed. Others are shown slightly further in the past on an uneven connection, so they keep moving smoothly.
 
+## What the characters-and-tree branch adds
+
+- **Weapon hand fixed.** Heroes are drawn in eight real directions and never mirrored. The weapon stays in the right hand and passes behind the body on the far side. `tests/art.test.ts` guards this; `scripts/shots-facing.ts` shows it.
+- **Six peoples** (`src/sim/kin.ts`): Hearthkin, Fernfolk, Emberkin, Gloamling, Rimehorn, Stoneborn. Each has its own body, three hair styles, four colour sets, starting weapons, a gift, an element awake from the start, and growth in five attributes: Might, Finesse, Mind, Fortune, Vigour.
+- **Eighteen weapons** in six families (`src/sim/weapons.ts`): sword, twin knives, spear, scythe, whip, hammer, greatsword, axe, gauntlets, bow, crossbow, pistol, revolver, repeater, rifle, cannon, staff, wand. The families follow Soul Harvest; names, art, moves and code are original. Anyone can use any of them. Two attributes help each one.
+- **One shared tree** of 210 nodes (`src/sim/tree.ts`): every people starts at its own gate. Weapon corners, element corners, 36 notables and 12 turning points that change a rule. Many tie weapons to magic. One tree point a level besides the skill point. Give back single nodes or all of them at a waystone, free.
+- **Creation screen** on arrival for new heroes, old saves (which keep level, weapons and magic) and practice. People are fixed afterwards; hair and colours change at a waystone.
+- **Up to six heroes** each for solo and co-op on one device.
+- Hero menu: Tree (drag, pinch, search, "Suits my weapons", whole way to a distant node, arrow keys and gamepad), Magic, Weapons, You.
+- Save version 3, protocol 2. Older saves open; older pages are asked to reload.
+- Sprite sheets draw the frame they need at once and the rest in the background, so a weapon change never shows the old weapon.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 83 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
+- Rules, world, netcode, screen logic and art: 105 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
 - Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms and at 150 to 210 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled. 16 to 20 KB/s down for each player (24 to 26 before step 6).
 - `tests/lifetime.integration.ts`, same runtime: restart in mid-play, moving a hero between rooms, joining two rooms at once, forged keys, old clients, silence, idling, empty rooms, foreign sites, rate limits and message floods.
 - Two real Chromium browsers: going to a friend, a stalled connection, a hidden page, the switch question, a second tab, an outdated page, and a fall in a real fight with the friend helping them up.
 - Balance bots, 12 fights each, solo creature and pack of three, at 7 and 15 ticks of delay: skilled play wins every fight, standing still always loses, mashing costs several times more health than skill. Bots are not people: real difficulty needs the owner's feel.
-- Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: 32 of 32 bot fights won with each weapon at levels 1 and 25; the bow takes about twice as long as the sword and lost more health in bot hands.
+- Pacing table for all 50 levels: 4 to 7 hits to defeat an equal creature, 6 to 9 hits to fall, 24.3 hours to the cap. Weapon balance: every one of the 18 weapons won 16 of 16 bot fights at levels 1, 25 and 40. At 40, a build tuned to its weapon takes 2.0 to 4.4 seconds and a wandering one 3.3 to 6.6.
+- Real Chromium (`hero` part): creation at five sizes, refresh before and after choosing, several heroes, erasing one, and the tree by finger, pinch, keyboard and simulated gamepad.
+- One hero frame takes about 1 ms to draw on this machine. A full sheet is 608 frames and about 19 MB, and at most seven or so are kept.
 - Real Chromium: learning, equipping, casting, saving and practice by keyboard; spells and swaps by touch and simulated gamepad; learning, swapping and casting through the local server with the other player seeing it.
 - Real Chromium: a fight with real key presses (aim help, defeat, warning before the hit, parry, daze, fall and wake), keyboard journey between two landmarks and refresh, touch, simulated gamepad, waystone travel, layouts at 360x640, 390x844, 844x390, 820x1180 and 1280x720, two guests in one room.
 - Crossing 3,000 tiles: memory levels off near 65 MB (45 MB before weapon art). Building a chunk takes under 5 ms for 99 in 100.
@@ -100,7 +115,8 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
 2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
-4. Step 7: inventory, equipment and crafting, with Soul Harvest as the example.
+4. Owner's feel for the peoples, the tree and the new weapons.
+5. Step 7: inventory, equipment and crafting, with Soul Harvest as the example.
 
 ## Known limits and risks
 

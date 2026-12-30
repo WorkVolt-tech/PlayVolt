@@ -25,22 +25,20 @@ export class Actors {
   private trim() { const used = new Set([...this.live.values()].map(a => a.sheet)), spare = [...this.sheets].filter(([k, s]) => k[0] === 'h' && !used.has(s)); if (this.sheets.size > 7) for (const [k, s] of spare.slice(0, this.sheets.size - 7)) { s.dispose(); this.sheets.delete(k); } }
   /** Asks for a sheet that will be needed soon. It is drawn a little each frame. */
   soon(kind: Kind) { this.sheet(kind); }
-  /** Draws one kind completely, for use behind a loading screen. */
-  prepare(kind: Kind) { this.sheet(kind).work(Infinity); }
   /** Continues drawing any sheet that is still incomplete. */
-  work(ms: number) { for (const s of this.sheets.values()) if (!s.ready) { s.work(ms); return; } }
+  work(ms: number) { for (const s of this.sheets.values()) if (!s.ready) { if (s.work(ms)) for (const a of this.live.values()) if (a.sheet === s) for (const m of a.maps) { m.clearUpdateRanges(); m.needsUpdate = true; } return; } }
   /** Places an actor for this frame and returns the height it is drawn at. */
   draw(key: string, kind: Kind, x: number, z: number, p: Pose, dt: number): number {
-    const ground = this.world.height(x, z), next = this.sheet(kind); let a = this.live.get(key), sheet = next;
-    // Changing weapon: keep showing the old one for the instant the new sheet is not ready.
-    if (a && a.sheet !== next) { if (!next.ready && a.sheet.ready) sheet = a.sheet; else { const [m, n] = [next.color.clone(), next.normal.clone()]; a.maps.forEach(t => t.dispose()); a.maps = [m, n]; a.sheet = next; a.body.material.map = a.ghost.material.map = m; a.body.material.normalMap = n; if (next.ready) m.needsUpdate = n.needsUpdate = true; } }
+    const ground = this.world.height(x, z), sheet = this.sheet(kind); let a = this.live.get(key);
+    if (a && a.sheet !== sheet) { const [m, n] = [sheet.color.clone(), sheet.normal.clone()]; a.maps.forEach(t => t.dispose()); a.maps = [m, n]; a.sheet = sheet; a.body.material.map = a.ghost.material.map = m; a.body.material.normalMap = n; m.needsUpdate = n.needsUpdate = true; }
     if (!a) {
-      const map = sheet.color.clone(), normalMap = sheet.normal.clone(), hero = 'look' in kind, plane = hero ? this.heroPlane : this.beastPlane;
+      const map = sheet.color.clone(), normalMap = sheet.normal.clone(); map.needsUpdate = normalMap.needsUpdate = true; const hero = 'look' in kind, plane = hero ? this.heroPlane : this.beastPlane;
       const body = new THREE.Mesh(plane, new THREE.MeshLambertMaterial({ map, normalMap, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0 })); body.castShadow = true; body.material.onBeforeCompile = s => { s.uniforms.glow = glow; s.fragmentShader = 'uniform float glow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', GLOWS); };
       const ghost = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: hero ? GHOST[(kind.seat ?? 0) % 4] : '#ff6a78', transparent: true, opacity: hero ? 0.55 : 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false })); ghost.renderOrder = 5;
       a = { body, ghost, shade: new THREE.Mesh(this.disc, this.shadeMat), maps: [map, normalMap], sheet, x, z, y: ground, seen: true }; this.scene.add(a.body, a.ghost, a.shade); this.live.set(key, a);
     }
-    if (a.body.visible !== sheet.ready || (sheet.ready && !a.maps[0].version)) { a.body.visible = a.ghost.visible = sheet.ready; if (sheet.ready) for (const m of a.maps) m.needsUpdate = true; }
+    // Twins share one texture, and whichever is drawn first sends it: so each of them is told what is new.
+    const rows = sheet.need(p.cell); if (rows) for (const q of this.live.values()) if (q.sheet === sheet) for (const m of q.maps) { for (const r of rows) m.addUpdateRange(r.start, r.count); m.needsUpdate = true; }
     if (Math.hypot(x - a.x, z - a.z) > 4) a.y = ground; else a.y += (ground - a.y) * Math.min(1, dt * p.settle);
     a.seen = true; a.x = x; a.z = z; a.body.position.set(x, a.y + p.lift, z); a.ghost.position.copy(a.body.position); a.shade.position.set(x, ground + 0.03, z + 0.08); a.shade.scale.setScalar(1 - Math.min(0.5, p.lift * 0.4));
     const col = p.cell % sheet.cols, row = Math.floor(p.cell / sheet.cols); for (const m of a.maps) { m.repeat.set((p.flip ? -1 : 1) / sheet.cols, 1 / sheet.rows); m.offset.set((col + (p.flip ? 1 : 0)) / sheet.cols, 1 - (row + 1) / sheet.rows); }

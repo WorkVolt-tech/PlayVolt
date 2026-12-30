@@ -1,7 +1,17 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { bearing, canTravel, cleanCode, clockText, markOf, onMap } from '../src/ui/logic.ts'; import { Explored, GRID } from '../src/client/explored.ts'; import { LANDMARKS } from '../src/sim/atlas.ts';
+import { bearing, canTravel, cleanCode, clockText, findNodes, firstPage, markOf, nodeTowards, offer, onMap, suits } from '../src/ui/logic.ts'; import { grow, practiceBuild } from '../src/sim/progress.ts'; import { TREE, gateOf } from '../src/sim/tree.ts'; import { weaponAt } from '../src/sim/weapons.ts'; import { Explored, GRID } from '../src/client/explored.ts'; import { LANDMARKS } from '../src/sim/atlas.ts';
 test('a new journey shows its road neighbours as rumours and hides the rest', () => { const m = LANDMARKS.map((_, i) => markOf(i, 1, 1, 0)); assert.equal(m[0], 'home'); assert.deepEqual(m.map((v, i) => v === 'rumour' ? i : -1).filter(i => i >= 0), [1, 2, 3, 9]); assert.equal(m[7], 'hidden'); });
 test('there is always a rumour to follow until everything is found', () => { let found = 1; for (let n = 1; n < LANDMARKS.length; n++) { const next = LANDMARKS.findIndex((_, i) => markOf(i, found, 1, 0) === 'rumour'); assert.ok(next > 0); found |= 1 << next; } assert.equal(found, (1 << LANDMARKS.length) - 1); });
 test('travel is offered only from a waystone to another attuned one', () => { assert.equal(canTravel(3, 'attuned', 0), true); assert.equal(canTravel(3, 'attuned', -1), false); assert.equal(canTravel(3, 'found', 0), false); assert.equal(canTravel(0, 'home', 0), false); });
 test('small formatters', () => { assert.equal(cleanCode(' ab-1cde'), 'ABCD'); assert.equal(clockText(9.5), '09:30'); assert.equal(clockText(23.99), '23:50'); assert.equal(bearing(0, -5), 'north'); assert.equal(bearing(-5, 5), 'south-west'); assert.deepEqual(onMap(0, 512), [50, 100]); });
 test('explored cells survive saving, and damaged data is ignored', () => { const a = new Explored(); assert.ok(a.reveal(0, 0)); assert.ok(!a.reveal(1, 1)); a.reveal(511, -511); const b = new Explored(); b.decode(a.encode()); assert.deepEqual(b.cells, a.cells); for (const bad of [null, 5, 'zz', 'f'.repeat(GRID * GRID / 4 - 1)]) { const c = new Explored(); c.decode(bad); assert.equal(c.cells.reduce((p, q) => p + q, 0), 0); } });
+test('the tree offers a whole way to a distant node, and gives back only loose ends', () => {
+  const b = { ...practiceBuild(), k: 0 }, far = TREE.find(n => n.name === 'Deep Cut')!.id, o = offer(b, far); assert.equal(o.state, 'far'); assert.ok(o.can && o.route.at(-1) === far);
+  const c = grow(b, o.route)!; assert.equal(offer(c, far).state, 'taken'); assert.ok(offer(c, far).loose); assert.ok(!offer(c, o.route[0]).loose); assert.equal(offer(b, gateOf(0)).state, 'gate'); assert.equal(firstPage(c), 'tree');
+  const poor = { ...b, lv: 2 }; assert.ok(!offer(poor, far).can); assert.ok(offer(poor, o.route[0]).can);
+});
+test('every node can be reached with arrow keys, and search finds what nodes say', () => {
+  for (const g of [0, 1, 2, 3, 4, 5]) { const seen = new Set([gateOf(g)]), q = [gateOf(g)]; while (q.length) { const n = q.pop()!; for (const [x, y] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) { const m = nodeTowards(n, x, y); if (m >= 0 && !seen.has(m)) { seen.add(m); q.push(m); } } } assert.equal(seen.size, TREE.length, `from gate ${g}`); }
+  assert.equal(findNodes('a').size, 0); assert.ok(findNodes('Hexblade').size === 1 && findNodes('crossbow').size >= 4);
+});
+test('what suits someone follows their people', () => { const s = (k: number, w: string) => suits({ ...practiceBuild(), k, lv: 40 }, weaponAt(w as never)); assert.ok(s(4, 'staff') > 0 && s(1, 'bow') > 0 && s(5, 'hammer') > 0); assert.ok(s(4, 'pistol') < s(4, 'staff')); });

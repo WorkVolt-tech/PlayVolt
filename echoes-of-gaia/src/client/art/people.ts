@@ -1,6 +1,6 @@
 // What the six peoples look like: body, colours, hair, and whatever nature gave them. The skeleton and all
 // movement are shared (hero.ts), so anyone can do everything; only the shapes hung on it differ.
-import { KIN, readLook } from '../../sim/kin.ts'; import { mat, rgb, type Mat, type RGB, type Sculpt, type V3 } from './sculpt.ts';
+import { readLook } from '../../sim/kin.ts'; import { mat, rgb, type Mat, type RGB, type Sculpt, type V3 } from './sculpt.ts';
 export interface Look { kin: number; style: number; /** Overall size, and breadth on top of it. */ size: number; wide: number; skin: Mat; hair: Mat; coat: Mat; trim: Mat; legs: Mat; boot: Mat; horn: Mat; eye: string }
 /** Five shades from one colour: shadows lean to violet, light to warm yellow. */
 const shades = (c: string, extra: Omit<Mat, 'ramp'> = {}): Mat => { const b = rgb(c), to = (t: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(b[i] + (t[i] - b[i]) * k)) as unknown as RGB, d: RGB = [38, 20, 62], l: RGB = [255, 246, 206]; return { ramp: [to(d, 0.62), to(d, 0.34), b, to(l, 0.34), to(l, 0.66)], ...extra }; };
@@ -20,7 +20,8 @@ export function lookOf(n: number): Look {
   let l = memo.get(n); if (l) return l; const [k, style, tone] = n < 0 ? [0, 0, 0] : readLook(n), b = BODY[k] ?? BODY[0], [skin, hair, coat, trim, eye] = b.tones[tone] ?? b.tones[0], leafy = k === 1 || (k === 5 && style === 0);
   l = { kin: k, style, size: b.size, wide: b.wide, skin: shades(skin), hair: k === 5 && style === 1 ? { ...shades(hair), glow: true } : shades(hair, leafy ? { leaf: b.rough } : {}), coat: shades(coat), trim: shades(trim), legs: LEGS[tone], boot: BOOT[tone], horn: shades(b.horn), eye }; memo.set(n, l); return l;
 }
-export const LOOK_COUNT = KIN.length;
+/** Skin, hair and coat, for showing a choice of colours. */
+export const skinOf = (kin: number, tone: number) => BODY[kin].tones[tone];
 const GOLD = mat('#8f5a2c #cf9238 #ffcf5e #fff0a8'), WHITE = mat('#a89cb0 #d8d0dc #fffaf0 #ffffff');
 type Place = (s: number, f: number, z: number) => V3;
 /** Things on the back and body that go with a people. drag: how far loose things trail behind. */

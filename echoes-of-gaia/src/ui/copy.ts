@@ -11,8 +11,11 @@ export const RULES = [
   'Touch a waystone to heal, set where you wake after a fall, and add it to your travel list. You can travel only while standing at one.',
   'Red shapes on the ground show where a hit will land. Step out, or dodge through it.',
   'Tap attack three times for a combo, or hold it and let go for a charged attack. Block just before a hit to parry.',
-  'You carry two weapons. Each one gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
-  'Every level gives one skill point. Defeat three creatures of a region to wake its magic.',
+  'You carry two of eighteen weapons. Each one gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
+  'Every level gives one skill point for magic and one point for the tree. Defeat three creatures of a region to wake its magic.',
+  'Anyone can use any weapon. Each weapon is helped by two attributes, and your people decides which of yours grow fastest.',
+  'In the tree, everything you take must touch something you already have. Points can be taken back at any waystone, free.',
+  'Staff and wand shots carry the element of the last spell you cast.',
   'Mana returns by itself, and faster when you land weapon hits.',
   'Magic is a circle: Verdant beats Bogglows, Ember beats Sproutcaps, Rime beats Cinderbacks, Gloam beats Rimehares.',
   'Creatures grow stronger further from Hearthhome. Their level is shown above them.',
@@ -40,3 +43,14 @@ export const STATUS: Partial<Record<Status, [title: string, detail: string]>> = 
 };
 /** Why a skill cannot be raised yet. short: points still missing in that element. */
 export const refusalText = (why: Refusal, s: Skill, short: number) => ({ full: 'Highest rank', asleep: 'Asleep', depth: `${short} more ${short === 1 ? 'point' : 'points'} here first`, first: s.req ? `Learn ${SKILLS[skillAt(s.req)].name} first` : '', points: 'No points left' })[why];
+// ---- people, attributes and the tree
+export const ATTR_TEXT = ['Heavier blows. Creatures are dazed sooner.', 'A surer hand. More critical hits.', 'Stronger spells and more mana.', 'Critical hits do more. Spells are ready sooner.', 'More health, and less damage taken.'];
+export const FIT_TEXT: Record<number, string> = { 2: 'Suits you very well', 1: 'Suits you', 0: 'Neither helps nor hinders you', [-1]: 'Goes against your nature' };
+export const CREATE = { title: 'Who are you?', lead: 'Your people decide how you grow. Anyone can use any weapon.', old: 'You keep your level, your weapons and your magic.', fixed: 'This choice stays with this hero. Hair and colours can change at any waystone.', hair: 'Hair', colours: 'Colours', turn: 'Turn around' };
+export const beginAs = (name: string) => `Begin as ${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`;
+export const NODE_KIND = { gate: 'Beginning', step: 'Step', small: 'Node', notable: 'Notable', key: 'Turning point' };
+export const TREE_TEXT = {
+  none: 'You earn a tree point with every level after the first.', pick: 'Choose any node to see what it does. You can plan a way to one far off.', pruneAt: 'Stand at a waystone to give it back.', pruneHeld: 'Others beyond it depend on this one.',
+  far: (n: number, have: number) => `${n} ${n === 1 ? 'point' : 'points'} away. You have ${have}.`, take: (n: number) => n === 1 ? 'Take' : `Take these ${n}`, left: (n: number) => n === 1 ? 'tree point to spend' : 'tree points to spend', found: (n: number) => n === 1 ? '1 node found' : `${n} nodes found`,
+};
+export const HERO_LIMIT = 'You have six heroes here. Erase one to make room for another.';

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BRAND } from '../config/brand.ts'; import { LANDMARKS, ROADS, WORLD_SEED } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { DAY } from '../net/protocol.ts';
-import { View } from '../client/view.ts'; import { store, type Active } from '../client/storage.ts'; import { createRoom } from '../net/hosts.ts';
-import { cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, PITCH_LINE, placeHeld } from './copy.ts'; import { usePadMenu } from './usePadMenu.ts';
+import { View } from '../client/view.ts'; import { portrait } from '../client/art/portrait.ts'; import { KIN } from '../sim/kin.ts'; import { lookOf } from '../sim/progress.ts'; import { HEROES, store, type Active } from '../client/storage.ts'; import { createRoom } from '../net/hosts.ts';
+import { cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, HERO_LIMIT, PITCH_LINE, placeHeld } from './copy.ts'; import { usePadMenu } from './usePadMenu.ts';
 export const SERVER: string = import.meta.env.VITE_WILDREACH_SERVER ?? '';
 
 /** The real game world behind the menu: a slow glide along the roads at dusk. */
@@ -16,26 +16,34 @@ function Backdrop() {
   return <canvas ref={ref} className="backdrop" aria-hidden="true" />;
 }
 type Tab = 'solo' | 'create' | 'join';
+interface Card { i: number; look: number; weapon: number; name: string; lv: number; where: string }
+const kinName = (look: number) => look < 0 ? 'Traveller' : KIN[Math.floor(look / 100)].name, place = (i: number) => (LANDMARKS[i] ?? LANDMARKS[0]).name;
+/** Everyone kept on this device, and a place for someone new. at: -1 when starting someone new. */
+function Heroes({ cards, at, set, label }: { cards: Card[]; at: number; set: (i: number) => void; label: string }) {
+  if (!cards.length) return null; const one = cards.find(c => c.i === at);
+  return <div className="heroes"><div className="tiles" role="group" aria-label={label}>{cards.map(c => <button key={c.i} aria-pressed={at === c.i} aria-label={`${c.name}, level ${c.lv}`} onClick={() => set(c.i)}><img src={portrait(c.look, c.weapon)} alt="" draggable={false} /></button>)}{cards.length < HEROES && <button className="new" aria-pressed={at < 0} onClick={() => set(-1)}>New</button>}</div>
+    <p>{one ? <><b>{one.name}, level {one.lv}</b><small>{one.where}</small></> : <><b>Someone new</b><small>You choose who they are when they arrive.</small></>}</p></div>;
+}
 export function Home({ invite, play }: { invite: string; play: (a: Active) => void }) {
-  const [save] = useState(store.loadSolo), [seat] = useState(store.seat), [hero] = useState(store.hero), [moving, setMoving] = useState(false), [tab, setTab] = useState<Tab>(invite ? 'join' : 'solo'), [name, setName] = useState(store.name), [code, setCode] = useState(invite), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sure, setSure] = useState(false);
+  const [solos, setSolos] = useState(store.solos), [mates] = useState(store.heroes), pickFrom = (l: { i: number }[], n: number) => l.some(h => h.i === n) ? n : l[0]?.i ?? -1, [at, setAt] = useState(() => pickFrom(solos, store.last('solo'))), [mate, setMate] = useState(() => pickFrom(mates, store.last('coop'))), save = solos.find(h => h.i === at)?.save, [seat] = useState(store.seat), [moving, setMoving] = useState(false), [tab, setTab] = useState<Tab>(invite ? 'join' : 'solo'), [name, setName] = useState(store.name), [code, setCode] = useState(invite), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sure, setSure] = useState(false);
   usePadMenu(true); const online = Boolean(SERVER);
-  const fresh = () => { store.clearSolo(); play({ kind: 'solo' }); };
-  const back = () => play({ kind: 'room', code: seat!.code, name: seat!.name });
+  const go = (i: number) => { store.setLast('solo', i); play({ kind: 'solo', hero: i }); }, erase = () => { store.clearSolo(at); const l = store.solos(); setSolos(l); setAt(pickFrom(l, -1)); setSure(false); };
+  const cards = solos.map(({ i, save: s }): Card => ({ i, look: lookOf(s.b), weapon: s.b.w[s.arm], name: kinName(lookOf(s.b)), lv: s.b.lv, where: `${place(s.home)}, ${countFound(s.found)} of ${LANDMARKS.length} places discovered` })), friends = mates.map(({ i, hero: h }): Card => ({ i, look: h.look ?? -1, weapon: KIN[Math.max(0, Math.floor((h.look ?? 0) / 100))].start[0], name: kinName(h.look ?? -1), lv: h.lv, where: place(h.home) }));
+  const back = () => play({ kind: 'room', code: seat!.code, name: seat!.name, hero: seat!.hero ?? 0 });
   const enter = async (e?: FormEvent) => {
     e?.preventDefault(); if (busy) return; setError(''); if (tab === 'join' && code.length !== 4) { setError('A room code is four letters.'); return; }
     if (e && seat && !(tab === 'join' && code === seat.code)) { setMoving(true); return; }              // never leave a room without asking
-    setBusy(true); store.setName(name.trim());
-    try { const room = tab === 'join' ? code : await createRoom(SERVER); play({ kind: 'room', code: room, name: name.trim() || 'Guest' }); }
+    setBusy(true); store.setName(name.trim()); const as = mate < 0 ? store.free('coop') : mate; store.setLast('coop', as);
+    try { const room = tab === 'join' ? code : await createRoom(SERVER); play({ kind: 'room', code: room, name: name.trim() || 'Guest', hero: as }); }
     catch (x) { setError((x as Error).message === 'slow down' ? COOP_ERROR.busy : COOP_ERROR.offline); setBusy(false); setMoving(false); }
   };
   return <main className="title"><Backdrop /><div className="title-body"><header><h1>{BRAND.title}</h1><p>{PITCH_LINE}</p></header>
     <section className="card">{online && seat && !moving && <button className="resume" onClick={back}>Return to room {seat.code}</button>}
       <div className="tabs" role="tablist" aria-label="How to play">{([['solo', 'Solo'], ['create', 'Create room'], ['join', 'Join room']] as const).map(([k, t]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => { setTab(k); setError(''); setSure(false); setMoving(false); }}>{t}</button>)}</div>
-      {tab === 'solo' && <div className="pane">{save && !sure && <><button className="primary" onClick={() => play({ kind: 'solo' })}>Continue journey</button><p className="fine">{LANDMARKS[save.home].name}, {countFound(save.found)} of {LANDMARKS.length} places discovered</p><button className="quiet" onClick={() => setSure(true)}>Start a new journey</button></>}
-        {save && sure && <><p>Starting again erases the journey saved on this device.</p><div className="pair"><button onClick={() => setSure(false)}>Keep it</button><button className="danger" onClick={fresh}>Erase and start</button></div></>}
-        {!save && <><button className="primary" onClick={fresh}>Start journey</button><p className="fine">Saves on this device as you play. No account needed.</p></>}{!sure && <button className="quiet" onClick={() => play({ kind: 'solo', practice: true })}>Practice with everything unlocked</button>}</div>}
+      {tab === 'solo' && <div className="pane"><Heroes cards={cards} at={at} set={i => { setAt(i); setSure(false); }} label="Heroes on this device" />{save && sure ? <><p>This erases {cards.find(c => c.i === at)!.name}, level {save.b.lv}, from this device for good.</p><div className="pair"><button onClick={() => setSure(false)}>Keep them</button><button className="danger" onClick={erase}>Erase</button></div></>
+          : <><button className="primary" onClick={() => go(save ? at : store.free('solo'))}>{save ? 'Continue journey' : 'Start journey'}</button>{!save && <p className="fine">Saves on this device as you play. No account needed.</p>}{cards.length >= HEROES && <p className="fine">{HERO_LIMIT}</p>}<div className="under"><button className="quiet" onClick={() => play({ kind: 'solo', practice: true })}>Practice with everything unlocked</button>{save && <button className="quiet" onClick={() => setSure(true)}>Erase this hero</button>}</div></>}</div>}
       {tab !== 'solo' && !online && <div className="pane"><p>Co-op rooms are built and tested, but this preview has no co-op server yet. Solo play is ready.</p></div>}
       {tab !== 'solo' && online && moving && <div className="pane"><p>{placeHeld(seat!.code)}</p><div className="pair"><button onClick={back}>Return to {seat!.code}</button><button className="primary" disabled={busy} onClick={() => void enter()}>{busy ? 'One moment' : tab === 'join' ? `Switch to ${code}` : 'Switch to a new room'}</button></div></div>}
-      {tab !== 'solo' && online && !moving && <form className="pane" onSubmit={enter}>{tab === 'join' && <label>Room code<input className="code" value={code} onChange={e => setCode(cleanCode(e.target.value))} autoCapitalize="characters" autoComplete="off" spellCheck={false} inputMode="text" placeholder="ABCD" /></label>}<label>Your name<input value={name} onChange={e => setName(e.target.value.slice(0, 16))} autoComplete="nickname" placeholder="Guest" /></label><button className="primary" disabled={busy}>{busy ? 'One moment' : tab === 'join' ? 'Join room' : 'Create room'}</button><p className="fine">{hero ? `You play your co-op hero, level ${hero.lv}, from ${LANDMARKS[hero.home]?.name ?? LANDMARKS[0].name}. ` : 'Co-op starts a new hero, apart from your solo journey. '}{COOP_KEPT}</p></form>}
+      {tab !== 'solo' && online && !moving && <form className="pane" onSubmit={enter}><Heroes cards={friends} at={mate} set={setMate} label="Your co-op heroes" />{tab === 'join' && <label>Room code<input className="code" value={code} onChange={e => setCode(cleanCode(e.target.value))} autoCapitalize="characters" autoComplete="off" spellCheck={false} inputMode="text" placeholder="ABCD" /></label>}<label>Your name<input value={name} onChange={e => setName(e.target.value.slice(0, 16))} autoComplete="nickname" placeholder="Guest" /></label><button className="primary" disabled={busy}>{busy ? 'One moment' : tab === 'join' ? 'Join room' : 'Create room'}</button><p className="fine">{friends.length ? '' : 'Co-op starts a new hero, apart from your solo journeys. '}{COOP_KEPT}</p></form>}
       {error && <p className="error" role="alert">{error}</p>}</section></div></main>;
 }
