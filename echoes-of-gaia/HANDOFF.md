@@ -10,8 +10,8 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 |---|---|
 | Repository, folder, branch | WorkVolt-tech/PlayVolt, `echoes-of-gaia/`, `echoes-of-gaia/step-9-ringworks` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
-| Test website (solo, with the PlayVolt login) | https://playvolt-echoes-of-gaia.pages.dev, created 30 December 2026 with the owner's approval as a **test site**. Pages project `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist`, variables `NODE_VERSION` and `VITE_WILDREACH_TRIAL=1`. Its production branch is this working branch: every push here that touches this folder goes to the testers. At release, set it to `main` and remove the trial variable |
-| Co-op server | not deployed; config in `wrangler.jsonc` |
+| Test website (solo and co-op, with the PlayVolt login) | https://playvolt-echoes-of-gaia.pages.dev, created 30 December 2026 with the owner's approval as a **test site**. Pages project `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist`, variables `NODE_VERSION` and `VITE_WILDREACH_TRIAL=1`. Its production branch is this working branch: every push here that touches this folder goes to the testers. At release, set it to `main` and remove the trial variable |
+| Co-op server | **Live for testers since 30 December 2026**, with the owner's approval: Worker `playvolt-echoes-of-gaia-rooms` at https://playvolt-echoes-of-gaia-rooms.ancmarx.workers.dev. Cloudflare rebuilds it from the working branch on every push to this folder, with a deploy key the owner made for it. The test website finds it through its `VITE_WILDREACH_SERVER` variable. At release, point both production branches at `main` |
 | Shared Game DB | `eybzbtyfafmqbkulyvog`. Login, `profiles.nickname` and `am_i_admin()` are read; no table of our own yet, planned prefix `echoes_of_gaia_`. Nothing in the database was changed |
 | Production approval | **not requested, not given** |
 
@@ -22,7 +22,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 3. Graphics, sprites, animation: built and tested in emulation (branch `wildreach/step-3-graphics`, included here).
 4. Real-time combat: built and tested in emulation (branch `wildreach/step-4-combat`, included here).
 5. Weapons, magic and skill progression: built and tested in emulation (branch `echoes-of-gaia/step-5-skills`, included here).
-6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Not tried on a deployed server or the real internet.**
+6. **Multiplayer architecture and synchronization: built and tested on this machine with the real Workers runtime. Live since 30 December 2026 and checked there with up to four browsers on one machine. Not tried by people on separate networks.**
    - **Classes, all weapons and the skill tree**, asked for by the owner before the co-op test: built and tested on this machine (branch `echoes-of-gaia/classes`, included here).
    - **New class names, class moves and combos, three carried weapons, a tree for each class, creatures that resist**: built and tested on this machine (branch `echoes-of-gaia/signatures`, included here).
 7. **Inventory, equipment and crafting**, widened by the owner with companions and mounts. Approved on 30 December 2026 in three parts, each with an updated preview: (1) visible gear, bag, forge: built and tested on this machine; (2) taming and companions: built and tested on this machine; (3) mounts: built and tested on this machine (branch `echoes-of-gaia/step-7-gear`, included here).
@@ -245,7 +245,8 @@ Approved by the owner on 30 December 2026.
 - The Ringworks with several real browsers in one room, and with real people: its length (a bot walks it in about five minutes without searching; 15 to 20 for a person is a guess) and how hard the boss feels.
 
 - Any real phone, tablet, physical controller or Safari. **Frame rate on real graphics hardware is unknown.**
-- A deployed co-op server or the real internet.
+- Live co-op with people on separate networks. On the live server these passed: `LIVE=1 node tests/browser.integration.ts net`, `coop` and `revive`; the public page making and joining a room; four players at 60 rules ticks a second; a fifth refused. A bare request took about 45 ms from the test machine.
+- **The Ringworks on the live co-op server.** The hatch opens once one hero in the room has finished the main story, and the ready-made level 16 heroes are solo only, so testers cannot reach it quickly with friends. It is tested online only in the rules engine with added delay.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
 - The last full run of 21 parts: 20 passed at once. `net` failed once and showed a real fault, now fixed with a test: a connection that stalled in the middle of a key press counted it as two presses. `keys` and `fight` have flaked under load before.
@@ -254,7 +255,7 @@ Approved by the owner on 30 December 2026.
 ## Outstanding, in order
 
 1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
-2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
+2. If the owner wants it: a co-op visit to the Ringworks with ready-made heroes, nothing kept, for testers.
 3. Owner's feel for step 5: weapon balance (the bow above all), spell strength, levelling speed.
 4. Owner's feel for the six moves and combos, the three new weapons (spirit lantern, hex cards, frost bell), each class's tree, and how often creatures resist.
 5. Owner's feel for taming: how often hearts appear, how often charms fail, how much a companion helps.
