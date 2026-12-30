@@ -7,7 +7,7 @@ export interface Host { readonly world: World; readonly net: Prediction; readonl
 export class SoloHost implements Host {
   readonly world = new World(WORLD_SEED); readonly net: Prediction; readonly code = null; readonly status = 'ready' as const; onStatus: (s: Status) => void = () => {}; readonly room: Room; private id: number;
   constructor(save: Save | null) {
-    this.room = new Room(WORLD_SEED, () => 'solo'); this.net = new Prediction(this.world, b => this.room.input(this.id, b));
+    this.room = new Room(WORLD_SEED, () => 'solo'); this.net = new Prediction(this.world, (b, v) => this.room.input(this.id, b, v));
     this.id = this.room.join('You', s => this.net.receive(s), save ? { save } : {})!.id;
   }
   step() { this.room.step(); }
@@ -24,7 +24,7 @@ export class OnlineHost implements Host {
   constructor(server: string, code: string, name: string, token: string, onSeat: (token: string) => void) {
     this.token = token; this.onSeat = onSeat;
     this.url = server.replace(/^http/, 'ws').replace(/\/$/, '') + '/room?code=' + code; this.code = code; this.name = name;
-    this.net = new Prediction(this.world, b => this.send({ t: 'i', b })); this.open();
+    this.net = new Prediction(this.world, (b, v) => this.send({ t: 'i', b, v })); this.open();
     addEventListener('online', this.wake); document.addEventListener('visibilitychange', this.wake);
   }
   private set(s: Status) { this.status = s; this.onStatus(s); }

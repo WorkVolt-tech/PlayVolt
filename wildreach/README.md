@@ -25,7 +25,8 @@ Rules that keep this healthy:
 - Landmark order in `src/sim/atlas.ts` is part of the save format: only append.
 - All art is original and drawn in code in `src/client/art/`. `sculpt.ts` turns small 3D figures into pixel art; `hero.ts` holds poses and looks, `creatures.ts` one creature per region, `props.ts` plants and stones, `textures.ts` ground and buildings.
 - Pixels saved with alpha 200 are light sources. Everything is 24 pixels to a tile.
+- Creature numbers and behaviour are in `src/sim/creatures.ts`. Attacks add harm zones per tick, and `Sim` decides who is hit, using what each player saw. `tests/bots.ts` checks balance.
 - Weather is a pure function of the shared clock (`src/sim/weather.ts`), so it needs no network traffic.
-- `node scripts/shots.ts [places|weather|fight|party|tricky]` takes pictures for looking at by eye.
+- `node scripts/shots.ts [places|weather|fight|warn|party|tricky]` takes pictures for looking at by eye.
 
 Co-op needs a server address at build time: `VITE_WILDREACH_SERVER=https://... npm run build`. Without it the co-op tabs say that this build has none.

@@ -1,10 +1,10 @@
 // Transport-independent authoritative room. The browser runs it in-process for solo play and the
 // Durable Object runs the same class for co-op. Clients send intent only, never results.
 import { BTN_MAX, HZ, newPlayer, type Input, type Player } from '../sim/player.ts';
-import { Sim, type Ev } from '../sim/sim.ts';
+import { LAG_MAX, Sim, type Ev } from '../sim/sim.ts';
 import { applySave, toSave, type Save } from '../sim/save.ts';
 import { World } from '../sim/world.ts';
-import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type EnemyRow, type PeerRow, type Snap } from './protocol.ts';
+import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type EnemyRow, type OrbRow, type PeerRow, type Snap } from './protocol.ts';
 const r2 = (n: number) => Math.round(n * 100) / 100;
 interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number }
 export interface JoinOptions { resume?: string; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save }
@@ -29,12 +29,14 @@ export class Room {
   /** Connection lost: hold the seat so the player can come back to it. */
   drop(id: number) { const s = this.seats.get(id), p = this.sim.players.get(id); if (!s || !p) return; this.leave(id); this.gone.set(s.token, { p, until: this.sim.tick + HOLD_SECONDS * HZ }); }
   /** The player chose to leave: the seat is free at once. */
-  leave(id: number) { this.seats.delete(id); this.sim.players.delete(id); }
+  leave(id: number) { this.seats.delete(id); this.sim.lag.delete(id); this.sim.players.delete(id); }
   /** A new connection holding a live seat's token takes that seat over (a second tab, or a reconnect that beat the close event). */
   seatByToken(token: string) { for (const s of this.seats.values()) if (s.token === token) return s.id; return -1; }
 
-  input(id: number, batch: unknown) {
+  /** seen: the tick this player had on screen. It is clamped, and moves slowly, so it cannot be used to jump about in time. */
+  input(id: number, batch: unknown, seen?: unknown) {
     const s = this.seats.get(id); if (!s || !Array.isArray(batch) || batch.length > 12) return;
+    if (Number.isInteger(seen) && (seen as number) > 0) { const lag = Math.min(LAG_MAX, Math.max(0, this.sim.tick - (seen as number))), was = this.sim.lag.get(id); this.sim.lag.set(id, was === undefined ? lag : was + Math.sign(lag - was)); }
     for (const b of batch) {
       if (!Array.isArray(b) || b.length !== 4 || !b.every(Number.isInteger)) return;
       const [seq, mx, my, btn] = b as number[], top = s.queue.length ? s.queue[s.queue.length - 1].seq : s.last.seq;
@@ -66,11 +68,12 @@ export class Room {
   }
   save(id: number): Save | null { const p = this.sim.players.get(id); return p ? toSave(p, this.clock) : null; }
   private snapshot(s: Seat): Snap {
-    const me = this.sim.players.get(s.id)!, ps: PeerRow[] = [], es: EnemyRow[] = [];
+    const me = this.sim.players.get(s.id)!, ps: PeerRow[] = [], es: EnemyRow[] = [], os: OrbRow[] = [];
     // Party members are always included, however far apart, so the map and direction arrows can show them.
-    for (const p of this.sim.players.values()) if (p !== me) ps.push([p.id, p.name, r2(p.x), r2(p.y), r2(p.fx), r2(p.fy), p.gait, p.act, p.t, p.combo, p.hp, p.mastery]);
-    for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) es.push([e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit]);
-    return { t: 's', tick: this.sim.tick, ack: s.last.seq, clock: r2(this.clock), me: { ...me }, ps, es, ev: s.ev, aw: [...this.gone.values()].map(g => g.p.name) };
+    for (const p of this.sim.players.values()) if (p !== me) ps.push([p.id, p.name, r2(p.x), r2(p.y), r2(p.fx), r2(p.fy), p.gait, p.act, p.t, p.combo, p.hp, p.mastery, Math.round(p.aid)]);
+    for (const e of this.sim.enemies.values()) if (Math.hypot(e.x - me.x, e.y - me.y) < VIEW) es.push([e.id, r2(e.x), r2(e.y), r2(e.dx), r2(e.dy), e.mood, e.t, e.hp, e.hit, r2(e.reach)]);
+    for (const o of this.sim.orbs.values()) if (Math.hypot(o.x - me.x, o.y - me.y) < VIEW) os.push([o.id, r2(o.x), r2(o.y), r2(o.vx), r2(o.vy), o.own < 0 ? 0 : 1]);
+    return { t: 's', tick: this.sim.tick, ack: s.last.seq, clock: r2(this.clock), me: { ...me }, ps, es, os, ev: s.ev, aw: [...this.gone.values()].map(g => g.p.name) };
   }
 }
 export const cleanName = (n: unknown) => String(n ?? '').replace(/[\p{C}<>]/gu, '').trim().slice(0, 16) || 'Guest';

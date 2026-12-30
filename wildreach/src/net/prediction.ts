@@ -4,11 +4,11 @@ import { stepPlayer, type Input, type Player } from '../sim/player.ts';
 import type { Ev } from '../sim/sim.ts'; import type { World } from '../sim/world.ts'; import type { InputRow, Snap } from './protocol.ts';
 export const DELAY = 6.5;                                     // ticks of interpolation delay, just over two snapshots
 export class Prediction {
-  me: Player | null = null; prev = { x: 0, y: 0 }; err = { x: 0, y: 0 }; snaps: Snap[] = []; events: Ev[] = []; maxError = 0;
-  private world: World; private send: (b: InputRow[]) => void; private pending: Input[] = []; private out: InputRow[] = []; private seq = 0;
-  constructor(world: World, send: (b: InputRow[]) => void) { this.world = world; this.send = send; }
+  me: Player | null = null; prev = { x: 0, y: 0 }; err = { x: 0, y: 0 }; snaps: Snap[] = []; events: Ev[] = []; maxError = 0; /** Tick of the world currently on screen. */ view = 0;
+  private world: World; private send: (b: InputRow[], view: number) => void; private pending: Input[] = []; private out: InputRow[] = []; private seq = 0;
+  constructor(world: World, send: (b: InputRow[], view: number) => void) { this.world = world; this.send = send; }
   /** After a reconnect the server restarts input numbering, so the client must too. */
-  reset() { this.me = null; this.snaps = []; this.pending = []; this.out = []; this.seq = 0; this.err = { x: 0, y: 0 }; }
+  reset() { this.me = null; this.snaps = []; this.pending = []; this.out = []; this.seq = 0; this.view = 0; this.err = { x: 0, y: 0 }; }
   receive(s: Snap) {
     if (this.snaps.length && s.tick <= this.snaps[this.snaps.length - 1].tick) return;                     // arrived out of order
     this.snaps.push(s); if (this.snaps.length > 30) this.snaps.shift(); this.events.push(...s.ev);
@@ -25,7 +25,7 @@ export class Prediction {
     if (!this.me) return; const i: Input = { seq: this.seq++, mx: Math.round(mx * 100), my: Math.round(my * 100), btn };
     this.prev = { x: this.me.x, y: this.me.y }; if (this.pending.length < 120) this.pending.push(i);
     stepPlayer(this.world, this.me, i); this.err.x *= 0.88; this.err.y *= 0.88;
-    this.out.push([i.seq, i.mx, i.my, i.btn]); if (this.out.length >= 2) { this.send(this.out); this.out = []; }
+    this.out.push([i.seq, i.mx, i.my, i.btn]); if (this.out.length >= 2) { this.send(this.out, Math.floor(this.view)); this.out = []; }
   }
   get unacked() { return this.pending.length; }
   /** The two snapshots around a tick and how far between them it lies. */

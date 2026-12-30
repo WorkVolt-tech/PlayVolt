@@ -4,11 +4,11 @@ Working title; the owner has not chosen the final name. Read the root `AGENTS.md
 
 **New-chat prompt**
 
-> Continue Wildreach in WorkVolt-tech/PlayVolt, folder `wildreach/`, branch `wildreach/step-3-graphics`. Read `AGENTS.md`, `wildreach/HANDOFF.md` and `wildreach/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Wildreach in WorkVolt-tech/PlayVolt, folder `wildreach/`, branch `wildreach/step-4-combat`. Read `AGENTS.md`, `wildreach/HANDOFF.md` and `wildreach/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
-| Repository, folder, branch | WorkVolt-tech/PlayVolt, `wildreach/`, `wildreach/step-3-graphics` |
+| Repository, folder, branch | WorkVolt-tech/PlayVolt, `wildreach/`, `wildreach/step-4-combat` |
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-wildreach`, root `wildreach`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
@@ -19,8 +19,9 @@ Working title; the owner has not chosen the final name. Read the root `AGENTS.md
 
 1. Engine evaluation: done. three.js + TypeScript, one shared rules engine, Cloudflare Durable Objects for co-op. Approved by the owner.
 2. World exploration and movement: built and tested in emulation (branch `wildreach/step-2-world`, included here). The real-phone check is still open.
-3. **Graphics, sprites, animation: built and tested in emulation. Waiting for the owner's review.**
-4. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together; step 6 is hardening, not a first version.
+3. Graphics, sprites, animation: built and tested in emulation (branch `wildreach/step-3-graphics`, included here).
+4. **Real-time combat: built and tested in emulation. Waiting for the owner's review.**
+5. to 10. as in the owner's plan. Every mechanic ships in solo and co-op together; step 6 is hardening, not a first version.
 
 ## What step 2 contains
 
@@ -29,22 +30,34 @@ Working title; the owner has not chosen the final name. Read the root `AGENTS.md
 - Map that clears as you explore, with rumours of the next places along the roads. Day and night.
 - Keyboard and mouse, touch (stick appears under the thumb), gamepad including menus.
 - Solo saves on the device. Co-op for four guests by room code or invite link, with seats held five minutes, automatic reconnect, away status, arrows to party members and explicit leave.
-- Combat, one enemy type and sword mastery are carried over from the engine proof as placeholders for steps 4 and 5.
+- Sword mastery is carried over from the engine proof as a placeholder for step 5.
 
 ## What step 3 adds
 
 - Four heroes with five drawn directions plus mirrors, 76 frames each way: idle, walk, run, three-hit combo, charge, spin, block, roll, hop, hurt, fall. Legs follow distance walked, so feet do not skate.
-- One creature for each region: Sproutcap, Cinderback, Rimehare, Bogglow. They look different but still fight alike; step 4 gives them their own behaviour.
+- One creature for each region: Sproutcap, Cinderback, Rimehare, Bogglow. Step 4 gave each its own behaviour.
 - Per-pixel lighting on characters and plants, glowing pixels, animated fire, shoreline waves, water glints, chimney smoke.
 - Blended ground edges and region-only plants, stones and details.
 - Weather by region: rain, leaf gales, blizzards, mist. Everyone in a room sees the same weather. It is visual only.
 - Sword trails, sparks, dust and charge effects. Reduced-motion settings thin out weather and stop camera shake.
 
+## What step 4 adds
+
+- Creature behaviour in `src/sim/creatures.ts`, numbers in `SPEC`: Sproutcap headbutts, Cinderback rolls in a long line and dazes itself on walls, Rimehare leaps onto a spot, Bogglow spits orbs that can be cut or parried back.
+- Ground warnings that match the exact area of each hit. Aim is fixed shortly before the attack.
+- Packs of one to three, up to five for a full party. They notice together, circle, and at most two attack one player at once. They walk round obstacles, give up when they cannot reach, and go home and heal.
+- Poise and daze: a parry, broken poise or a wall leaves a creature open to 1.5 times damage. Small hits do not stagger it again for a while, so mashing costs health.
+- Guard break at zero stamina, mercy time after a hit, slow health return outside fights.
+- Delay-aware hits: each client reports the world tick it is showing, and the server judges hits both ways by that moment (`Sim.judge`, `Sim.strike`). Limited to 24 ticks and changes slowly.
+- Co-op help: hold use beside a fallen friend for about two seconds. Holding attack gives up and wakes at the waystone.
+- Aim help in `src/client/assist.ts` changes only the direction sent with an attack.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
-- Rules, world, netcode, screen logic and art: 43 tests pass, including walking all 17 roads by stick input and checking all 1,520 hero frames for clipping and footing.
+- Rules, world, netcode, screen logic and art: 61 tests pass, including walking all 17 roads by stick input and checking all 1,520 hero frames for clipping and footing.
 - Real Workers runtime, run locally, four WebSocket clients at 60 to 90 ms each way: all views agree, 60 ticks a second, seat takeover, away, leave, full room, unknown code and bad messages handled.
-- Real Chromium: keyboard journey between two landmarks and refresh, touch, simulated gamepad, waystone travel, layouts at 360x640, 390x844, 844x390, 820x1180 and 1280x720, two guests in one room.
+- Balance bots, 12 fights each, solo creature and pack of three, at 7 and 15 ticks of delay: skilled play wins every fight, standing still always loses, mashing costs several times more health than skill. Bots are not people: real difficulty needs the owner's feel.
+- Real Chromium: a fight with real key presses (aim help, defeat, warning before the hit, parry, daze, fall and wake), keyboard journey between two landmarks and refresh, touch, simulated gamepad, waystone travel, layouts at 360x640, 390x844, 844x390, 820x1180 and 1280x720, two guests in one room.
 - Crossing 3,000 tiles: memory levels off near 45 MB (18 MB before the new art). Building a chunk takes under 5 ms for 99 in 100.
 - Phone layout with the processor slowed four times: 4.2 s from Start to playing, 120 draw calls. This uses software graphics, so it says nothing about frame rate.
 
@@ -52,13 +65,14 @@ Working title; the owner has not chosen the final name. Read the root `AGENTS.md
 
 - Any real phone, tablet, physical controller or Safari. **Frame rate on real graphics hardware is unknown.**
 - A deployed co-op server or the real internet.
+- Helping a fallen friend between two real browsers: tested through the shared room with two delayed clients only.
 - Screen readers.
 
 ## Outstanding, in order
 
 1. Try the preview on a real mid-range phone. Menu, Info, Show frame rate.
 2. With the owner's approval: create the Pages project and deploy the rooms Worker for a co-op preview.
-3. Step 4, real-time combat: distinct creature behaviour, telegraphs, group fights.
+3. Step 5, weapons, magic and skill progression, using Soul Harvest as an example. Read `soul-harvest/AGENTS.md` first.
 
 ## Known limits and risks
 

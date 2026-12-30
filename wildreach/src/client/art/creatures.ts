@@ -1,20 +1,23 @@
-// One creature for each region. They share behaviour for now (roadmap step 4) but not a body.
+// One creature for each region. Behaviour lives in src/sim/creatures.ts.
 import type { Biome } from '../../sim/atlas.ts'; import { Sculpt, mat, type V3 } from './sculpt.ts';
-export const BEAST = { cell: 56, foot: 44, cols: 18, dirs: 5 };
-export const BEAST_ANIM = { idle: 6, move: 6, wind: 2, lunge: 2, stun: 2 } as const; export type BeastAnim = keyof typeof BEAST_ANIM;
-const START: Record<BeastAnim, number> = { idle: 0, move: 6, wind: 12, lunge: 14, stun: 16 };
+export const BEAST = { cell: 56, foot: 44, cols: 20, dirs: 5 };
+export const BEAST_ANIM = { idle: 6, move: 6, wind: 2, lunge: 4, stun: 2 } as const; export type BeastAnim = keyof typeof BEAST_ANIM;
+const START: Record<BeastAnim, number> = { idle: 0, move: 6, wind: 12, lunge: 14, stun: 18 };
 export const beastCell = (a: BeastAnim, k: number, dir: number) => dir * BEAST.cols + START[a] + k % BEAST_ANIM[a];
 export const BEASTS: Record<Biome, string> = { meadow: 'Sproutcap', amber: 'Cinderback', frost: 'Rimehare', fen: 'Bogglow' };
 const DARK = '#2c1c34';
 export function sculptBeast(biome: Biome, a: BeastAnim, k: number, yaw: number): Sculpt {
   const g = new Sculpt(BEAST.cell, BEAST.cell, BEAST.cell / 2, BEAST.foot).face(yaw), p = k / BEAST_ANIM[a] * Math.PI * 2, s = Math.sin(p), c = Math.cos(p), move = a === 'move', wind = a === 'wind', lunge = a === 'lunge', stun = a === 'stun';
-  const breath = a === 'idle' ? s * 0.4 : 0, squash = wind ? 2.6 + k * 0.6 : 0, up = move ? Math.abs(s) * 3 : lunge ? 4 : 0, lean = lunge ? 4 : wind ? -3 : stun ? (k ? 1.5 : -1.5) : 0;
+  const curl = lunge && biome === 'amber'; const breath = a === 'idle' ? s * 0.4 : 0, squash = wind ? 2.6 + k * 0.6 : 0, up = move ? Math.abs(s) * 3 : lunge ? 4 : 0, lean = lunge ? 4 : wind ? -3 : stun ? (k ? 1.5 : -1.5) : 0;
   const eyes = (x: number, f: number, z: number, h = 3) => { for (const q of [x, -x]) { if (stun) g.dot([q, f, z], DARK, 3, 1); else { g.dot([q, f, z], DARK, 2, h); g.dot([q + 0.3, f + 0.3, z + 1], '#ffffff', 1, 1); if (wind || lunge) g.dot([q * 0.8, f + 0.2, z + 2.6], DARK, 3, 1); } } };
   const feet = (x: number, f: number, r: number, m: ReturnType<typeof mat>) => { for (const q of [1, -1]) g.next().limb([q * x, f + (move ? c * q * 3 : 0), r + up * 0.7 + (move ? Math.max(0, -s * q) * 2 : 0)], [q * x, f + 2.2 + (move ? c * q * 3 : 0), r + up * 0.7 - 0.2], r, r * 0.9, m); };
   if (biome === 'meadow') {
     const stem = mat('#a07a64 #d0ad88 #f0dab4 #fff4d8'), cap = mat('#4c1c54 #76307a #a04c98 #c878b4 #eeb0d4'), spot = mat('#e0b8a0 #ffeed4 #ffffff'), gill = mat('#8a5058 #b98070 #d8a88c'), top = 17 - squash + breath + up;
     feet(3.6, 0, 2.3, mat('#5c3438 #855048 #ab7460')); g.next().limb([0, lean * 0.2, 5 + up], [0, lean * 0.6, top], 6, 5.2, stem); for (const q of [1, -1]) g.next().limb([q * 5.4, 1, top - 4], [q * 8, 3 + lean * 0.4, top - 6 + (wind ? 4 : 0)], 1.8, 1.6, stem);
     g.next().ball([0, lean, top + 0.6], 11, gill, 2); g.next().ball([0, lean, top], 11.8 + squash * 0.5, cap, 9.6 - squash * 0.5, top + 0.4); g.next(); const R = 10.8 + squash * 0.4; for (const [d, e, r] of [[20, 0.55, 2.6], [95, 0.5, 2.8], [165, 0.6, 2.3], [235, 0.45, 2.8], [310, 0.65, 2.2], [0, 1.35, 3]]) { const y = d * Math.PI / 180; g.ball([Math.sin(y) * Math.cos(e) * R, lean + Math.cos(y) * Math.cos(e) * R, top + Math.sin(e) * (8.8 - squash * 0.5)], r, spot); } for (const q of [1, -1]) g.next().limb([0, lean, top + 9 - squash * 0.5], [q * 7, lean - (move ? s : 0), top + 15 - squash + breath], 1.6, 2.6, mat('#2c6a3c #4c9a48 #86cc5c #c4ec88')); eyes(2.7, 5.8 + lean * 0.5, top - 7.4, 4); g.dot([0, 6 + lean * 0.5, top - 10.4], DARK, 2, 1); for (const q of [4.6, -4.6]) g.dot([q, 4.6 + lean * 0.5, top - 9.4], '#f0907c', 2, 1);
+  } else if (curl) {                                                                        // rolled up, spines out, spinning forwards
+    const fur = mat('#5a3030 #85483a #b06a4a'), spine = mat('#6e2a24 #a8402a #dc6a30 #ffa648'), ember = mat('#ff8a30 #ffc050 #fff0a0', { glow: true }), z = 10.5; g.next().ball([0, 0, z], 8, fur);
+    for (let i = 0; i < 9; i++) { const q = (i + k * 0.5) / 9 * Math.PI * 2; for (const x of [-5, 0, 5]) { const r = x ? 6.6 : 8, o = q + (x ? 0.35 : 0), f = Math.cos(o), h = -Math.sin(o); g.next().limb([x, f * r, z + h * r], [x * 1.3, f * (r + 4), z + h * (r + 4)], 1.9, 0.8, spine); g.ball([x * 1.32, f * (r + 4.3), z + h * (r + 4.3)], 1.1, ember); } }
   } else if (biome === 'amber') {
     const fur = mat('#5a3030 #85483a #b06a4a #d8956a'), face = mat('#a87058 #dba37c #f7d2a8'), spine = mat('#6e2a24 #a8402a #dc6a30 #ffa648'), ember = mat('#ff8a30 #ffc050 #fff0a0', { glow: true }), z = 7.4 + up - squash * 0.5 + breath * 0.5;
     for (const q of [1, -1]) for (const f of [4, -4]) { const w = move ? c * q * Math.sign(f) * 2.6 : 0; g.next().limb([q * 4, f, z - 2], [q * 4.2, f + w + 0.8, 1.4 + up * 0.6], 2, 1.7, fur); }

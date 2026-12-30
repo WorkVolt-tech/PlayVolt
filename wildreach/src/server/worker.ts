@@ -42,7 +42,7 @@ export class WildRoom {
         if (!seat) { send({ t: 'gone', why: 'full' }); ws.close(1000, 'Room full'); return; }
         id = seat.id; this.sockets.set(id, ws); this.start(); send({ t: 'seat', ...seat, seed: room.seed });
       } else if (id < 0 || !room || this.sockets.get(id) !== ws) return;
-      else if (m.t === 'i') room.input(id, m.b); else if (m.t === 'cmd') room.command(id, m.cmd);
+      else if (m.t === 'i') room.input(id, m.b, m.v); else if (m.t === 'cmd') room.command(id, m.cmd);
       else if (m.t === 'leave') { this.sockets.delete(id); room.leave(id); id = -1; ws.close(1000, 'Left'); }
     });
     ws.addEventListener('close', bye); ws.addEventListener('error', bye);

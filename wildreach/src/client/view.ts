@@ -6,7 +6,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CHUNK, WATER, type World } from '../sim/world.ts';
-import { WEATHER, weatherAt, type WeatherKind } from '../sim/weather.ts'; import type { Biome } from '../sim/atlas.ts'; import { waterTexture } from './art/textures.ts'; import { Actors } from './actors.ts'; import { Effects } from './effects.ts'; import { Sky } from './sky.ts';
+import { WEATHER, weatherAt, type WeatherKind } from '../sim/weather.ts'; import type { Biome } from '../sim/atlas.ts'; import { waterTexture } from './art/textures.ts'; import { CombatView } from './combat-view.ts'; import { Actors } from './actors.ts'; import { Effects } from './effects.ts'; import { Sky } from './sky.ts';
 import { Kit, PITCH, glow, buildChunk, type ChunkMesh, type Light } from './chunk-mesh.ts';
 const Grade = { uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, blur: { value: 1 }, hurt: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   // Tilt-shift blur towards the top and bottom, vignette, and a red edge when hurt.
@@ -19,13 +19,13 @@ export interface Frame { dt: number; now: number; x: number; z: number; y: numbe
 
 export class View {
   readonly renderer: THREE.WebGLRenderer; readonly scene = new THREE.Scene(); readonly cam = new THREE.PerspectiveCamera(26, 1, 1, 90); readonly chunks = new Map<string, ChunkMesh>();
-  readonly actors: Actors; readonly fx: Effects; readonly sky: Sky; shake = 0; built = 0; quality: Quality = 2; private reduced: boolean;
+  readonly actors: Actors; readonly fx: Effects; readonly combat: CombatView; readonly sky: Sky; shake = 0; built = 0; quality: Quality = 2; private reduced: boolean;
   private world: World; private kit = new Kit(); private water: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; private composer: EffectComposer; private grade: ShaderPass; private bloom: UnrealBloomPass; private focus = new THREE.Vector3(); private look = { x: 0, z: 0 }; private hero = new THREE.Vector3(); private tmp = new THREE.Vector3(); private el: HTMLCanvasElement;
   constructor(el: HTMLCanvasElement, world: World, reduced: boolean) {
     this.el = el; this.world = world; this.reduced = reduced; const r = this.renderer = new THREE.WebGLRenderer({ canvas: el, antialias: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.info.autoReset = false;
     const wt = waterTexture(); wt.repeat.set(27, 27); this.water = new THREE.Mesh(new THREE.PlaneGeometry(108, 108).rotateX(-Math.PI / 2) as THREE.PlaneGeometry, new THREE.MeshLambertMaterial({ map: wt, transparent: true, opacity: 0.8 })); this.water.position.y = WATER; this.water.receiveShadow = true; this.scene.add(this.water);
-    this.sky = new Sky(this.scene); this.actors = new Actors(this.scene, world); this.fx = new Effects(this.scene, world, reduced);
+    this.sky = new Sky(this.scene); this.actors = new Actors(this.scene, world); this.fx = new Effects(this.scene, world, reduced); this.combat = new CombatView(this.scene, world);
     // Glints: whole-pixel sparkles that wander across the water and catch the bloom.
     this.water.material.onBeforeCompile = s => { s.uniforms.wind = this.kit.wind; s.vertexShader = 'varying vec3 ww;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nww=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = 'uniform float wind;varying vec3 ww;\nfloat gh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec2 gc=floor(ww.xz*vec2(4.,12.));float gt=gh(gc),gs=max(0.,sin(wind*1.3+gt*6.28*9.)),gw=.5+.5*sin(ww.x*.35+ww.z*.6+wind*.5);if(gt>.93)totalEmissiveRadiance+=diffuse*vec3(.8,.95,1.)*step(.72,gs*gw)*.75;'); };
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 })); this.composer.addPass(new RenderPass(this.scene, this.cam)); this.composer.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.5, 1.15)); this.composer.addPass(this.grade = new ShaderPass(Grade)); this.composer.addPass(new OutputPass()); this.resize();
@@ -66,5 +66,5 @@ export class View {
     this.renderer.info.reset(); this.grade.uniforms.hurt.value = f.hurt; this.grade.uniforms.blur.value = this.quality > 1 ? 1 : 0.8;
     if (this.quality > 0) this.composer.render(f.dt); else this.renderer.render(this.scene, this.cam);
   }
-  dispose() { for (const c of this.chunks.values()) c.geo.forEach(g => g.dispose()); this.chunks.clear(); this.actors.dispose(); this.fx.dispose(); this.sky.dispose(); this.kit.dispose(); this.water.geometry.dispose(); this.water.material.map!.dispose(); this.water.material.dispose(); this.composer.dispose(); this.bloom.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
+  dispose() { for (const c of this.chunks.values()) c.geo.forEach(g => g.dispose()); this.chunks.clear(); this.actors.dispose(); this.fx.dispose(); this.combat.dispose(); this.sky.dispose(); this.kit.dispose(); this.water.geometry.dispose(); this.water.material.map!.dispose(); this.water.material.dispose(); this.composer.dispose(); this.bloom.dispose(); this.renderer.dispose(); this.renderer.forceContextLoss(); }
 }
