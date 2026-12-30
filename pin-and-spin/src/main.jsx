@@ -8,6 +8,7 @@ import './pwa.js';
 import '../styles.css';
 import './polish.css';
 import './rally/rally.css';
+import './speed/speed.css';
 import './arcade.css';
 import './tv/arcade.css';
 import './cabinet.css';

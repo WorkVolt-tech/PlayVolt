@@ -409,7 +409,7 @@ input[type=email]:focus,input[type=password]:focus{border-color:var(--volt)}
   .tv-lobby .tv-player strong { font-size: clamp(13px, 2.25vh, 30px); }
   .tv-lobby .tv-player > span { font-size: clamp(10px, 1.65vh, 20px); }
   .tv-lobby .tv-status { font-size: clamp(13px, 2.3vh, 32px); margin: 0; }
-  .tv-lobby ~ .tv-start, .tvb ~ .tv-start, .rally-tv ~ .tv-start {
+  .tv-lobby ~ .tv-start, .tvb ~ .tv-start, .rally-tv ~ .tv-start, .speed-tv-screen ~ .tv-start {
     position: relative;
     inset: auto;
     display: block;

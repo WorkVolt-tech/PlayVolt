@@ -5,6 +5,7 @@ import { play, unlockNow } from '../sound/sfx.js';
 import { useGameSounds } from '../sound/useGameSounds.js';
 import { RelayBoards } from '../rally/RelayBoards.jsx';
 import { RallyProgress } from '../rally/RallyProgress.jsx';
+import { SpeedTv } from '../speed/SpeedTv.jsx';
 import { TvBoard } from './TvBoard.jsx';
 import { TvLobby } from './TvLobby.jsx';
 import { useDisplay } from './useDisplay.js';
@@ -71,7 +72,7 @@ function TvRoom({ link, onChangeRoom }) {
     {!error && game?.status === 'lobby' && <TvLobby game={game} />}
     {board && <>
       <MatchAnnouncer game={game} audience="tv" />
-      {game.mode === 'relay' ? <RelayBoards game={game} clock={clock} offset={offset} tv /> : game.mode === 'rally' ? <RallyProgress game={game} clock={clock} offset={offset} tv /> : <TvBoard game={game} remainingMs={remainingMs} />}
+      {game.mode === 'speed' ? <SpeedTv game={game} clock={clock} offset={offset} /> : game.mode === 'relay' ? <RelayBoards game={game} clock={clock} offset={offset} tv /> : game.mode === 'rally' ? <RallyProgress game={game} clock={clock} offset={offset} tv /> : <TvBoard game={game} remainingMs={remainingMs} />}
     </>}
   </>;
 }
