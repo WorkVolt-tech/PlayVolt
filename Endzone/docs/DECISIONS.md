@@ -6,6 +6,7 @@ Legend: **Owner** = Maxo decided or approved it. **Agent** = the agent decided u
 
 | Date | Who | Decision | Recorded in |
 | --- | --- | --- | --- |
+| 2026-12-30 | Agent | Step 138: match pay is 60% of a home league game's tickets plus $50k–$200k for a win by tier; forfeits and medical no-contests pay nothing; an athlete's own sponsor goals still need coach-vs-coach matches. | AGENTS.md Step 138 |
 | 2026-12-29 | Agent | Step 136: coaching adds at most 20 to a computer player's professionalism, discipline and composure, tied to the man and not the roster spot; his born character stays the base. | AGENTS.md Step 136 |
 | 2026-12-29 | Owner | Getting out of the pocket comes mostly from the quarterback's awareness, then experience and skills, not speed. | AGENTS.md Step 137 |
 | 2026-12-29 | Agent | Step 137: experience = age and matches played; the holder is the running back's slot; sacks may rise slightly because a scramble can be caught behind the line (test limit 12% → 14%). | AGENTS.md Step 137 |

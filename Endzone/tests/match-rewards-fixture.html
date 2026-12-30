@@ -5,6 +5,6 @@ const names=['Kai Kim','Bo Lee','Signed Athlete With A Very Long Name','Ari Diaz
 const players=Array.from({length:32},(_,i)=>({name:names[i%4]+(i>3?' '+i:''),position:pos[i%11],plays:Math.max(0,70-2*i),xp:i>29?0:200-3*i}));
 window.calls=0;
 db.rpc=async(name,args)=>{if(name!=='endzone_match_rewards')return {data:null,error:{code:'PGRST202',message:'missing'}};window.calls++;window.lastArgs=args;
- return window.calls<2?{data:{status:'pending'},error:null}:{data:{status:'settled',kind:'cpu',opponent:'Midtown Monarchs',score:{you:24,them:17},noContest:false,coachXp:240,franchiseXp:210,players},error:null};};
+ return window.calls<2?{data:{status:'pending'},error:null}:{data:{status:'settled',kind:'cpu',opponent:'Midtown Monarchs',score:{you:24,them:17},noContest:false,coachXp:240,franchiseXp:210,cashCents:14000000,players},error:null};};
 createRoot(document.getElementById('root')).render(React.createElement(MatchRewards,{lang,matchId:'m1',ready:true}));
 </script></body></html>

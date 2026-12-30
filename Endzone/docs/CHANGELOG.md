@@ -525,3 +525,8 @@
 - Returns were whistled dead after 12.5 s and plays from scrimmage after 15 s with the runner alone near the goal line. A live runner now always finishes.
 - A defender who dives and misses from more than 1.3 yd away no longer makes the runner stumble (he still breaks stride).
 - Quarterbacks leave the pocket under pressure or when nobody is open, if there is a lane: they run, throw on the move or throw it away, and dive for the first down. Mostly by awareness, then experience (age, matches) and Pocket Escape; speed counts a little. Escapes: raw 1%, average 6%, veteran 11%, veteran with Pocket Escape 3 26% of passes.
+
+## Step 138 — match pay, and computer-team wins that count for sponsors
+- Every finished match against a computer team, ZoneBowl games included, pays the team: a gate that grows with the stadium ($90,000 at level 1) and $50,000 to $200,000 more for a win, by the opponent's tier. Matches already played are paid once.
+- Those wins count for sponsors: for the offers that ask for wins and for the contract's goal.
+- The post-match screen shows the money; the sponsor page shows where the wins come from and what each offer still needs.

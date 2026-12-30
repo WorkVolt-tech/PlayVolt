@@ -50,6 +50,9 @@ node -e "const g=require('/tmp/endzone-cpu-games.json'),n=k=>g.reduce((s,p)=>s+(
 node -e "const p=require('/tmp/endzone-cpu-payload.json').p_players,s=require('./server/fixtures/cpu-snapshot.json');const home=new Map((s.home??s.snapshot.home).map(x=>[x.id,x.slot]));const clean=p.filter(x=>home.has(x.id)&&x.plays>0&&!x.behaviorEvidence?.personalFlags&&!x.behaviorEvidence?.deliberateFlags&&!x.behaviorEvidence?.disqualified).map(x=>home.get(x.id)).sort((a,b)=>a-b);if(!p.some(x=>x.behaviorEvidence))throw Error('no foul evidence in the result');console.log(clean.join(','))" > /tmp/endzone-clean.txt
 test "$($P -c "select string_agg(s.roster_slot::text,',' order by s.roster_slot) from endzone_private.endzone_attitude a join endzone_private.endzone_ai_sponsor_profiles s using(identity_id) where s.coach_user='$COACH' and a.composure in(1,2)")" = "$(cat /tmp/endzone-clean.txt)"
 echo "Attitude: clean men $(cat /tmp/endzone-clean.txt)"
+# Step 138: the match paid the team once — the gate, plus the win bonus after a win — and the coach sees it.
+node -e "const r=require('/tmp/endzone-cpu-rewards.json');const w=r.score.you>r.score.them;if(!(r.cashCents>=9000000)||(w?r.cashCents<14000000:r.cashCents>36000000)){console.error(r.cashCents,w);process.exit(1);}console.log('Match pay: '+r.cashCents/100)"
+test "$($P -c "select count(*) from public.endzone_financial_ledger where user_id='$COACH' and entry_id='$M' and kind='match_income'")" = "1"
 echo "Computer match round trip passed"
 node -e "const p=require('/tmp/endzone-zb-payload.json');const q=s=>JSON.stringify(s).replace(/'/g,\"''\");console.log(\"select public.endzone_runtime_settle('$Z','\"+q(p.p_final)+\"'::jsonb,'\"+q(p.p_players)+\"'::jsonb);\")" > /tmp/endzone-zb-settle.sql
 test "$($P -f /tmp/endzone-zb-settle.sql)" = "t"

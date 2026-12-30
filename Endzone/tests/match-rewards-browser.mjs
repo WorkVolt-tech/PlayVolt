@@ -16,6 +16,7 @@ try{
   assert.equal(await p.evaluate(()=>window.calls),2,'retried once after "pending"');
   assert.deepEqual(await p.evaluate(()=>window.lastArgs),{p_match:'m1'});
   await p.getByText(/^Coach \+240 XP · Franchise \+210 XP · 30 players \+/).waitFor();
+  await p.getByText('+$140,000 for your team').waitFor();
   await p.getByText('XP by player').click();
   assert.equal(await p.locator('.match-rewards-list li').count(),32);
   assert.match(await p.locator('.match-rewards-list li').first().innerText(),/QB · Kai Kim\s*70 snaps · \+200 XP/);
@@ -24,6 +25,6 @@ try{
  }
  const f=await browser.newPage({viewport:{width:360,height:640}});await f.route('https://**/*',r=>r.abort());
  await f.goto(url+'?lang=fr');await f.getByText('Victoire 24–17 contre Midtown Monarchs').waitFor({timeout:8000});
- await f.getByText(/^Entraîneur \+240 XP/).waitFor();await f.getByText('XP par joueur').waitFor();
+ await f.getByText(/pour votre équipe$/).waitFor();await f.getByText(/^Entraîneur \+240 XP/).waitFor();await f.getByText('XP par joueur').waitFor();
  console.log('Match rewards browser fixture passed');
 }finally{await browser?.close();server.kill();}

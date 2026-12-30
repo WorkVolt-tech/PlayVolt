@@ -126,6 +126,8 @@
 .trophy-cup{flex:none}
 /* Step 114: post-match rewards */
 .match-rewards{display:grid;gap:.2rem;min-width:0;overflow-wrap:anywhere}
+.match-rewards-cash{font-weight:800;font-size:1.15rem;color:#facc15}
+.sponsor-missing{color:#facc15;font-weight:600}
 .match-rewards details>summary{cursor:pointer}
 .match-rewards-list{list-style:none;margin:.3rem 0 0;padding:0;display:grid;gap:.15rem;max-height:12rem;overflow:auto}
 .match-rewards-list li{display:flex;justify-content:space-between;gap:.5rem;font-size:.85rem}

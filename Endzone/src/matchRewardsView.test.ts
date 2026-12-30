@@ -1,5 +1,5 @@
 import {describe,expect,it} from 'vitest';
-import {resultLine,rewardsLine,validRewards} from './matchRewardsView';
+import {cashLine,resultLine,rewardsLine,validRewards} from './matchRewardsView';
 import {gameLine} from './ComputerTeams';
 
 const settled={status:'settled',kind:'cpu',opponent:'Midtown Monarchs',score:{you:24,them:17},noContest:false,coachXp:240,franchiseXp:210,
@@ -24,6 +24,12 @@ describe('match rewards view',()=>{
   const r=validRewards(settled);if(r?.status!=='settled')throw Error();
   expect(rewardsLine(r,'en')).toBe('Coach +240 XP · Franchise +210 XP · 2 players +390 XP');
   expect(rewardsLine({...r,coachXp:1500},'en')).toContain('Coach +1,500 XP');
+ });
+ it('shows the money the match paid, and nothing when it paid none',()=>{
+  const r=validRewards({...settled,cashCents:14000000});if(r?.status!=='settled')throw Error();
+  expect(cashLine(r,'en')).toBe('+$140,000 for your team');expect(cashLine(r,'fr')).toMatch(/^\+140.000.\$ pour votre équipe$/);
+  expect(cashLine({...r,cashCents:0},'en')).toBeNull();
+  const old=validRewards(settled);expect(old?.status==='settled'&&cashLine(old,'en')).toBeNull();
  });
  it('lists a computer game from the coach’s side',()=>{
   expect(gameLine({matchId:'m',team:'Desert Vipers',score:{home:13,away:74},closedAt:'2026-12-27T00:00:00Z',coachXp:90},false)).toBe('L 13–74 vs Desert Vipers · coach +90 XP');
