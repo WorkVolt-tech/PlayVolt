@@ -1,35 +1,47 @@
-// Characters and creatures: upright sprites with a contact shadow, plus a tinted silhouette
+// Characters and creatures: upright lit sprites with a contact shadow, plus a tinted silhouette
 // wherever terrain or a building hides them.
 import * as THREE from 'three';
-import type { World } from '../sim/world.ts';
-import * as art from './art.ts'; import { TALL } from './chunk-mesh.ts';
-export interface Pose { frame: number; row: number; flip: boolean; flash: number; lift: number; /** Ground-follow rate; lower is floatier. */ settle: number }
-interface Actor { body: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; ghost: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shade: THREE.Mesh; tex: THREE.Texture; y: number; x: number; z: number; seen: boolean }
-const GHOST = ['#5cc0c4', '#ee7f83', '#98cc62', '#ab90dd'];
+import type { Biome } from '../sim/atlas.ts'; import type { World } from '../sim/world.ts';
+import { canvas, texture } from './art/textures.ts'; import { FRAMES, HERO, LOOKS, heroCell, sculptHero, ANIM, type Anim } from './art/hero.ts'; import { BEAST, BEAST_ANIM, beastCell, sculptBeast, type BeastAnim } from './art/creatures.ts'; import { Sheet } from './art/sheets.ts'; import { GLOWS, glow, PX, TALL } from './chunk-mesh.ts';
+export type Kind = { look: number } | { beast: Biome };
+export interface Pose { cell: number; flip: boolean; /** 0 to 1, towards white. */ flash: number; lift: number; /** Ground-follow rate; lower is floatier. */ settle: number }
+interface Actor { body: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshLambertMaterial>; ghost: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>; shade: THREE.Mesh; maps: THREE.Texture[]; sheet: Sheet; y: number; x: number; z: number; seen: boolean }
+const GHOST = ['#5cc0c4', '#ee7f83', '#98cc62', '#ab90dd'], TURN = Math.PI / 4;
+/** Lists every cell of a sheet as [animation, frame, direction]. */
+const cells = <A extends string>(anims: Record<A, number>, dirs: number, at: (a: A, k: number, d: number) => number) => { const out: [A, number, number][] = []; for (let d = 0; d < dirs; d++) for (const a of Object.keys(anims) as A[]) for (let k = 0; k < anims[a]; k++) out[at(a, k, d)] = [a, k, d]; return out; };
+const HERO_CELLS = cells<Anim>(ANIM, HERO.dirs, heroCell), BEAST_CELLS = cells<BeastAnim>(BEAST_ANIM, BEAST.dirs, beastCell);
+const quad = (cell: number, foot: number) => { const s = cell / PX, g = new THREE.PlaneGeometry(s, s * TALL).translate(0, (foot / cell - 0.5) * s * TALL, 0), n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.62, 0.78); return g as THREE.PlaneGeometry; };
 
 export class Actors {
-  private live = new Map<string, Actor>(); private scene: THREE.Scene; private world: World;
-  private plane = new THREE.PlaneGeometry(2, 2 * TALL).translate(0, TALL * 0.88, 0) as THREE.PlaneGeometry; private disc = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
-  private heroes = art.PALETTES.map(art.heroSheet); private sprout = art.sproutSheet(); private shadeMat: THREE.MeshBasicMaterial;
-  constructor(scene: THREE.Scene, world: World) {
-    this.scene = scene; this.world = world; const n = this.plane.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.75, 0.66);
-    const [c, g] = art.canvas(16, 16); g.fillStyle = 'rgba(20,12,40,.42)'; g.beginPath(); g.ellipse(8, 8, 6, 4, 0, 0, 7); g.fill(); this.shadeMat = new THREE.MeshBasicMaterial({ map: art.texture(c), transparent: true, depthWrite: false });
+  private live = new Map<string, Actor>(); private scene: THREE.Scene; private world: World; private sheets = new Map<string, Sheet>(); private shadeMat: THREE.MeshBasicMaterial; private disc = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
+  private heroPlane = quad(HERO.cell, HERO.foot); private beastPlane = quad(BEAST.cell, BEAST.foot);
+  constructor(scene: THREE.Scene, world: World) { this.scene = scene; this.world = world; const [c, g] = canvas(24, 24); g.fillStyle = 'rgba(20,12,40,.42)'; for (let j = -5; j <= 5; j++) { const w = Math.round(Math.sqrt(1 - (j / 5.6) ** 2) * 8); g.fillRect(12 - w, 12 + j, w * 2, 1); } this.shadeMat = new THREE.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false }); }
+  private sheet(kind: Kind): Sheet {
+    const key = 'look' in kind ? 'h' + kind.look % 4 : kind.beast; let s = this.sheets.get(key);
+    if (!s) { s = 'look' in kind ? new Sheet(HERO.cell, FRAMES * HERO.dirs, HERO.cols, i => { const [a, k, d] = HERO_CELLS[i]; return sculptHero(LOOKS[kind.look % 4], a, k, d * TURN); }) : new Sheet(BEAST.cell, BEAST.cols * BEAST.dirs, BEAST.cols, i => { const [a, k, d] = BEAST_CELLS[i]; return sculptBeast(kind.beast, a, k, d * TURN); }); this.sheets.set(key, s); }
+    return s;
   }
-  /** Places an actor for this frame and returns the ground height under it. */
-  draw(key: string, kind: number | 'sprout', x: number, z: number, p: Pose, dt: number): number {
-    const ground = this.world.height(x, z), cols = kind === 'sprout' ? 8 : art.POSES, rows = kind === 'sprout' ? 1 : 3; let a = this.live.get(key);
+  /** Draws one kind completely, for use behind a loading screen. */
+  prepare(kind: Kind) { this.sheet(kind).work(Infinity); }
+  /** Continues drawing any sheet that is still incomplete. */
+  work(ms: number) { for (const s of this.sheets.values()) if (!s.ready) { s.work(ms); return; } }
+  /** Places an actor for this frame and returns the height it is drawn at. */
+  draw(key: string, kind: Kind, x: number, z: number, p: Pose, dt: number): number {
+    const ground = this.world.height(x, z), sheet = this.sheet(kind); let a = this.live.get(key);
     if (!a) {
-      const tex = (kind === 'sprout' ? this.sprout : this.heroes[kind % 4]).clone(); tex.needsUpdate = true;
-      const body = new THREE.Mesh(this.plane, new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0, emissiveMap: tex })); body.castShadow = true;
-      const ghost = new THREE.Mesh(this.plane, new THREE.MeshBasicMaterial({ map: tex, alphaTest: 0.5, color: kind === 'sprout' ? '#ff6a78' : GHOST[kind % 4], transparent: true, opacity: 0.55, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false })); ghost.renderOrder = 5;
-      a = { body, ghost, shade: new THREE.Mesh(this.disc, this.shadeMat), tex, x, z, y: ground, seen: true }; this.scene.add(a.body, a.ghost, a.shade); this.live.set(key, a);
+      const map = sheet.color.clone(), normalMap = sheet.normal.clone(), hero = 'look' in kind, plane = hero ? this.heroPlane : this.beastPlane;
+      const body = new THREE.Mesh(plane, new THREE.MeshLambertMaterial({ map, normalMap, normalScale: new THREE.Vector2(0.55, 0.55), alphaTest: 0.5, side: THREE.DoubleSide, emissive: '#ffffff', emissiveIntensity: 0 })); body.castShadow = true; body.material.onBeforeCompile = s => { s.uniforms.glow = glow; s.fragmentShader = 'uniform float glow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', GLOWS); };
+      const ghost = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: hero ? GHOST[kind.look % 4] : '#ff6a78', transparent: true, opacity: hero ? 0.55 : 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false })); ghost.renderOrder = 5;
+      a = { body, ghost, shade: new THREE.Mesh(this.disc, this.shadeMat), maps: [map, normalMap], sheet, x, z, y: ground, seen: true }; this.scene.add(a.body, a.ghost, a.shade); this.live.set(key, a);
     }
+    if (a.body.visible !== sheet.ready || (sheet.ready && !a.maps[0].version)) { a.body.visible = a.ghost.visible = sheet.ready; if (sheet.ready) for (const m of a.maps) m.needsUpdate = true; }
     if (Math.hypot(x - a.x, z - a.z) > 4) a.y = ground; else a.y += (ground - a.y) * Math.min(1, dt * p.settle);
-    a.seen = true; a.x = x; a.z = z; a.body.position.set(x, a.y + p.lift, z); a.ghost.position.copy(a.body.position); a.shade.position.set(x, ground + 0.03, z + 0.08);
-    a.tex.repeat.set((p.flip ? -1 : 1) / cols, 1 / rows); a.tex.offset.set((p.frame + (p.flip ? 1 : 0)) / cols, 1 - (p.row + 1) / rows); a.body.material.emissiveIntensity = p.flash; return a.y;
+    a.seen = true; a.x = x; a.z = z; a.body.position.set(x, a.y + p.lift, z); a.ghost.position.copy(a.body.position); a.shade.position.set(x, ground + 0.03, z + 0.08); a.shade.scale.setScalar(1 - Math.min(0.5, p.lift * 0.4));
+    const col = p.cell % sheet.cols, row = Math.floor(p.cell / sheet.cols); for (const m of a.maps) { m.repeat.set((p.flip ? -1 : 1) / sheet.cols, 1 / sheet.rows); m.offset.set((col + (p.flip ? 1 : 0)) / sheet.cols, 1 - (row + 1) / sheet.rows); }
+    a.body.material.emissiveIntensity = p.flash; return a.y;
   }
-  private remove(k: string, a: Actor) { this.scene.remove(a.body, a.ghost, a.shade); a.tex.dispose(); a.body.material.dispose(); a.ghost.material.dispose(); this.live.delete(k); }
+  private remove(k: string, a: Actor) { this.scene.remove(a.body, a.ghost, a.shade); a.maps.forEach(m => m.dispose()); a.body.material.dispose(); a.ghost.material.dispose(); this.live.delete(k); }
   /** Drops actors that were not drawn since the last sweep. */
   sweep() { for (const [k, a] of this.live) if (a.seen) a.seen = false; else this.remove(k, a); }
-  dispose() { for (const [k, a] of this.live) this.remove(k, a); this.plane.dispose(); this.disc.dispose(); this.shadeMat.map!.dispose(); this.shadeMat.dispose(); for (const t of [...this.heroes, this.sprout]) t.dispose(); }
+  dispose() { for (const [k, a] of this.live) this.remove(k, a); this.heroPlane.dispose(); this.beastPlane.dispose(); this.disc.dispose(); this.shadeMat.map!.dispose(); this.shadeMat.dispose(); for (const s of this.sheets.values()) s.dispose(); }
 }

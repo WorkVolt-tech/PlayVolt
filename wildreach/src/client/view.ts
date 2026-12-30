@@ -6,8 +6,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { CHUNK, WATER, type World } from '../sim/world.ts';
-import { waterTexture } from './art.ts'; import { Actors } from './actors.ts'; import { Effects } from './effects.ts'; import { Sky } from './sky.ts';
-import { Kit, PITCH, buildChunk, type ChunkMesh, type Light } from './chunk-mesh.ts';
+import { WEATHER, weatherAt, type WeatherKind } from '../sim/weather.ts'; import type { Biome } from '../sim/atlas.ts'; import { waterTexture } from './art/textures.ts'; import { Actors } from './actors.ts'; import { Effects } from './effects.ts'; import { Sky } from './sky.ts';
+import { Kit, PITCH, glow, buildChunk, type ChunkMesh, type Light } from './chunk-mesh.ts';
 const Grade = { uniforms: { tDiffuse: { value: null }, px: { value: new THREE.Vector2() }, blur: { value: 1 }, hurt: { value: 0 } }, vertexShader: 'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
   // Tilt-shift blur towards the top and bottom, vignette, and a red edge when hurt.
   fragmentShader: `uniform sampler2D tDiffuse;uniform vec2 px;uniform float blur,hurt;varying vec2 v;
@@ -24,8 +24,10 @@ export class View {
   constructor(el: HTMLCanvasElement, world: World, reduced: boolean) {
     this.el = el; this.world = world; this.reduced = reduced; const r = this.renderer = new THREE.WebGLRenderer({ canvas: el, antialias: false, powerPreference: 'high-performance' });
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 0.92; r.info.autoReset = false;
-    const wt = waterTexture(); wt.repeat.set(18, 18); this.water = new THREE.Mesh(new THREE.PlaneGeometry(108, 108).rotateX(-Math.PI / 2) as THREE.PlaneGeometry, new THREE.MeshLambertMaterial({ map: wt, transparent: true, opacity: 0.8 })); this.water.position.y = WATER; this.water.receiveShadow = true; this.scene.add(this.water);
-    this.sky = new Sky(this.scene); this.actors = new Actors(this.scene, world); this.fx = new Effects(this.scene, world);
+    const wt = waterTexture(); wt.repeat.set(27, 27); this.water = new THREE.Mesh(new THREE.PlaneGeometry(108, 108).rotateX(-Math.PI / 2) as THREE.PlaneGeometry, new THREE.MeshLambertMaterial({ map: wt, transparent: true, opacity: 0.8 })); this.water.position.y = WATER; this.water.receiveShadow = true; this.scene.add(this.water);
+    this.sky = new Sky(this.scene); this.actors = new Actors(this.scene, world); this.fx = new Effects(this.scene, world, reduced);
+    // Glints: whole-pixel sparkles that wander across the water and catch the bloom.
+    this.water.material.onBeforeCompile = s => { s.uniforms.wind = this.kit.wind; s.vertexShader = 'varying vec3 ww;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nww=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = 'uniform float wind;varying vec3 ww;\nfloat gh(vec2 p){return fract(sin(dot(p,vec2(12.99,78.23)))*43758.5);}\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nvec2 gc=floor(ww.xz*vec2(4.,12.));float gt=gh(gc),gs=max(0.,sin(wind*1.3+gt*6.28*9.)),gw=.5+.5*sin(ww.x*.35+ww.z*.6+wind*.5);if(gt>.93)totalEmissiveRadiance+=diffuse*vec3(.8,.95,1.)*step(.72,gs*gw)*.75;'); };
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 })); this.composer.addPass(new RenderPass(this.scene, this.cam)); this.composer.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.5, 1.15)); this.composer.addPass(this.grade = new ShaderPass(Grade)); this.composer.addPass(new OutputPass()); this.resize();
   }
   get size() { return { w: this.el.clientWidth || innerWidth, h: this.el.clientHeight || innerHeight }; }
@@ -42,6 +44,12 @@ export class View {
     for (const [k, c] of this.chunks) if (Math.abs(c.data.cx - cx) > R + 1 || Math.abs(c.data.cy - cz) > R + 1) { this.scene.remove(c.group); c.geo.forEach(g => g.dispose()); this.chunks.delete(k); }
     return Math.max(0, want.length - budget);
   }
+  private *chimneys(): Iterable<THREE.Vector3> { for (const c of this.chunks.values()) yield* c.smoke; }
+  /** Weather eases when you cross into another region, so the sky never snaps. */
+  private sense(clock: number, x: number, z: number, dt: number) {
+    const biome = this.world.tileAt(x, z).biome, goal = weatherAt(clock, biome); if (WEATHER[biome] !== this.kind && this.power > 0.02) this.power = Math.max(0, this.power - dt * 0.8); else { this.kind = WEATHER[biome]; this.biome = biome; this.power += (goal - this.power) * (1 - Math.exp(-dt * 1.2)); }
+  }
+  kind: WeatherKind = 'rain'; biome: Biome = 'meadow'; power = 0;
   private *lights(): Iterable<Light> { for (const c of this.chunks.values()) yield* c.lights; }
   /** World position to pixels inside the canvas. */
   project(x: number, y: number, z: number): [number, number] { const v = this.tmp.set(x, y, z).project(this.cam), { w, h } = this.size; return [(v.x + 1) / 2 * w, (1 - v.y) / 2 * h]; }
@@ -52,9 +60,9 @@ export class View {
     p.x += (f.x + this.look.x - p.x) * ease(9); p.z += (f.z + this.look.z - p.z) * ease(9); p.y += (f.y - p.y) * ease(4);
     this.shake = Math.max(0, this.shake - f.dt * 2.4); const s = this.reduced ? 0 : this.shake ** 2 * 0.35, sx = Math.sin(f.now * 61) * s, D = w < h ? 27 : 30;
     this.cam.position.set(p.x + sx, p.y + 0.9 + Math.sin(PITCH) * D + Math.sin(f.now * 47) * s, p.z + Math.cos(PITCH) * D); this.cam.lookAt(p.x + sx, p.y + 0.9, p.z); this.cam.updateMatrixWorld();
-    this.hero.set(f.x, f.y, f.z); this.sky.update(f.clock, f.now, p, this.hero, this.lights()); const night = this.sky.night;
-    for (const g of this.kit.houses) g.wall.emissiveIntensity = night * 1.7; this.kit.wind.value = f.now; this.kit.hero.value.copy(this.hero); this.kit.foam.opacity = (0.42 + Math.sin(f.now * 1.6) * 0.14) * (1 - night * 0.55);
-    this.water.position.x = p.x; this.water.position.z = p.z; this.water.material.map!.offset.set(p.x / 6 + Math.sin(f.now * 0.3) * 0.1, -p.z / 6 + f.now * 0.03); this.fx.update(f.dt, f.now, p, night);
+    this.hero.set(f.x, f.y, f.z); this.sense(f.clock, f.x, f.z, f.dt); this.actors.work(Math.min(16, Math.max(4, f.dt * 250))); this.sky.update(f.clock, f.now, p, this.hero, this.lights(), this.kind, this.power); const night = this.sky.night; glow.value = 0.3 + night * 0.75;
+    for (const g of this.kit.houses) g.wall.emissiveIntensity = night * 1.7; this.kit.wind.value = f.now; this.kit.hero.value.copy(this.hero); this.kit.foam.opacity = 0.75 * (1 - night * 0.55);
+    this.water.position.x = p.x; this.water.position.z = p.z; this.water.material.map!.offset.set(p.x / 4 + Math.sin(f.now * 0.3) * 0.1, -p.z / 4 + f.now * 0.03); this.fx.update(f.dt, f.now, p, night, this.biome, this.power, this.quality, this.chimneys());
     this.renderer.info.reset(); this.grade.uniforms.hurt.value = f.hurt; this.grade.uniforms.blur.value = this.quality > 1 ? 1 : 0.8;
     if (this.quality > 0) this.composer.render(f.dt); else this.renderer.render(this.scene, this.cam);
   }

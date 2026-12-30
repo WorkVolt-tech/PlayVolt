@@ -1,11 +1,11 @@
 // One journey on screen: ticks the host, draws the result, and publishes a small HUD state for React.
-import { LANDMARKS } from '../sim/atlas.ts'; import { CHARGE, HZ, SPIN, SWING, type Act } from '../sim/player.ts'; import { waystoneNear, type Ev } from '../sim/sim.ts'; import type { Command, EnemyRow } from '../net/protocol.ts';
+import { LANDMARKS, type Biome } from '../sim/atlas.ts'; import { CHUNK, type World } from '../sim/world.ts'; import { heroCell, heroDir, heroFrame, STRIDE } from './art/hero.ts'; import { beastCell, type BeastAnim } from './art/creatures.ts'; import { CHARGE, HZ, SPIN, SWING, type Act } from '../sim/player.ts'; import { waystoneNear, type Ev } from '../sim/sim.ts'; import type { Command, EnemyRow } from '../net/protocol.ts';
 import type { Host, Status } from '../net/hosts.ts'; import { DELAY } from '../net/prediction.ts'; import { Input, type Device } from './input.ts'; import { View, type Quality } from './view.ts'; import { Explored } from './explored.ts'; import { hourOf } from './sky.ts'; import { store, type Options } from './storage.ts';
 export interface PartyMember { id: number; name: string; hp: number; x: number; y: number }
 export interface Hud { hp: number; maxHp: number; sta: number; winded: boolean; act: Act; mastery: number; x: number; y: number; found: number; ways: number; home: number; at: number; region: string; hour: number; party: PartyMember[]; away: string[]; status: Status; device: Device; toast: { id: number; title: string; sub: string } | null; saved: boolean; stats: string }
-const facing = (x: number, y: number): [row: number, flip: boolean] => Math.abs(x) > Math.abs(y) * 0.9 ? [2, x < 0] : [y > 0 ? 0 : 1, false];
-const TURN: [number, boolean][] = [[0, false], [2, false], [1, false], [2, true]];
-const frameOf = (act: Act, t: number, gait: number, combo: number, now: number) => { switch (act) { case 'swing': return t < SWING[combo].a ? 6 : t < SWING[combo].b + 2 ? 7 : 8; case 'spin': return 7; case 'charge': return 6; case 'block': return 9; case 'dodge': return 10 + (t >> 2 & 3); case 'hop': return 3; case 'hurt': return 14; case 'down': return 15; default: return gait ? 2 + (Math.floor(now * (gait === 2 ? 14 : 9)) & 3) : Math.floor(now * 1.8) & 1; } };
+const GRIT: Record<Biome, string> = { meadow: '#cfc49a', amber: '#dcb074', frost: '#f4faff', fen: '#8cae9c' };
+/** The region an enemy spawned in decides what it is. Its id holds its home chunk, so every player agrees. */
+const homeBiome = (w: World, id: string) => { const [i, j] = id.split(',').map(Number); return w.region(i * CHUNK + CHUNK / 2, j * CHUNK + CHUNK / 2).biome; };
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 interface Float { el: HTMLElement; x: number; y: number; z: number; t: number }
 
@@ -13,7 +13,7 @@ export class Game {
   readonly host: Host; readonly view: View; readonly input: Input; readonly explored = new Explored(); hud: Hud | null = null; onReady: () => void = () => {}; onCut: () => void = () => {}; onWay: () => void = () => {};
   frames = 0; readonly cpu: number[] = [];
   private listeners = new Set<() => void>(); private layer: HTMLElement; private solo: boolean; private mapKey: string; private paused = false; private raf = 0; private off = new AbortController(); private opts: Options;
-  private last = performance.now(); private acc = 0; private viewTick = 0; private hurt = 0; private stop = 0; private at = { x: NaN, z: 0 }; private vel = { x: 0, z: 0 }; private fps = 60; private slow = 0; private warm = 0; private floats: Float[] = []; private arrows = new Map<number, HTMLElement>(); private acts = new Map<number, string>(); private dust = 0; private saveAt = 0; private saved = true; private toastId = 0; private toast: Hud['toast'] = null; private toastEnd = 0; private place = '';
+  private last = performance.now(); private acc = 0; private viewTick = 0; private hurt = 0; private stop = 0; private at = { x: NaN, z: 0 }; private vel = { x: 0, z: 0 }; private fps = 60; private slow = 0; private warm = 0; private floats: Float[] = []; private arrows = new Map<number, HTMLElement>(); private acts = new Map<number, string>(); private walks = new Map<string, { x: number; z: number; d: number; key: number; step: number; biome: Biome; used: boolean }>(); private saveAt = 0; private saved = true; private toastId = 0; private toast: Hud['toast'] = null; private toastEnd = 0; private place = '';
   constructor(canvas: HTMLCanvasElement, layer: HTMLElement, host: Host, opts: Options) {
     this.host = host; this.layer = layer; this.opts = opts; this.solo = host.code === null; this.mapKey = host.code ?? 'solo'; this.explored.decode(store.loadMap(this.mapKey));
     this.view = new View(canvas, host.world, matchMedia('(prefers-reduced-motion: reduce)').matches); this.setOptions(opts); this.input = new Input(canvas); this.input.onDevice = () => this.publish();
@@ -40,7 +40,7 @@ export class Game {
     const me = net.me; if (!me) return;
     this.stop = Math.max(0, this.stop - dt); this.hurt = Math.max(0, this.hurt - dt * 2.2);
     const k = this.stop ? 0 : this.acc, x = mix(net.prev.x, me.x, k) + net.err.x, z = mix(net.prev.y, me.y, k) + net.err.y, first = Number.isNaN(this.at.x);
-    if (first || Math.hypot(x - this.at.x, z - this.at.z) > 5) { this.view.cut(x, z); this.vel.x = this.vel.z = 0; if (first) { this.onReady(); if (this.solo && me.found === 1) this.say(LANDMARKS[0].name, 'Follow any road to explore'); } else this.onCut(); }
+    if (first || Math.hypot(x - this.at.x, z - this.at.z) > 5) { this.view.cut(x, z); this.vel.x = this.vel.z = 0; if (first) { this.view.actors.prepare({ look: me.id }); this.view.actors.prepare({ beast: this.host.world.region(x, z).biome }); this.onReady(); if (this.solo && me.found === 1) this.say(LANDMARKS[0].name, 'Follow any road to explore'); } else this.onCut(); }
     else if (dt > 0) { this.vel.x = (x - this.at.x) / dt; this.vel.z = (z - this.at.z) / dt; }
     this.at.x = x; this.at.z = z;
     const y = this.hero(me.id, x, z, me.fx, me.fy, me.gait, me.act, me.t, me.combo, now, dt); this.others(now, dt); this.view.actors.sweep(); this.view.stream(x, z); this.explored.reveal(x, z);
@@ -50,30 +50,40 @@ export class Game {
   /** Automatic quality steps down on slower devices, and never bounces back up mid-session. */
   private adapt(raw: number) { this.fps += (1 / Math.max(raw, 0.001) - this.fps) * 0.05; if (this.opts.quality !== 'auto' || ++this.warm < 120 || document.visibilityState !== 'visible') return; this.slow = this.fps < 45 ? this.slow + 1 : 0; if (this.slow > 90 && this.view.quality > 0) { this.view.setQuality((this.view.quality - 1) as Quality); this.slow = this.warm = 0; } }
 
+  /** Distance walked and direction last shown, per figure, so animation follows the ground covered. */
+  private walk(key: string, x: number, z: number, fx: number, fy: number, biome?: () => Biome) {
+    let w = this.walks.get(key); if (!w) this.walks.set(key, w = { x, z, d: 0, key: 0, step: 0, biome: biome?.() ?? 'meadow', used: true }); const d = Math.hypot(x - w.x, z - w.z); if (d < 2) w.d += d; w.x = x; w.z = z; w.used = true; const dir = heroDir(fx, fy, w.key); w.key = dir.key; return { w, ...dir };
+  }
   private hero(id: number, x: number, z: number, fx: number, fy: number, gait: number, act: Act, t: number, combo: number, now: number, dt: number) {
-    const [row, flip] = act === 'spin' && t < SPIN.b ? TURN[t >> 1 & 3] : facing(fx, fy), hop = act === 'hop', fxs = this.view.fx;
-    const y = this.view.actors.draw('p' + id, id, x, z, { frame: frameOf(act, t, gait, combo, now), row, flip, flash: act === 'charge' && t > CHARGE ? 0.35 + Math.sin(now * 30) * 0.25 : 0, lift: hop ? Math.sin(Math.min(1, t / 22) * Math.PI) * 0.9 : 0, settle: hop ? 9 : 16 }, dt);
+    const { w, dir, flip } = this.walk('p' + id, x, z, fx, fy), hop = act === 'hop', fxs = this.view.fx, [anim, k] = heroFrame(act, t, gait, combo, now + id * 0.37, w.d), grit = GRIT[this.host.world.tileAt(x, z).biome];
+    const y = this.view.actors.draw('p' + id, { look: id }, x, z, { cell: heroCell(anim, k, dir), flip, flash: act === 'charge' && t > CHARGE ? 0.18 + Math.sin(now * 22) * 0.12 : 0, lift: hop ? Math.sin(Math.min(1, t / 22) * Math.PI) * 0.9 : 0, settle: hop ? 9 : 16 }, dt);
     const key = act + (act === 'swing' ? combo : ''), was = this.acts.get(id);
     if (was !== key) {
-      this.acts.set(id, key); const a = Math.atan2(fy, fx); if (act === 'swing') fxs.slash(x, y, z, a, SWING[combo].reach, combo === 2 ? 3.4 : 2.5, combo === 2 ? '#ffe0a0' : '#bfeaff', combo === 1);
-      if (act === 'spin') { fxs.slash(x, y, z, a, SPIN.reach, 6.2, '#ffd27a', false); fxs.burst(x, z, '#ffd27a', 14); } if (act === 'dodge') fxs.burst(x, z, '#d9cfb0', 5, 2, 0.2); if (was === 'hop') fxs.burst(x, z, '#d9cfb0', 9, 2.5, 0.1);
+      this.acts.set(id, key); const a = Math.atan2(fy, fx);
+      if (act === 'swing') { if (combo === 2) { fxs.slash(x, y, z, a, SWING[2].reach, 3.4, '#ffb860', false, true); fxs.slash(x, y - 0.5, z, a, SWING[2].reach, 3.4, '#a86a30', flip); } else fxs.slash(x, y, z, a, SWING[combo].reach, 2.5, '#8cd8ff', (combo === 0) !== flip); }
+      if (act === 'spin') { fxs.slash(x, y, z, a, SPIN.reach, 6.2, '#ffc050', flip); fxs.slash(x, y + 0.25, z, a + 2, SPIN.reach * 0.8, 6.2, '#ff8c50', flip); fxs.spark(x, z, '#ffd27a', 8); fxs.dust(x, z, grit, 10, 3); }
+      if (act === 'dodge') fxs.dust(x, z, grit, 6, 1.6); if (was === 'hop') fxs.dust(x, z, grit, 11, 2.8, 0.28);
     }
-    if (gait === 2 && now > this.dust) { this.dust = now + 0.12; fxs.burst(x - fx * 0.3, z - fy * 0.3, '#d9cfb0', 2, 1.2, 0.1); }
+    if (act === 'charge' && Math.random() < dt * (t > CHARGE ? 34 : 18)) fxs.gather(x, y, z, t > CHARGE ? '#ffd27a' : '#9cdcff');
+    const foot = Math.floor(w.d / (gait === 2 ? STRIDE.run : STRIDE.walk) * 2); if (gait && act === 'idle' && foot !== w.step) { w.step = foot; fxs.dust(x - fx * 0.25, z - fy * 0.25, grit, gait === 2 ? 3 : 1, gait === 2 ? 0.9 : 0.3, gait === 2 ? 0.22 : 0.13); }
     return y;
   }
   private others(now: number, dt: number) {
     const { snaps } = this.host.net, top = snaps[snaps.length - 1].tick, goal = top - DELAY; this.viewTick = Math.abs(goal - this.viewTick) > 20 ? goal : this.viewTick + dt * HZ + (goal + 1.5 - this.viewTick) * 0.04;
     const pair = this.host.net.around(this.viewTick); if (!pair) return; const [A, B, k] = pair;
     for (const p of B.ps) { let o = A.ps.find(q => q[0] === p[0]) ?? p; if (Math.hypot(p[2] - o[2], p[3] - o[3]) > 3) o = p; this.hero(p[0], mix(o[2], p[2], k), mix(o[3], p[3], k), p[4], p[5], p[6], p[7], p[8], p[9], now, dt); }
-    for (const e of B.es) { const o: EnemyRow = A.es.find(q => q[0] === e[0]) ?? e, m = e[5], moving = Math.hypot(e[1] - o[1], e[2] - o[2]) > 0.01; this.view.actors.draw('e' + e[0], 'sprout', mix(o[1], e[1], k), mix(o[2], e[2], k), { frame: m === 'wind' ? 4 : m === 'lunge' ? 5 : m === 'stun' ? 6 : moving ? 2 + (Math.floor(now * 8) & 1) : Math.floor(now * 2) & 1, row: 0, flip: e[3] < 0, flash: e[8] > 2 ? 1.4 : m === 'wind' ? 0.25 + 0.25 * Math.sin(now * 28) : 0, lift: m === 'lunge' ? 0.25 : moving ? Math.abs(Math.sin(now * 12)) * 0.12 : 0, settle: 16 }, dt); }
+    for (const e of B.es) { const o: EnemyRow = A.es.find(q => q[0] === e[0]) ?? e, m = e[5], moving = Math.hypot(e[1] - o[1], e[2] - o[2]) > 0.01, x = mix(o[1], e[1], k), z = mix(o[2], e[2], k), { w, dir, flip } = this.walk('e' + e[0], x, z, e[3], e[4], () => homeBiome(this.host.world, e[0])), anim: BeastAnim = m === 'wind' || m === 'lunge' || m === 'stun' ? m : moving ? 'move' : 'idle';
+      const f = anim === 'move' ? Math.floor(w.d / 1.5 * 6) : anim === 'idle' ? Math.floor(now * 5 + w.biome.length) : anim === 'wind' ? (e[6] > 8 ? 1 : 0) : Math.floor(now * 6);
+      this.view.actors.draw('e' + e[0], { beast: w.biome }, x, z, { cell: beastCell(anim, f, dir), flip, flash: e[8] > 2 ? 0.9 : m === 'wind' ? 0.12 + 0.12 * Math.sin(now * 28) : 0, lift: m === 'lunge' ? 0.15 : 0, settle: 16 }, dt); }
+    for (const [k, w] of this.walks) if (w.used) w.used = false; else this.walks.delete(k);
   }
   private event(e: Ev) {
     const mine = e.by === this.host.net.me?.id, { fx } = this.view;
     switch (e.k) {
-      case 'hit': fx.burst(e.x, e.y, e.crit ? '#ffe27a' : '#ff8d8d', e.crit ? 12 : 7); this.float(String(e.n), e.crit ? 'crit' : '', e.x, e.y); if (mine) { this.view.shake = Math.min(1, this.view.shake + (e.crit ? 0.5 : 0.28)); this.stop = 0.045; } break;
-      case 'kill': fx.burst(e.x, e.y, '#f7dcc0', 22, 6); break;
+      case 'hit': fx.spark(e.x, e.y, e.crit ? '#ffd050' : '#ffffff', e.crit ? 9 : 5); fx.burst(e.x, e.y, e.crit ? '#ffe27a' : '#ffb0a0', e.crit ? 10 : 5); this.float(String(e.n), e.crit ? 'crit' : '', e.x, e.y); if (mine) { this.view.shake = Math.min(1, this.view.shake + (e.crit ? 0.5 : 0.28)); this.stop = 0.045; } break;
+      case 'kill': fx.burst(e.x, e.y, '#f7dcc0', 18, 6); fx.dust(e.x, e.y, '#fff4e4', 14, 2.6, 0.36); break;
       case 'hurt': fx.burst(e.x, e.y, '#ff5a6a', 8); this.float(String(e.n), 'bad', e.x, e.y); if (mine) { this.hurt = 1; this.view.shake = 0.8; } break;
-      case 'parry': fx.burst(e.x, e.y, '#fff3b0', 18, 6); this.float('Parry', 'crit', e.x, e.y); break;
+      case 'parry': fx.spark(e.x, e.y, '#fff3b0', 12); fx.burst(e.x, e.y, '#fff3b0', 12, 6); this.float('Parry', 'crit', e.x, e.y); break;
       case 'block': this.float('Block', '', e.x, e.y); break;
       case 'mastery': if (mine) this.float('Sword mastery ' + e.n, 'good', e.x, e.y); break;
       case 'found': if (mine) { this.say(LANDMARKS[e.n].name, 'Discovered'); this.saveAt = 0; } break;
