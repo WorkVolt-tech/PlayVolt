@@ -33,7 +33,7 @@ export const helpFrom = (b: Build, w: number) => { const s = statsOf(b); return 
 export interface Offer { state: 'taken' | 'gate' | 'open' | 'far'; route: number[]; /** Enough points for the whole way. */ can: boolean; /** Taken, and nothing beyond depends on it. */ loose: boolean }
 export function offer(b: Build, id: number): Offer {
   const n = TREE[id], taken = b.n.includes(id); if (n.kind === 'gate') return { state: 'gate', route: [], can: false, loose: false };
-  const route = taken ? [] : pathTo(b.k, b.n, id); return { state: taken ? 'taken' : canTake(b.k, b.n, id) ? 'open' : 'far', route, can: route.length > 0 && route.length <= growing(b), loose: taken && whole(b.k, b.n.filter(q => q !== id)) };
+  const route = taken ? [] : pathTo(b.k, b.n, id); return { state: taken ? 'taken' : canTake(b.k, b.n, id) ? 'open' : 'far', route, can: route.length > 0 && (b.x[2] === 1 || route.length <= growing(b)), loose: taken && (b.x[2] === 1 || whole(b.k, b.n.filter(q => q !== id))) };
 }
 /** Nodes that do something for one weapon: its own branch, links to and from it, and what helps every weapon of its kind. */
 export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === w || n.link?.to === w || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);

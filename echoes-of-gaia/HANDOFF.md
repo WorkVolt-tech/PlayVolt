@@ -12,7 +12,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 | Preview (solo only, private to the owner) | https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy |
 | Cloudflare Pages project | none yet; planned `playvolt-echoes-of-gaia`, root `echoes-of-gaia`, build `npm run build`, output `dist` |
 | Co-op server | not deployed; config in `wrangler.jsonc` |
-| Shared Game DB | not used yet; planned prefix `echoes_of_gaia_`; look up the project identifier before step 10 |
+| Shared Game DB | `eybzbtyfafmqbkulyvog`. Login, `profiles.nickname` and `am_i_admin()` are read; no table of our own yet, planned prefix `echoes_of_gaia_`. Nothing in the database was changed |
 | Production approval | **not requested, not given** |
 
 ## Roadmap
@@ -29,6 +29,14 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 8. **Quests, NPCs and story.** Approved on 30 December 2026 in three parts, each with an updated preview: (1) villagers, conversations and merchants: built and tested on this machine; (2) quests, the journal and chapter 1: built and tested on this machine; (3) chapters 2 to 5, side quests, class quests and task boards: built and tested on this machine.
 9. **More regions, dungeons and bosses.** Approved on 30 December 2026 in four parts, each with an updated preview: (1) the Ringworks: built and tested on this machine, **waiting for the owner's opinion before part 2**; (2) Wren's ship, Saltcathar (levels 18 to 27) and Maren's Wake; (3) Vhorrun Shelf (27 to 38) and the Glass Throat; (4) Umbrelune (38 to 50), the Listening House and the ending. The other three dungeons are to copy how the first one plays.
 10. as in the owner's plan. Every mechanic ships in solo and co-op together.
+
+## The PlayVolt login and the Admin page (0.15.0, asked for by the owner before part 2)
+
+- `src/client/account.ts`, `src/ui/Account.tsx`: the shared PlayVolt login (`auth.users`, `profiles`), optional. The library loads only when someone signs in. The admin list is the shared `public.admins`, through `am_i_admin()`; it held one account on 30 December 2026.
+- `src/sim/admin.ts`, `src/ui/Admin.tsx`: an admin can change class, level, extra skill and tree points, every skill and node, mastery, items, materials, companions, animals to ride, quests, places, time of day and being hurt, with undo. Edits run in the rules engine and are saved. `Build.x` holds the extra points and the "no limits" mark, so a load does not tidy them away.
+- `Room.command` refuses an edit unless the seat was opened with `admin: true` by a trusted host. **In co-op nobody is an admin yet**: the room server would have to check the login itself first. In solo the check is made in the browser, which protects nothing beyond that player's own save.
+- **Not done:** heroes are still kept per device, not per account (needs a table, so the owner's go-ahead); password reset; a login page test against the real service (tests use a stand-in, `node tests/browser.integration.ts admin`).
+- **Testers have no web address yet.** It needs the Cloudflare Pages project, which only the owner can create from the dashboard.
 
 ## What step 2 contains
 
@@ -203,6 +211,7 @@ Approved by the owner on 30 December 2026.
 - Held seats keep the place open while a connection is lost. It closes up five seconds after the last hero has really left.
 - The dungeon's own map, drawn as you walk. Falling or "Return to" underground leads to the last lamp.
 - `VITE_WILDREACH_TRIAL=1` adds "New: look at the Ringworks" to the title: six ready-made level 16 heroes, nothing saved. Use it for previews only, never for production.
+- `VITE_WILDREACH_OPEN_EDITOR=1` opens the Admin page without a login and `VITE_WILDREACH_NO_LOGIN=1` says the login cannot be reached. Both are for the owner's private single-file preview only, never for a build that testers or players get.
 - Save version 10, protocol 10. Saves from 0.13.0 load.
 
 ## Evidence (`scripts/verify.sh`, 30 December 2026)

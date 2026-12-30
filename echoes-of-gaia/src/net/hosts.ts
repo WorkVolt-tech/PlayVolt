@@ -2,7 +2,7 @@
 import { World } from '../sim/world.ts'; import type { Save } from '../sim/save.ts'; import { WORLD_SEED } from '../sim/atlas.ts';
 import { Prediction } from './prediction.ts'; import { Room } from './room.ts'; import { PROTOCOL, type Command, type Down, type Gone, type Up } from './protocol.ts';
 export type Status = 'connecting' | 'ready' | 'reconnecting' | 'lost' | Gone;
-export interface Host { /** A visit that leaves no trace on this device. */ readonly fleeting: boolean; readonly world: World; readonly net: Prediction; readonly code: string | null; readonly practice: boolean; readonly status: Status; /** Nothing has arrived for a moment. */ readonly weak: boolean; onStatus: (s: Status) => void; step(): void; command(c: Command): void; save(): Save | null; close(leave: boolean): void }
+export interface Host { /** A visit that leaves no trace on this device. */ readonly fleeting: boolean; readonly world: World; readonly net: Prediction; readonly code: string | null; readonly practice: boolean; /** Lets this player use the editor. Only solo play can grant it on this device. */ allowEditor(): void; readonly editor: boolean; undoable(): number; readonly status: Status; /** Nothing has arrived for a moment. */ readonly weak: boolean; onStatus: (s: Status) => void; step(): void; command(c: Command): void; save(): Save | null; close(leave: boolean): void }
 
 export class SoloHost implements Host {
   readonly world = new World(WORLD_SEED); readonly net: Prediction; readonly code = null; readonly status = 'ready' as const; readonly weak = false; onStatus: (s: Status) => void = () => {}; readonly room: Room; readonly practice: boolean; readonly fleeting: boolean; private id: number;
@@ -10,6 +10,7 @@ export class SoloHost implements Host {
     this.practice = practice; this.fleeting = practice || trial; this.room = new Room(WORLD_SEED, () => 'solo'); this.net = new Prediction(this.world, (b, v) => this.room.input(this.id, b, v));
     this.id = this.room.join('You', s => this.net.receive(s), practice ? { practice } : save ? { save } : {})!.id;
   }
+  get editor() { return this.room.seats.get(this.id)!.admin; } allowEditor() { this.room.seats.get(this.id)!.admin = true; } undoable() { return this.room.sim.undoable(this.id); }
   step() { this.room.step(); }
   command(c: Command) { this.room.command(this.id, c); }
   save() { return this.fleeting ? null : this.room.save(this.id); }
@@ -21,6 +22,7 @@ const RETRY = [400, 800, 1500, 3000, 5000, 8000, 8000, 8000];
 const WEAK = 1200, DEAD = 6000;
 export class OnlineHost implements Host {
   readonly world = new World(WORLD_SEED); readonly net: Prediction; readonly code: string; readonly practice = false; readonly fleeting = false; status: Status = 'connecting'; onStatus: (s: Status) => void = () => {};
+  readonly editor = false; allowEditor() {} undoable() { return 0; }
   private ws: WebSocket | null = null; private token = ''; private tries = 0; private closed = false; private timer = 0; private pulse = 0; private heard = performance.now(); private url: string; private name: string; private onSeat: (token: string) => void;
   /** token: our hero's key, if we have one. onSeat: called with the key whenever the server confirms our seat. */
   constructor(server: string, code: string, name: string, token: string, onSeat: (token: string) => void) {

@@ -6,9 +6,10 @@ export interface Build {
   /** Rank of each skill, in SKILLS order. */ t: number[]; /** Skill in each quick slot, or -1. */ s: [number, number, number]; /** Echoes gathered for each element, up to what it needs. */ e: number[];
   /** Class, or -1 until one is chosen. */ k: number; /** Headgear and colours. */ l: [number, number]; /** Nodes taken in the tree, in order. */ n: number[];
   /** Gear worn: head, chest, cloak, hands, feet, then one for each weapon in w. A weapon without an item is the class's plain one. */ g: (Item | null)[]; /** 1 when the headgear is worn but not shown. */ h: 0 | 1;
+  /** Given by an admin: extra skill points, extra tree points, and 1 when skills and nodes need no points or order. */ x: [number, number, 0 | 1];
 }
-export const MAX_LEVEL = 50, MAX_RANK = 30, SLOTS = 3;
-export const newBuild = (): Build => ({ lv: 1, xp: 0, w: [0, 9, 10], m: WEAPONS.map(() => 1), mx: WEAPONS.map(() => 0), t: SKILLS.map(() => 0), s: [-1, -1, -1], e: [ECHOES, 0, 0, 0], k: -1, l: [0, 0], n: [], g: Array(WORN).fill(null), h: 0 });
+export const EXTRA_MOST = 300, MAX_LEVEL = 50, MAX_RANK = 30, SLOTS = 3;
+export const newBuild = (): Build => ({ lv: 1, xp: 0, w: [0, 9, 10], m: WEAPONS.map(() => 1), mx: WEAPONS.map(() => 0), t: SKILLS.map(() => 0), s: [-1, -1, -1], e: [ECHOES, 0, 0, 0], k: -1, l: [0, 0], n: [], g: Array(WORN).fill(null), h: 0, x: [0, 0, 0] });
 export const lookOf = (b: Build) => b.k < 0 ? -1 : packLook(b.k, ...b.l) + 1000 * packWorn(b.g, b.h === 1);
 /** The weapon in a hand as others see it: which one, and hundreds for its rarity. */
 export const armOf = (b: Build, arm: number) => b.w[arm] + 100 * (b.g[HANDS + arm]?.r ?? 0);
@@ -29,11 +30,11 @@ export const MASTERY = { hit: 1, kill: 3 };
 export const awake = (b: Build, el: number) => b.e[el] >= ECHOES;
 export const spentIn = (b: Build, el: number) => SKILLS.reduce((n, s, i) => s.el === el ? n + b.t[i] : n, 0);
 export const spent = (b: Build) => b.t.reduce((n, r) => n + r, 0);
-export const points = (b: Build) => b.lv - spent(b);
+export const points = (b: Build) => b.x[2] ? Math.max(0, b.lv + b.x[0] - spent(b)) : b.lv + b.x[0] - spent(b);
 export type Refusal = 'full' | 'asleep' | 'depth' | 'first' | 'points';
 /** Why a skill cannot be raised now, or null when it can. */
 export function refusal(b: Build, i: number): Refusal | null {
-  const s = SKILLS[i]; if (b.t[i] >= s.max) return 'full'; if (!awake(b, s.el)) return 'asleep'; if (spentIn(b, s.el) < s.need) return 'depth'; if (s.req && !b.t[skillAt(s.req)]) return 'first'; return points(b) < 1 ? 'points' : null;
+  const s = SKILLS[i]; if (b.t[i] >= s.max) return 'full'; if (b.x[2]) return null; if (!awake(b, s.el)) return 'asleep'; if (spentIn(b, s.el) < s.need) return 'depth'; if (s.req && !b.t[skillAt(s.req)]) return 'first'; return points(b) < 1 ? 'points' : null;
 }
 export function learn(b: Build, i: number): Build | null {
   if (!Number.isInteger(i) || !SKILLS[i] || refusal(b, i)) return null; const t = [...b.t], s = [...b.s] as Build['s']; t[i]++;
@@ -49,13 +50,13 @@ export function born(b: Build, k: number, style: number, tone: number): Build | 
   return { ...b, k, l: [style, tone], e: b.e.map((n, i) => i === home ? ECHOES : fresh ? 0 : n), w: carried(k), g: b.g.map((it, i) => i < HANDS ? it : null) };
 }
 export const dress = (b: Build, style: number, tone: number): Build | null => b.k < 0 || !whole01(style, STYLES) || !whole01(tone, TONES) ? null : { ...b, l: [style, tone] };
-export const growing = (b: Build) => b.k < 0 ? 0 : treePoints(b.lv, b.n);
+export const growing = (b: Build) => b.k < 0 ? 0 : b.x[2] ? Math.max(0, treePoints(b.lv + b.x[1], b.n)) : treePoints(b.lv + b.x[1], b.n);
 /** Takes nodes one after another. All of them, or nothing. */
 export function grow(b: Build, path: unknown): Build | null {
-  if (b.k < 0 || !Array.isArray(path) || !path.length || path.length > 30) return null; const n = [...b.n]; for (const id of path) { if (!Number.isInteger(id) || treePoints(b.lv, n) < 1 || !canTake(b.k, n, id)) return null; n.push(id); } return { ...b, n };
+  if (b.k < 0 || !Array.isArray(path) || !path.length || path.length > 30) return null; const n = [...b.n]; for (const id of path) { if (!Number.isInteger(id) || !b.x[2] && treePoints(b.lv + b.x[1], n) < 1 || !canTake(b.k, n, id)) return null; n.push(id); } return { ...b, n };
 }
 /** Gives one node back, if nothing beyond it hangs in the air. */
-export function prune(b: Build, id: unknown): Build | null { const n = b.n.filter(q => q !== id); return n.length < b.n.length && whole(b.k, n) ? { ...b, n } : null; }
+export function prune(b: Build, id: unknown): Build | null { const n = b.n.filter(q => q !== id); return n.length < b.n.length && (b.x[2] || whole(b.k, n)) ? { ...b, n } : null; }
 export const uproot = (b: Build): Build => ({ ...b, n: [] });
 /** Puts a learned spell in a quick slot, or empties it. A spell that is already in another slot changes places. */
 export function setSlot(b: Build, slot: number, i: number): Build | null {
@@ -119,11 +120,13 @@ export function readBuild(raw: unknown): Build {
   // A weapon counts when its item is of that kind, or when it is one of the class's own.
   const held: number[] = [], arms: (Item | null)[] = []; for (const i of [0, 1, 2]) { const w = int(list(r.w, i), -1, WEAPONS.length - 1, -1), it = readItem(list(r.g, HANDS + i)), mine = it && slotOf(it) === HANDS && weaponIn(it) === w && canWear(b.k, it) ? it : null; if (w >= 0 && !held.includes(w) && (mine || b.k < 0 || CLASSES[b.k].weapons.includes(w))) { held.push(w); arms.push(mine); } }
   for (const w of b.k < 0 ? [...b.w, 4] : carried(b.k)) if (held.length < 3 && !held.includes(w)) { held.push(w); arms.push(null); } b.w = held as Build['w']; b.g = [...b.g.slice(0, HANDS), ...arms]; b.e = b.e.map((n, i) => Math.max(n, int(list(r.e, i), 0, ECHOES, 0)));
+  b.x = [int(list(r.x, 0), 0, EXTRA_MOST, 0), int(list(r.x, 1), 0, EXTRA_MOST, 0), list(r.x, 2) === 1 ? 1 : 0];
   // Skills are learned again one point at a time, so a tampered tree ends up as a legal one.
   let out = b; for (let again = true; again;) { again = false; for (let i = 0; i < SKILLS.length; i++) if (out.t[i] < int(list(r.t, i), 0, SKILLS[i].max, 0)) { const n = learn(out, i); if (n) { out = n; again = true; } } }
   out = { ...out, s: [-1, -1, -1] }; for (const k of [0, 1, 2]) { const i = int(list(r.s, k), -1, SKILLS.length - 1, -1); if (i >= 0 && !out.s.includes(i)) out = setSlot(out, k, i) ?? out; }
   // The same for the tree: nodes that no longer connect, or that nobody could afford, are given back.
-  if (out.k >= 0 && Array.isArray(r.n)) for (const id of (r.n as unknown[]).slice(0, MAX_LEVEL)) out = grow(out, [id]) ?? out;
+  if (b.x[2]) { const seen = new Set<number>(); if (out.k >= 0 && Array.isArray(r.n)) for (const id of r.n as unknown[]) if (whole01(id, TREE.length) && TREE[id].kind !== 'gate') seen.add(id); return { ...out, n: [...seen] }; }
+  if (out.k >= 0 && Array.isArray(r.n)) for (const id of (r.n as unknown[]).slice(0, TREE.length)) out = grow(out, [id]) ?? out;
   return out;
 }
 /** Everything open, for trying weapons and magic out. Never saved. */

@@ -10,6 +10,7 @@ export type Act = 'idle' | 'swing' | 'charge' | 'spin' | 'block' | 'cast' | 'dod
 export interface Player {
   id: number; name: string; x: number; y: number; fx: number; fy: number;
   gait: 0 | 1 | 2;                        // still, walking, sprinting
+  /** An admin who cannot be hurt and casts for free. */ god?: boolean;
   act: Act; t: number; /** Step of a combo. During a spin, 1 means the ultimate. */ combo: number; queued: boolean; held: number; prev: number;
   lean: number;                           // ticks spent pushing against a ledge
   hop: [number, number, number, number, number] | null;   // from x,y to x,y over n ticks

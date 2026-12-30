@@ -1,6 +1,6 @@
 {
   "name": "echoes-of-gaia",
-  "version": "0.14.0",
+  "version": "0.15.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -17,6 +17,7 @@
     "build:single": "npm run build && node scripts/single-file.ts"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.112.4",
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "three": "0.188.0"

@@ -4,12 +4,12 @@ import { BTN_MAX, HZ, become, newPlayer, rideLook, type Input, type Player } fro
 import { armOf, lookOf, practiceBuild, type Build } from '../sim/progress.ts'; import { BOLTS, LAG_MAX, Sim, type Change, type Ev } from '../sim/sim.ts';
 import { petHp } from '../sim/kin.ts'; import { KINDS } from '../sim/skills.ts'; import { applySave, readSave, toSave, type Save } from '../sim/save.ts';
 import { under } from '../sim/ringworks.ts'; import { LANDMARKS } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { blankStory } from '../sim/story.ts';
-import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type DropRow, type EnemyRow, type KneelRow, type MateRow, type Me, type OrbRow, type PeerRow, type Snap, type WildRow } from './protocol.ts';
+import type { AdminChange } from '../sim/admin.ts'; import { CAPACITY, HOLD_SECONDS, SNAP_EVERY, START_CLOCK, VIEW, type BoltRow, type Command, type DropRow, type EnemyRow, type KneelRow, type MateRow, type Me, type OrbRow, type PeerRow, type Snap, type WildRow } from './protocol.ts';
 const r2 = (n: number) => Math.round(n * 100) / 100;
-interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number; /** Our character as this client last received it. */ knows: Partial<Player>; /** Tick of the last message, and of the last one in which the player did something. */ heard: number; moved: number }
+interface Seat { id: number; queue: Input[]; last: Input; credit: number; over: number; send: (s: Snap) => void; token: string; ev: Ev[]; nextCommand: number; /** Our character as this client last received it. */ knows: Partial<Player>; /** Tick of the last message, and of the last one in which the player did something. */ heard: number; moved: number; /** May use the editor. Set by a trusted host only, never from a message. */ admin: boolean }
 /** Everything needed to rebuild a room after the server restarts. Creatures are left out: they grow back. */
 export interface Checkpoint { v: 1; clock: number; players: { token: string; id: number; name: string; save: Save }[] }
-export interface JoinOptions { resume?: string; /** Use this name for the seat instead of making one up. */ token?: string; /** A hero from another room: starts at their own waystone, and the clock here stays as it is. */ visit?: boolean; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save; /** Solo only: everything unlocked, nothing kept. */ practice?: boolean }
+export interface JoinOptions { resume?: string; /** Use this name for the seat instead of making one up. */ token?: string; /** A hero from another room: starts at their own waystone, and the clock here stays as it is. */ visit?: boolean; /** Only a trusted host may pass a save: solo play, or later the server's own database. */ save?: Save; /** Solo only: everything unlocked, nothing kept. */ practice?: boolean; /** Only a trusted host may say so. */ admin?: boolean }
 
 export class Room {
   readonly seed: number; readonly sim: Sim;
@@ -27,13 +27,13 @@ export class Room {
     if (opt.practice) { this.sim.practice = 40; p.story = blankStory(); become(p, practiceBuild()); this.sim.stock(p); p.hp = p.maxHp; p.mp = p.maxMp; p.found = p.ways = (1 << LANDMARKS.length) - 1; }
     if (old) this.gone.delete(opt.resume!); else if (opt.save && !opt.visit) this.clock = opt.save.clock;
     p.seq = -1; p.prev = 0; this.sim.players.set(id, p);
-    this.seats.set(id, { id, queue: [], last: { seq: -1, mx: 0, my: 0, btn: 0 }, credit: 0, over: 0, send, token, ev: [], nextCommand: 0, knows: {}, heard: this.sim.tick, moved: this.sim.tick });
+    this.seats.set(id, { id, queue: [], last: { seq: -1, mx: 0, my: 0, btn: 0 }, credit: 0, over: 0, send, token, ev: [], nextCommand: 0, knows: {}, heard: this.sim.tick, moved: this.sim.tick, admin: opt.admin === true });
     return { id, token };
   }
   /** Connection lost: hold the seat so the player can come back to it. */
   drop(id: number) { const s = this.seats.get(id), p = this.sim.players.get(id); if (!s || !p) return; this.leave(id); this.gone.set(s.token, { p, until: this.sim.tick + HOLD_SECONDS * HZ }); }
   /** The player chose to leave: the seat is free at once. */
-  leave(id: number) { this.seats.delete(id); this.sim.lag.delete(id); this.sim.players.delete(id); }
+  leave(id: number) { this.sim.forgetEdits(id); this.seats.delete(id); this.sim.lag.delete(id); this.sim.players.delete(id); }
   /** A new connection holding a live seat's token takes that seat over (a second tab, or a reconnect that beat the close event). */
   seatByToken(token: string) { for (const s of this.seats.values()) if (s.token === token) return s.id; return -1; }
 
@@ -63,7 +63,8 @@ export class Room {
     }
   }
   command(id: number, cmd: unknown): boolean {
-    const s = this.seats.get(id); if (!s || !cmd || typeof cmd !== 'object' || this.sim.tick < s.nextCommand) return false;
+    const s = this.seats.get(id); if (!s || !cmd || typeof cmd !== 'object') return false; if ((cmd as Command).c === 'admin') return s.admin && this.sim.edit(id, cmd as AdminChange);
+    if (this.sim.tick < s.nextCommand) return false;
     const c = cmd as Partial<{ c: string; to: number }>, move = c.c === 'travel' || c.c === 'recall' || c.c === 'meet'; s.moved = this.sim.tick; s.nextCommand = this.sim.tick + (move ? 30 : 3);
     return c.c === 'travel' ? this.sim.travel(id, c.to as number) : c.c === 'recall' ? this.sim.recall(id)  : c.c === 'meet' ? this.sim.meet(id, c.to as number) : this.sim.change(id, cmd as Change);
   }
