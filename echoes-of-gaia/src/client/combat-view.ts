@@ -20,11 +20,11 @@ export class CombatView {
     this.mats = [orb([[7.4, '#2c1c50'], [6.4, '#5a3aa8'], [5, '#4cc8a0'], [3, '#c8ffe4']]), orb([[7.4, '#5a2c10'], [6.4, '#d07820'], [5, '#ffc850'], [3, '#fff4c0']])];
   }
   /** Shows where creature `key` is about to strike. k runs from 0 to 1 when the attack lands. */
-  warn(key: string, s: Spec, x: number, z: number, dx: number, dz: number, reach: number, k: number) {
-    const leap = s.shape === 'leap', orb = s.shape === 'orb', r = orb ? 0.34 : s.r; let q = this.zones.get(key);
+  warn(key: string, s: Spec, x: number, z: number, dx: number, dz: number, reach: number, k: number, wide?: number) {
+    const leap = s.shape === 'leap', orb = s.shape === 'orb', r = wide ?? (orb ? 0.34 : s.r); let q = this.zones.get(key);
     if (!q) { q = { at: '', seen: true, mesh: new THREE.Mesh(new THREE.PlaneGeometry(1, 1, NX, NY), new THREE.ShaderMaterial({ uniforms: { size: { value: new THREE.Vector2() }, k: { value: 0 }, round: { value: 0 }, fade: { value: 1 } }, vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })) }; q.mesh.frustumCulled = false; q.mesh.renderOrder = 2; this.scene.add(q.mesh); this.zones.set(key, q); }
-    q.seen = true; const u = q.mesh.material.uniforms, at = [x, z, dx, dz, reach].map(v => v.toFixed(2)).join(); u.k.value = k; u.fade.value = Math.min(1, 0.45 + k); if (at === q.at) return; q.at = at;
-    const L = leap ? r * 2 : reach + r, W = r * 2, from = leap ? reach - r : 0, p = q.mesh.geometry.getAttribute('position'), y0 = this.world.level(x, z), ground = this.world.height(x, z); u.size.value.set(L, W); u.round.value = leap ? 1 : 0;
+    q.seen = true; const u = q.mesh.material.uniforms, at = [x, z, dx, dz, reach, r].map(v => v.toFixed(2)).join(); u.k.value = k; u.fade.value = Math.min(1, 0.45 + k); if (at === q.at) return; q.at = at;
+    const L = leap ? r * 2 : reach + r, W = r * 2, from = leap ? wide ? -r : reach - r : 0, p = q.mesh.geometry.getAttribute('position'), y0 = this.world.level(x, z), ground = this.world.height(x, z); u.size.value.set(L, W); u.round.value = leap ? 1 : 0;
     const l = Math.hypot(dx, dz) || 1, ux = dx / l, uz = dz / l;
     // The shape lies on the ground, so it follows steps in the terrain. It never climbs a wall it cannot reach over.
     for (let j = 0; j <= NY; j++) for (let i = 0; i <= NX; i++) { const a = from + i / NX * L, b = (0.5 - j / NY) * W, px = x + ux * a - uz * b, pz = z + uz * a + ux * b, lv = this.world.level(px, pz); p.setXYZ(j * (NX + 1) + i, px, 0.07 + (lv && Math.abs(lv - y0) <= 2 ? this.world.height(px, pz) : ground), pz); }

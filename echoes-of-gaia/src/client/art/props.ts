@@ -1,6 +1,6 @@
 // Plants, stones and lights of each region, sculpted at 24 pixels to a tile like the characters.
 import type { Biome } from '../../sim/atlas.ts'; import { hash } from '../../sim/noise.ts';
-import { Sculpt, mat, type Mat } from './sculpt.ts'; import { texturePair } from './sheets.ts';
+import { Sculpt, mat, type Mat } from './sculpt.ts'; import { texturePair } from './sheets.ts'; import * as works from './works.ts';
 export const BIOMES: Biome[] = ['meadow', 'amber', 'frost', 'fen'];
 /** x, y, width, height in the atlas, and how many animation frames sit side by side. */
 export type Box = [x: number, y: number, w: number, h: number, frames: number];
@@ -56,7 +56,7 @@ function detail(b: Biome, v: number): Sculpt {
   return g;
 }
 const slab = mat('#5a566c #807b92 #a8a2b6 #cdc8d6 #ece8f0'), iron = mat('#2f2838 #4b4056 #6e6078'), lampglow = mat('#ffb848 #ffe08c #fffbe0', { glow: true });
-const box = (g: Sculpt, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: Mat, r = 2) => { for (let z = z0 + r; z <= z1 - r + 0.01; z += r) { g.limb([x0 + r, y1 - r, z], [x1 - r, y1 - r, z], r, r, m); g.limb([x0 + r, y0 + r, z], [x1 - r, y0 + r, z], r, r, m); g.limb([x0 + r, y0 + r, z], [x0 + r, y1 - r, z], r, r, m); g.limb([x1 - r, y0 + r, z], [x1 - r, y1 - r, z], r, r, m); } };
+export const box = (g: Sculpt, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, m: Mat, r = 2) => { for (let z = z0 + r; z <= z1 - r + 0.01; z += r) { g.limb([x0 + r, y1 - r, z], [x1 - r, y1 - r, z], r, r, m); g.limb([x0 + r, y0 + r, z], [x1 - r, y0 + r, z], r, r, m); g.limb([x0 + r, y0 + r, z], [x0 + r, y1 - r, z], r, r, m); g.limb([x1 - r, y0 + r, z], [x1 - r, y1 - r, z], r, r, m); } };
 function pillar(v: number): Sculpt {
   const g = new Sculpt(52, 88, 26, 82), H = [68, 40, 56, 24][v]; box(g, -14, 14, -10, 10, 0, 6, slab, 3); g.next(); for (let z = 6; z < H; z += 1.5) g.ball([0, 0, z], 9.4 - (z % 14 < 2 ? 1 : 0), slab, 2.5);
   if (v === 0) { g.next(); box(g, -13, 13, -9, 9, H - 1, H + 6, slab, 3); } else for (let i = 0; i < 6; i++) g.next().ball([R(70 + v, i) * 14 - 7, R(71 + v, i) * 8 - 4, H + R(72 + v, i) * 5], 4, slab, 3.4);
@@ -102,12 +102,14 @@ function board(): Sculpt {
 }
 /** Draws every prop into one atlas. */
 export function propAtlas() {
-  const W = 1024, H = 512, t = texturePair(W, H), at: Record<string, Box> = {}; let x = 0, y = 0, row = 0;
+  const W = 1024, H = 1024, t = texturePair(W, H), at: Record<string, Box> = {}; let x = 0, y = 0, row = 0;
   const add = (key: string, frames: Sculpt[], outline = true) => { const { w, h } = frames[0]; if (x + w * frames.length > W) { x = 0; y += row; row = 0; } if (y + h > H) throw new Error('prop atlas is full'); at[key] = [x, y, w, h, frames.length]; for (const f of frames) { t.put(f, x, y, outline); x += w; } row = Math.max(row, h); };
   for (const b of BIOMES) for (let v = 0; v < 3; v++) add(`tree-${b}-${v}`, [tree(b, v)]);
   for (let v = 0; v < 4; v++) add('pillar-' + v, [pillar(v)]); add('waystone', [waystone()]); add('log', [log()]); add('spring', [spring()]); add('anvil', [anvil()]); add('chest', [chest()]); add('pen', [pen()]); add('board', [board()]); for (let v = 0; v < CLOTHS.length; v++) add('stall-' + v, [stall(v)]); add('lantern', [lantern()]); add('fire', [0, 1, 2, 3].map(flame));
   for (let v = 0; v < 4; v++) { add('rock-' + v, [stone(v, false)]); add('ice-' + v, [stone(v, true)]); }
   for (const b of BIOMES) for (let v = 0; v < 2; v++) add(`bush-${b}-${v}`, [clump(b, v)]); for (const b of BIOMES) for (let v = 0; v < 3; v++) add(`detail-${b}-${v}`, [detail(b, v)]);
   for (const b of BIOMES) for (let v = 0; v < 2; v++) { add(`flower-${b}-${v}`, [flowers(b, v)], false); add(`grass-${b}-${v}`, [blades(b, v)], false); }
+  for (const n of [4, 3, 2]) add('gate-' + n, [works.gate(n)]); add('crack', [works.crack()]); for (const [k, g] of Object.entries({ beam: works.beam, mould: works.mould, bellows: works.bellows, greatring: works.greatring, forge: works.forge, spout: works.spout, steam: works.pipe, stair: works.stair, hatch: works.hatch, lift: works.lift })) add(k, [g()]);
+  for (const v of [0, 1]) { add('lever-' + v, [works.lever(v > 0)]); add('coffer-' + v, [works.coffer(v > 0)]); add('plate-' + v, [works.plate(v > 0)]); } add('brazier-0', [works.brazier(false)]); add('brazier-1', [0, 1, 2, 3].map(k => works.brazier(true, k))); for (let v = 0; v < 4; v++) add('column-' + v, [works.column(v)]);
   t.color.needsUpdate = t.normal.needsUpdate = true; return { map: t.color, normal: t.normal, box: at, w: W, h: H };
 }

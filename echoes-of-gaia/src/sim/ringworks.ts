@@ -53,6 +53,7 @@ export const STAIR = at(48, 91.4), STAIR_IN = at(48, 89.6), LIFT = at(48, -18.6)
 /** Two old lamps. Whoever falls wakes beside the furthest one that is lit. */
 export const LAMPS = [{ bit: BIT.lamp, ...at(48, 59) }, { bit: BIT.rest, ...at(43, 8.5) }] as const;
 export const wakeAt = (gates: number, seat = 0) => { const l = gates & BIT.rest ? LAMPS[1] : gates & BIT.lamp ? LAMPS[0] : STAIR_IN; return { x: l.x + (seat % 4 - 1.5) * 0.8, y: l.y + (l === STAIR_IN ? 0 : 1.5) }; };
+/** Is there a lamp to wake by? */ export const lampLit = (gates: number) => Boolean(gates & (BIT.lamp | BIT.rest));
 export const arrive = (seat = 0) => ({ x: STAIR_IN.x + (seat % 4 - 1.5) * 0.8, y: STAIR_IN.y });
 export const leaveTo = (seat = 0) => ({ x: HATCH_OUT.x + (seat % 4 - 1.5) * 0.6, y: HATCH_OUT.y });
 
@@ -81,6 +82,13 @@ export const POOLS = [at(39.5, -14.5), at(56.5, -14.5), at(39.5, -3.5), at(56.5,
 export const poolAt = (x: number, y: number) => POOLS.findIndex(q => Math.abs(q.x - x) <= 1.5 && Math.abs(q.y - y) <= 1.5);
 /** Is there cold water underfoot? */
 export const wetAt = (x: number, y: number, gates: number) => { if (floorAt(x, y) !== 'pool') return false; const p = poolAt(x, y); return p < 0 || !(gates & dryBit(p)); };
+
+// ---- what the use button would do, so the prompt and the rules always agree
+export type FixtureKind = 'hatch' | 'stair' | 'lift' | 'lever' | 'coffer' | 'lamp';
+export function fixtureAt(x: number, y: number, gates: number, opened: number): [kind: FixtureKind, n: number] | null {
+  const near = (q: { x: number; y: number }, r = 2) => Math.hypot(q.x - x, q.y - y) < r; if (near(HATCH, 2.4)) return ['hatch', 0]; if (!under(x)) return null; if (near(STAIR, 2.2)) return ['stair', 0]; if (gates & BIT.mother && near(LIFT, 2.2)) return ['lift', 0];
+  const l = LEVERS.findIndex(l => near(l) && !(gates & l.bit)); if (l >= 0) return ['lever', l]; const c = COFFERS.findIndex((c, i) => near(c) && !(opened & 1 << i)); if (c >= 0) return ['coffer', c]; const b = LAMPS.findIndex(b => near(b, 2.2)); return b >= 0 ? ['lamp', b] : null;
+}
 
 // ---- fire from below
 /** Ticks: a whole turn, when the glow starts, when the fire comes, when it stops. */

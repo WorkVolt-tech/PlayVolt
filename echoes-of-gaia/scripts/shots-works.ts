@@ -1,0 +1,13 @@
+// Pictures of the Ringworks: node scripts/shots-works.ts [width] [names...]
+import { launch, serve } from '../tests/browser-helpers.ts'; import { LANDMARKS } from '../src/sim/atlas.ts';
+void LANDMARKS; const O = new URL('../test-output/', import.meta.url).pathname, s = await serve(), b = await launch(), W = Number(process.argv[2] ?? 1280), only = process.argv.slice(3), size: Record<number, number> = { 1280: 720, 360: 640, 390: 844, 844: 390 };
+const p: any = await (await b.newContext({ viewport: { width: W, height: size[W] }, hasTouch: W < 900, isMobile: W < 900 })).newPage(); p.setDefaultTimeout(15000); p.on('pageerror', (e: Error) => console.log('ERR', e.message)); p.on('console', (m: any) => { if (m.type() === 'error') console.log('CONSOLE', m.text().slice(0, 300)); });
+const sim = (f: string) => p.evaluate(`(() => { const g = window.__game, sim = g.host.room.sim, me = sim.players.get(0), w = sim.world; ${f} })()`), snap = (n: string) => p.screenshot({ path: `${O}w-${n}-${W}.png` });
+await p.goto(s.url); await p.click('text=look at the Ringworks', { timeout: 60000 }); await p.waitForTimeout(500); if (!only.length || only.includes('pick')) await snap('pick'); await p.click(`.visit button >> nth=${Number(process.env.CLS ?? 0)}`); await p.waitForFunction('window.__game?.hud', null, { timeout: 60000 }); await p.waitForTimeout(3500);
+const spots: [string, number, number, string, number?][] = [
+  ['hatch', -10.2, 2, ''], ['stair', 2048, 89, ''], ['moulds', 2048, 74, ''], ['bellows', 2021, 71, ''], ['well', 2012, 73, ''], ['trough', 2075, 75, ''], ['ring', 2048, 57, 'sim.works.gates |= 32'], ['slag', 2020, 53, ''], ['steam', 2016.5, 45, ''], ['loft', 2071, 34, ''], ['prove', 2048, 31, ''], ['quiet', 2045, 11, 'sim.works.gates |= 32 | 2048'], ['mother', 2048, -4, 'sim.works.gates |= 1024', 2600], ['short', 2087, 75, ''],
+];
+for (const [n, x, y, more, wait = 1500] of spots) { if (only.length && !only.includes(n)) continue; await sim(`me.x = ${x}; me.y = ${y}; me.fx = 0; me.fy = -1; me.safe = 1e9; me.hp = me.maxHp; me.level = w.level(${x}, ${y}); ${more}`); await p.waitForTimeout(wait); await snap(n); }
+if (only.includes('gear')) { await sim(`const it = b => ({ i: 900 + b, b, r: 3, lv: 16, u: 0, g: [], a: [], s: 0 }); me.b = { ...me.b, g: me.b.g.map((x, i) => x ? { ...x, b: ${Number(process.env.SET ?? 0)} + i } : x) }; me.x = -3; me.y = 3; me.level = w.level(-3, 3);`); await p.waitForTimeout(3000); await snap('gear' + (process.env.CLS ?? 0)); }
+if (only.includes('map')) { await sim('me.x = 2048; me.y = 57; me.level = w.level(2048, 57)'); await p.waitForTimeout(800); await p.keyboard.press('m'); await p.waitForTimeout(700); await snap('map'); }
+await b.close(); s.close();

@@ -16,16 +16,17 @@ export class Sky {
     for (let i = 0; i < 4; i++) this.lamps.push(new THREE.PointLight('#ff9d4a', 0, 11, 1.5));
     scene.fog = new THREE.Fog('#bfe0ee', 34, 62); scene.background = new THREE.Color(); scene.add(s, s.target, this.fill, this.own, ...this.lamps);
   }
-  update(clock: number, now: number, focus: THREE.Vector3, hero: THREE.Vector3, lights: Iterable<Light>, kind: WeatherKind, weather: number) {
+  update(clock: number, now: number, focus: THREE.Vector3, hero: THREE.Vector3, lights: Iterable<Light>, kind: WeatherKind, weather: number, deep = false) {
     const h = hourOf(clock); let i = 0; while (KEYS[i + 1][0] < h) i++; const a = KEYS[i], b = KEYS[i + 1], t = (h - a[0]) / (b[0] - a[0]), mix = (out: THREE.Color, k: 1 | 3 | 4 | 6) => out.set(a[k]).lerp(this.tmp.set(b[k]), t), num = (k: 2 | 5) => a[k] + (b[k] - a[k]) * t;
     mix(this.sun.color, 1); this.sun.intensity = num(2); mix(this.fill.color, 3); mix(this.fill.groundColor, 4); this.fill.intensity = num(5); mix(this.scene.background as THREE.Color, 6); (this.scene.fog as THREE.Fog).color.copy(this.scene.background as THREE.Color);
     const [dim, soft, veil, near0] = MOOD[kind], fog = this.scene.fog as THREE.Fog, shade = 0.25 + 0.75 * Math.min(1, this.sun.intensity / 3); this.sun.intensity *= 1 + (dim - 1) * weather; this.fill.intensity *= 1 + (soft - 1) * weather; fog.color.lerp(this.tmp.set(veil).multiplyScalar(shade), weather * 0.75); (this.scene.background as THREE.Color).copy(fog.color); fog.near = 34 - near0 * weather; fog.far = 62 - near0 * 0.7 * weather;
     this.night = h < 5 || h > 19.6 ? 1 : h < 7 ? (7 - h) / 2 : h > 17.6 ? (h - 17.6) / 2 : 0;
-    const day = h > 6 && h < 19 ? (h - 6) / 13 : 0.3, s = SPAN / MAP * 4, tx = Math.round(focus.x / s) * s, tz = Math.round(focus.z / s) * s - 4;      // snapped so shadows do not crawl
+    if (deep) { this.sun.color.set('#9a9ce0'); this.sun.intensity = 1.35; this.fill.color.set('#a498c8'); this.fill.groundColor.set('#7c4a42'); this.fill.intensity = 1.9; (this.scene.background as THREE.Color).set('#0a0712'); fog.color.set('#0a0712'); fog.near = 34; fog.far = 58; this.night = 1; }
+    const day = deep ? 0.35 : h > 6 && h < 19 ? (h - 6) / 13 : 0.3, s = SPAN / MAP * 4, tx = Math.round(focus.x / s) * s, tz = Math.round(focus.z / s) * s - 4;      // snapped so shadows do not crawl
     this.sun.target.position.set(tx, 0, tz); this.sun.position.set(tx + Math.cos(day * Math.PI) * 20, 19 + Math.sin(day * Math.PI) * 13, tz + 15);
     this.own.position.set(hero.x, hero.y + 1.6, hero.z + 0.6); this.own.intensity = this.night * 5;
     const near = [...lights].map(l => ({ l, d: Math.hypot(l.x - focus.x, l.z - focus.z) })).filter(q => q.d < 26).sort((p, q) => p.d - q.d);
-    this.lamps.forEach((lamp, n) => { const l = near[n]?.l; if (!l) { lamp.intensity = 0; return; } const fire = l.kind === 'fire'; lamp.position.set(l.x, l.y, l.z + 0.4); lamp.color.set(l.kind === 'waystone' ? '#7fe8ff' : '#ff9d4a'); lamp.intensity = (fire ? 11 + Math.sin(now * 11) * 1.9 + Math.sin(now * 23) * 1.6 : 8) * (0.12 + this.night * 0.88); });
+    this.lamps.forEach((lamp, n) => { const l = near[n]?.l; if (!l) { lamp.intensity = 0; return; } const fire = l.kind === 'fire'; lamp.position.set(l.x, l.y, l.z + 0.4); lamp.color.set(l.kind === 'waystone' ? '#7fe8ff' : l.kind === 'slag' ? '#ff6a2c' : '#ff9d4a'); lamp.intensity = (fire ? 11 + Math.sin(now * 11) * 1.9 + Math.sin(now * 23) * 1.6 : 8) * (0.12 + this.night * 0.88); });
   }
   dispose() { this.sun.dispose(); this.fill.dispose(); this.own.dispose(); this.lamps.forEach(l => l.dispose()); }
 }

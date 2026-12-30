@@ -1,7 +1,7 @@
 #!/bin/sh
 # Every check, in parallel where the machine allows. Logs land in test-output/.
 cd "$(dirname "$0")/.." && mkdir -p test-output && npm run -s build >test-output/build.log 2>&1 && npm run -s build:server >>test-output/build.log 2>&1 || exit 1
-VITE_WILDREACH_TEST=1 VITE_WILDREACH_SERVER=http://127.0.0.1:8799 npx vite build --outDir test-output/dist --logLevel error || exit 1
+VITE_WILDREACH_TEST=1 VITE_WILDREACH_TRIAL=1 VITE_WILDREACH_SERVER=http://127.0.0.1:8799 npx vite build --outDir test-output/dist --logLevel error || exit 1
 run() { n=$1; shift; if "$@" > "test-output/$n.log" 2>&1; then echo "ok   $n"; else echo "FAIL $n"; echo "$n" >> test-output/failed; fi; }
 rm -f test-output/failed
 if [ $# -eq 0 ]; then set -- unit server lifetime pad keys net skills coop magictouch revive hero gear beasts mounts folk quests touch stream travel fight; fi   # pairs run together: net, coop and revive share a port, so never pair them

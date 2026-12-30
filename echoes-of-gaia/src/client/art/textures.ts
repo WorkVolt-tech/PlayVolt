@@ -15,10 +15,12 @@ const PATH = ['#c6a470', '#d4b480', '#b4905c', '#e6cfa0', '#94744c'], BED = ['#a
 const CLIFF: Record<Biome, string[]> = {     // face, light, dark, gap
   meadow: ['#8c6849', '#ab8259', '#6f4f3a', '#4c3630'], amber: ['#96553d', '#bb734e', '#773f32', '#522b2c'], frost: ['#808dab', '#a5b3cc', '#667292', '#475272'], fen: ['#5e5670', '#7c7390', '#484159', '#312c42'] };
 const T = 24;
-export const ROWS = { path: 4, bed: 5, bridge: 6, count: 7 };
+export const ROWS = { path: 4, bed: 5, bridge: 6, works: 7, floor: 8, count: 9 };
 /** 8 columns by 7 rows of 24 px: columns 0-3 tops, 4-7 cliff sides; rows are biomes, path, sea bed, bridge planks. */
+/** Molten metal: dark crust with bright cracks. Tiles in both directions. */
+export function slagTexture() { const N = 48, [c, g] = canvas(N, N), pts = Array.from({ length: 11 }, (_, i) => [hash(95, i, 1) * N, hash(95, i, 2) * N]); for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const d = pts.map(([a, b]) => { const i = Math.abs(a - x), j = Math.abs(b - y); return Math.hypot(Math.min(i, N - i), Math.min(j, N - j)); }).sort((a, b) => a - b), e = d[1] - d[0]; px(g, e < 1.1 ? '#fff0a0' : e < 2.4 ? '#ffb040' : e < 4.2 ? '#f06a20' : e < 7 ? '#b83418' : '#7c2018', x, y, 1, 1); } const t = texture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t; }
 export function terrainAtlas() {
-  const [c, g] = canvas(T * 8, T * 7);
+  const [c, g] = canvas(T * 8, T * ROWS.count);
   for (let row = 0; row < 6; row++) for (let v = 0; v < 4; v++) {
     const b = BIOMES[Math.min(row, 3)], q = row === 4 ? PATH : row === 5 ? BED : GROUND[b], x = v * T, y = row * T, r = (k: number, n: number) => hash(row + 11, k, v, n), put = (col: string, i: number, j: number, w = 1, h = 1) => { if (i >= 0 && j >= 0 && i + w <= T && j + h <= T) px(g, col, x + i, y + j, w, h); };
     px(g, q[0], x, y, T, T);
@@ -32,6 +34,16 @@ export function terrainAtlas() {
     const f = CLIFF[b], X = x + T * 4; px(g, f[3], X, y, T, T);                                                // cliff: uneven courses of stone
     for (let j = 0; j < 4; j++) { let i = -Math.floor(hash(v, j, row, 50) * 6); while (i < T) { const w = 5 + Math.floor(hash(v, j, i + 30, 51 + row) * 6), a = Math.max(0, i), e = Math.min(T, i + w); if (e > a) { px(g, f[0], X + a, y + j * 6, e - a, 5); px(g, f[1], X + a, y + j * 6, e - a, 1); px(g, f[2], X + a, y + j * 6 + 4, e - a, 1); if (i >= 0) px(g, f[1], X + a, y + j * 6, 1, 3); if (hash(v, j, i, 52) > 0.6) px(g, f[2], X + Math.min(T - 2, a + 2), y + j * 6 + 2, 2, 1); } i += w + 1; } }
     if (row < 4) for (let i = 0; i < T; i++) { const d = 3 + Math.floor(hash(row, i >> 1, v, 5) * 4); px(g, q[0], X + i, y, 1, d); px(g, q[3], X + i, y, 1, 1); px(g, q[2], X + i, y + d - 1, 1, 1); px(g, q[4], X + i, y + d, 1, 1); }
+  }
+  // The Ringworks. Row 7: flagstones, then the brick of its walls. Row 8: grates, basins, dais and the rock overhead, two of each.
+  for (let v = 0; v < 8; v++) {
+    const x = v * T, y = T * ROWS.works, z = T * ROWS.floor, r = (k: number, n: number) => hash(91, k, v, n);
+    if (v < 4) { px(g, '#2c2636', x, y, T, T); const cuts = [[0, 0, 24, 12], [0, 12, 11, 12], [11, 12, 13, 12]], alt = [[0, 0, 12, 24], [12, 0, 12, 13], [12, 13, 12, 11]]; for (const [i, j, w, h] of v & 1 ? alt : cuts) { const c = ['#5c5264', '#645a6a', '#554c60'][Math.floor(r(i + j, 1) * 3)]; px(g, c, x + i, y + j, w - 1, h - 1); px(g, '#7a6e7c', x + i, y + j, w - 1, 1); px(g, '#6e6272', x + i, y + j, 1, h - 1); for (let k = 0; k < 4; k++) px(g, k & 1 ? '#4a4256' : '#6c6072', x + i + 1 + Math.floor(r(k, i + j + 2) * (w - 5)), y + j + 2 + Math.floor(r(k, i + j + 3) * (h - 4)), 3, 1); } if (v === 2) { px(g, '#2c2636', x + 6, y + 3, 1, 5); px(g, '#2c2636', x + 7, y + 7, 4, 1); } }
+    else { px(g, '#1e1828', x, y, T, T); for (let j = 0; j < 4; j++) for (let i = -1; i < 3; i++) { const a = Math.max(0, i * 12 + (j & 1) * 6), e = Math.min(T, i * 12 + (j & 1) * 6 + 11); if (e <= a) continue; const c = ['#6a5058', '#745a5e', '#5e4852'][Math.floor(hash(92, i + v * 3, j) * 3)]; px(g, c, x + a, y + j * 6, e - a, 5); px(g, '#94767a', x + a, y + j * 6, e - a, 1); px(g, '#453542', x + a, y + j * 6 + 4, e - a, 1); } if (v === 6) px(g, '#1a1424', x + 8, y + 7, 7, 4); }
+    if (v < 2) { px(g, '#0e0a14', x, z, T, T); for (let i = 1; i < T; i += 5) { px(g, '#5e5468', x + i, z, 2, T); px(g, '#8a7e90', x + i, z, 1, T); } for (const j of [3, 14]) { px(g, '#4a4054', x, z + j, T, 3); px(g, '#7a6e80', x, z + j, T, 1); } }
+    else if (v < 4) { px(g, '#263448', x, z, T, T); for (let k = 0; k < 12; k++) px(g, k % 3 ? '#1e2a3c' : '#344a60', x + Math.floor(r(k, 7) * 20), z + Math.floor(r(k, 8) * 22), 4, 1); px(g, '#1a2434', x, z + 11, T, 1); px(g, '#1a2434', x + 11, z, 1, T); }
+    else if (v < 6) { px(g, '#3c3040', x, z, T, T); px(g, '#8c7068', x, z, T - 1, T - 1); px(g, '#a88a7c', x, z, T - 1, 1); px(g, '#a88a7c', x, z, 1, T - 1); px(g, '#7c6060', x + 3, z + 3, T - 7, T - 7); px(g, '#8c7068', x + 4, z + 4, T - 9, T - 9); if (v === 5) { px(g, '#c89a48', x + 9, z + 9, 5, 1); px(g, '#c89a48', x + 9, z + 13, 5, 1); px(g, '#c89a48', x + 9, z + 9, 1, 5); px(g, '#c89a48', x + 13, z + 9, 1, 5); } }
+    else { px(g, '#17121f', x, z, T, T); for (let k = 0; k < 9; k++) { const i = Math.floor(r(k, 9) * 19), j = Math.floor(r(k, 10) * 21); px(g, k & 1 ? '#1f1829' : '#120d18', x + i, z + j, 5, 2); } }
   }
   for (let v = 0; v < 8; v++) { const x = v * T, y = T * 6; for (let j = 0; j < 4; j++) { const col = ['#a87c52', '#95693f', '#b38a5c', '#9e744a'][(j + v) % 4]; px(g, col, x, y + j * 6, T, 5); px(g, '#c89c6c', x, y + j * 6, T, 1); px(g, '#7a5436', x + (j * 7 + v * 5) % 18, y + j * 6 + 2, 5, 1); px(g, '#523824', x, y + j * 6 + 5, T, 1); px(g, '#523824', x + (j * 7 + v * 5) % 23, y + j * 6, 1, 5); px(g, '#e0c090', x + ((j * 7 + v * 5) % 23 + 2) % 24, y + j * 6 + 2); } }
   return texture(c);

@@ -1,5 +1,5 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
-import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0 } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
+import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0, BASES, FOUND_MAKES, MAKES, SETS_AT, wornOf } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
 import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, canWear, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { TREE, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
@@ -106,3 +106,5 @@ export function afterOf(who: number, s: Story): { hello?: readonly string[]; top
 }
 /** What a job pays, in words. */
 export const payText = (q: Quest, lv: number) => [...(q.gain.stuff ?? []).map(([at, n]) => `${n} ${THINGS[at].toLowerCase()}`), `${Math.round(q.gain.min * PER_MINUTE * killXp(worthOf(q, lv)))} experience`].join(', ');
+/** What wearing more of a found set gives: one line for each step, with whether it counts now. */
+export function setOf(it: Item, cls: number, worn: readonly (Item | null)[]) { const make = BASES[it.b].make; if (make < MAKES.length) return []; const n = wornOf(worn, make); return SETS_AT.map((need, i) => { const node = TREE.find(t => t.cls === Math.max(0, cls) && t.rule === (i ? 'deep' : 'deft')); return { need, on: n >= need, text: `${need} of ${FOUND_MAKES[make - MAKES.length]} (${Math.min(n, need)} worn): ${node?.text ?? ''}` }; }); }

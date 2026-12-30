@@ -1,8 +1,8 @@
 // Shared encounter state for one room: creatures, combat results, magic, discovery and waystones.
 import { LANDMARKS } from './atlas.ts';
-import { hash } from './noise.ts'; import { Works } from './works.ts'; import { inDen, under } from './ringworks.ts';
+import { hash } from './noise.ts'; import { Works } from './works.ts'; import { inDen, under, wakeAt } from './ringworks.ts';
 import { CLAD, CLAD_BOSS, DAZE, FLINCH, isBoss, ORB, STEADY, TRAIL, committed, daze, elderId, kindOf, newElder, packOf, specOf, widthOf, levelAt, natureOf, newEnemy, notice, packAt, recover, remember, rouse, setMood, stepEnemy, type Enemy, type Mind } from './creatures.ts';
-import { AFTER, AID, BACK, BASH, BTN, DT, HZ, PARRY, RELAY, SLIDE, WAKE, become, echoes, invulnerable, knows, moveOf, place, rankOf, stepPlayer, stir, weaponOf, type Input, type Player } from './player.ts';
+import { AFTER, AID, BACK, BASH, BTN, DT, HZ, PARRY, RELAY, SLIDE, WAKE, become, echoes, invulnerable, knows, moveOf, moveTo, place, rankOf, stepPlayer, stir, weaponOf, type Input, type Player } from './player.ts';
 import { MASTERY, addEcho, addMastery, addXp, awake, PER_MINUTE, born, dress, equip, grow, growth, killXp, learn, practiceBuild, prune, rank, respec, setSlot, statsOf, strip, uproot, wear, xpFrom, type Build } from './progress.ts';
 import { BLOOM, CAST, HEAT, HIDE, HOLD, KINDS, SKILLS, SPRING, WARD_TIME, affinity, bloom, briar, cinder, natural, ring, shard, tow, ward, wisp, wisps } from './skills.ts';
 import { BLEED, LANTERN, ULT, WEAPONS, weaponAt, type Charged, type Move, type Weapon } from './weapons.ts'; import type { Rule } from './tree.ts';
@@ -114,7 +114,7 @@ export class Sim implements Mind, Pack {
   /** Is something hunting nearby? */
   fighting(p: Player) { for (const e of this.enemies.values()) if (e.mood !== 'idle' && Math.hypot(e.x - p.x, e.y - p.y) < 10) return true; return false; }
   /** Way out for anyone who is stuck: back to the last waystone, but never as an escape from a fight. */
-  recall(id: number): boolean { const p = this.players.get(id); if (!p || p.act !== 'idle' || this.fighting(p)) return false; place(p, p.home); return true; }
+  recall(id: number): boolean { const p = this.players.get(id); if (!p || p.act !== 'idle' || this.fighting(p)) return false; if (under(p.x)) moveTo(p, wakeAt(this.works.gates, p.id)); else place(p, p.home); return true; }
   /** Join a friend anywhere on the island. Not out of or into a fight, so it is no escape and no ambush. */
   meet(id: number, to: number): boolean {
     const p = this.players.get(id), q = this.players.get(to); if (!p || !q || p === q || p.act !== 'idle' || q.act === 'down' || q.act === 'hop' || q.land || q.dry || this.fighting(p) || this.fighting(q)) return false;

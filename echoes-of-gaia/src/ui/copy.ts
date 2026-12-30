@@ -20,6 +20,7 @@ export const RULES = [
   'Push against a cliff edge for a moment to hop down. Cliffs cannot be climbed, except on a giant hare, but every road is gentle.',
   'Touch a waystone to heal, set where you wake after a fall, and add it to your travel list. You can travel only while standing at one.',
   'Red shapes on the ground show where a hit will land. Step out, or dodge through it.',
+  'Iron that glows shrugs off most of a blow. Lead whoever wears it through cold water and the iron cracks.',
   'Your journal shows what to do next. The gold arrow at the edge of the screen points to the quest you follow, and people with something to say have a gold mark over their name.',
   'Echoes are rings of light on the ground. Step into one and listen.',
   'Villages and camps have a notice board with three small jobs a day. You are paid as soon as a job is done.',
@@ -55,6 +56,16 @@ export const RULES = [
 /** Found in the world. */
 export const FOUND = { full: 'Your bag is full', fullSub: (n: number) => `It holds ${n} pieces. What you leave stays for three minutes` };
 export const SPOT = { forge: 'Forge', chest: 'Chest', stable: 'Stable' } as const, SPOT_LONG = { forge: 'Use the forge', chest: 'Open your chest', stable: 'Visit the stable' } as const;
+/** The Ringworks, and whatever lies under other places later. */
+export const DELVE = {
+  look: 'New: look at the Ringworks', pick: 'Choose a ready-made level 16 hero. They stand beside the hatch with the key, and with 16 skill points left to spend. Nothing from this visit is saved.', visit: 'This is a visit with a ready-made hero. Nothing here is saved, and your own journey is untouched.', pickLabel: 'Ready-made heroes',
+  use: { hatch: ['Go down', 'Climb down into the Ringworks'], stair: ['Climb out', 'Climb up to Hearthhome'], lift: ['Ride up', 'Ride the chains up to Hearthhome'], lever: ['Pull', 'Pull the lever'], coffer: ['Open', 'Open the chest'], lamp: ['Rest', 'Rest at the lamp'] } as const,
+  shut: ['The hatch is locked', 'Oda in Hearthhome has the key. Finish the main story first, then talk about the ring that hums'] as const, kept: 'Guarded',
+  levers: [['The bellows breathe', 'One of two locks on the Ring Hall'], ['The trough runs', 'One of two locks on the Ring Hall'], ['The slag drains', 'One of two locks on the Proving Hall'], ['The loft wakes', 'One of two locks on the Proving Hall'], ['A short way back', 'The stair and the Ring Hall are now joined']] as const, both: 'The gate to the next hall is open',
+  lamp: ['Lamp lit', 'You wake here if you fall. Rest here to heal'] as const, rested: 'Rested', open: ['The lift is free', 'Ride the chains up, or stay and look around', 'The way opens'] as const,
+  crack: 'Cracked', reheat: 'She glows again', hot: ['Too hot to bite', 'Lead it through cold water to crack the iron'] as const, boss: 'The first ladle, still hot', change: 'She burns hotter', secret: 'Hidden room',
+  map: 'Nobody drew a map of this place. You are making one as you walk.', home: (lit: boolean) => lit ? 'Return to the lamp' : 'Return to the stair', fell: (lit: boolean) => lit ? 'by the lamp' : 'by the stair', sum: (n: number, of: number) => `${n} of ${of} hidden rooms found.`,
+};
 /** Kindred and companions. */
 export const KIN = {
   kneels: ['It kneels before you', 'Stand beside it and use a charm to tame it'] as [string, string], shy: ['It ran away', 'The charm is used up. Better charms fail less often'] as [string, string],

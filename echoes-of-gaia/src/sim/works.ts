@@ -1,7 +1,7 @@
 // What happens in the Ringworks: its keepers, levers, lamps, chests, fires and the Quenchmother.
 // The layout is in ringworks.ts; fighting is the same as everywhere else and stays in Sim.
 import { BOSS, newElder, elderId, newEnemy, notice, packOf, setMood, daze, type Enemy } from './creatures.ts';
-import { BIT, COFFERS, GONG_R, HATCH, KEEPER, LAMPS, LEVERS, LIFT, PACKS, PLATES, PLATE_R, POOLS, SPOUT, STAIR, VENT, arrive, dryBit, floorAt, inDen, keeperId, leaveTo, poolAt, under, ventAt } from './ringworks.ts';
+import { BIT, COFFERS, GONG_R, HATCH, KEEPER, LAMPS, LEVERS, LIFT, PACKS, PLATES, PLATE_R, POOLS, SPOUT, fixtureAt, VENT, arrive, dryBit, floorAt, inDen, keeperId, leaveTo, poolAt, under, ventAt } from './ringworks.ts';
 import { DT, HZ, invulnerable, moveTo, type Player } from './player.ts'; import { natural } from './skills.ts'; import { petHp } from './kin.ts'; import { ORB } from './creatures.ts';
 import { FOES } from './quests.ts'; import { piece, reward, ringwrought } from './items.ts'; import type { Sim } from './sim.ts';
 /** The quest that puts the key in someone's hand. */
@@ -25,14 +25,13 @@ export class Works {
 
   /** The use button. True when it did something, or when there was something here that would not budge. */
   use(p: Player): boolean {
-    if (near(p, HATCH, 2.4)) { if (!this.mayEnter(p)) { this.s.say('locked', HATCH, 0, p.id); return true; } if (this.s.fighting(p)) return true; moveTo(p, arrive(p.id)); this.s.say('below', p, 1, p.id); return true; }
-    if (!under(p.x)) return false;
-    if (near(p, STAIR, 2.2) || (this.has(BIT.mother) && near(p, LIFT, 2.2))) { if (!this.s.fighting(p)) { moveTo(p, leaveTo(p.id)); this.s.say('below', p, 0, p.id); } return true; }
-    const l = LEVERS.findIndex(l => near(p, l));
-    if (l >= 0 && !this.has(LEVERS[l].bit)) { if (LEVERS[l].keepers.some(k => !this.beaten.has(k))) this.s.say('locked', LEVERS[l], 1, p.id); else { this.gates |= LEVERS[l].bit; this.s.say('lever', LEVERS[l], l, p.id); } return true; }
-    const c = COFFERS.findIndex(c => near(p, c)); if (c >= 0 && !(p.coffers & 1 << c)) { this.open(p, c); return true; }
-    const b = LAMPS.find(b => near(p, b, 2.2)); if (b && !this.s.fighting(p)) { p.hp = p.maxHp; p.mp = p.maxMp; const pet = this.s.pet(p); if (pet && !p.fall) p.vigor = petHp(pet); this.s.say('lamp', b, 1, p.id); return true; }
-    return false;
+    const at = fixtureAt(p.x, p.y, this.gates, p.coffers); if (!at) return false; const [kind, n] = at;
+    if (kind === 'hatch') { if (!this.mayEnter(p)) this.s.say('locked', HATCH, 0, p.id); else if (!this.s.fighting(p)) { moveTo(p, arrive(p.id)); this.s.say('below', p, 1, p.id); } }
+    else if (kind === 'stair' || kind === 'lift') { if (!this.s.fighting(p)) { moveTo(p, leaveTo(p.id)); this.s.say('below', p, 0, p.id); } }
+    else if (kind === 'lever') { if (LEVERS[n].keepers.some(k => !this.beaten.has(k))) this.s.say('locked', LEVERS[n], 1, p.id); else { this.gates |= LEVERS[n].bit; this.s.say('lever', LEVERS[n], n, p.id); } }
+    else if (kind === 'coffer') this.open(p, n);
+    else if (!this.s.fighting(p)) { p.hp = p.maxHp; p.mp = p.maxMp; const pet = this.s.pet(p); if (pet && !p.fall) p.vigor = petHp(pet); this.s.say('lamp', LAMPS[n], 1, p.id); }
+    return true;
   }
   private open(p: Player, c: number) {
     p.coffers |= 1 << c; const q = COFFERS[c], dice = () => this.s.random(), secret = q.secret >= 0; this.s.say('coffer', q, c, p.id); if (this.s.practice) return;
