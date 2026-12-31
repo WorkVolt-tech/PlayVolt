@@ -7,14 +7,14 @@ import { PegRow } from '../components/Peg.jsx';
 import { Feedback } from '../components/Feedback.jsx';
 import { checkAchievements } from '../achievements.js';
 import { cosmeticStyle, normalizeCosmetics } from '../cosmetics.js';
-import { myFriends } from './friends.js';
+import { useFriendList } from './useFriendList.js';
 
 const call = (action, data = {}) => callGame('duel_' + action, {}, data);
 const titles = { win: 'You win!', loss: 'Your friend wins', tie: 'It’s a tie!', unsolved: 'Neither player cracked it' };
 
 export function DuelScreen({ account, appearance, notify, onBack, onSignIn }) {
   const [duels, setDuels] = useState(null);
-  const [friends, setFriends] = useState([]);
+  const { rows, error: friendError, reload: reloadFriends } = useFriendList(account.user?.id);
   const [query, setQuery] = useState('');
   const [id, open] = useState(null);
   const [draft, setDraft] = useState(EMPTY_GUESS);
@@ -28,13 +28,14 @@ export function DuelScreen({ account, appearance, notify, onBack, onSignIn }) {
   useEffect(() => {
     if (!account.signedIn) return undefined;
     void refresh();
-    let active = true;
-    myFriends().then(rows => {
-      if (active) setFriends((rows || []).filter(row => row.kind === 'friend'));
-    }).catch(e => { if (active) notify(e.message); });
     const timer = setInterval(() => void refresh(), 15000);
-    return () => { active = false; clearInterval(timer); };
-  }, [account.signedIn, refresh, notify]);
+    return () => clearInterval(timer);
+  }, [account.user?.id, account.signedIn, refresh]);
+
+  const search = query.trim().toLowerCase();
+  const friends = (rows || []).filter(friend => friend.kind === 'friend');
+  const matching = friends.filter(friend => friend.nickname?.toLowerCase().includes(search))
+    .sort((first, second) => first.nickname.localeCompare(second.nickname));
 
   const duel = duels?.find(item => item.id === id);
   const finishedId = duel?.status === 'finished' ? duel.id : null;
@@ -67,11 +68,16 @@ export function DuelScreen({ account, appearance, notify, onBack, onSignIn }) {
       <div className="surface solo-card">
         <div className="friend-add-row"><input aria-label="Friend’s username" placeholder="Search friends by username" value={query}
           onChange={e => setQuery(e.target.value)} autoComplete="off" /></div>
-        {query.trim() && (friends.some(f => f.nickname?.toLowerCase().includes(query.trim().toLowerCase()))
-          ? friends.filter(f => f.nickname?.toLowerCase().includes(query.trim().toLowerCase())).map(f =>
-            <div className="friend-row" key={f.user_id}><strong>{f.nickname}</strong>
-              <button className="outline-btn small-btn" disabled={busy} onClick={() => void act('create', { friend: f.user_id })}>Challenge</button></div>)
-          : <p className="field-help">No matching PlayVolt friends.</p>)}
+        {friendError && <p role="alert">{friendError} <button type="button" className="outline-btn small-btn"
+          onClick={() => void reloadFriends()}>Retry</button></p>}
+        {!rows && !friendError && <p className="field-help">Loading your friends…</p>}
+        {rows && !friendError && !matching.length && <p className="field-help">
+          {search ? 'No matching PlayVolt friends.' : 'Add a PlayVolt friend to send a challenge.'}</p>}
+        {matching.map(friend => <div className="friend-row" key={friend.user_id}>
+          <strong>{friend.nickname}</strong>
+          <button className="outline-btn small-btn" disabled={busy}
+            onClick={() => void act('create', { friend: friend.user_id })}>Challenge</button>
+        </div>)}
       </div>
       <div className="surface solo-card">
         <div className="panel-title"><h2>MY DUELS</h2><button className="outline-btn small-btn" onClick={() => void refresh()}>Refresh</button></div>

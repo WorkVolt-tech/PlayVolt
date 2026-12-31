@@ -1,7 +1,7 @@
 // The shared PlayVolt friends list (same as Dekabess). These are Dekabess's own database
 // functions, called with the player's sign-in exactly as Dekabess does; Pin & Spin doesn't
 // change them. Game invites go through the pin-and-spin server instead (migration 011).
-import { getSupabase } from '../game/auth.js';
+import { accessToken, getSupabase, SUPABASE_ANON_KEY, SUPABASE_URL } from '../game/auth.js';
 import { callGame } from '../game/api.js';
 
 async function rpc(fn, args) {
@@ -10,7 +10,38 @@ async function rpc(fn, args) {
   if (error) throw new Error('Could not reach your friends list. Try again.');
   return data;
 }
-export const myFriends = () => rpc('my_friends');
+export async function myFriends(signal) {
+  const token = await accessToken();
+  if (!token) throw new Error('Your sign-in expired. Sign in again to load your friends.');
+
+  // Use the current token for this request. The shared RPC can return an empty
+  // array to anonymous callers, which would look like a successful load.
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (signal?.aborted) cancel();
+  signal?.addEventListener('abort', cancel, { once: true });
+  const timer = setTimeout(cancel, 10000);
+  try {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/my_friends`, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_ANON_KEY,
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: '{}',
+      signal: controller.signal,
+    });
+    const rows = await response.json();
+    if (!response.ok || !Array.isArray(rows)) throw new Error();
+    return rows;
+  } catch {
+    throw new Error('Could not load your friends. Try again.');
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', cancel);
+  }
+}
 export const myFriendCode = () => rpc('my_friend_code');
 export const respondFriend = (id, accept) => rpc('friend_respond', { p_id: id, p_accept: accept });
 // Dekabess's friend_request_* functions answer with a short phrase.
