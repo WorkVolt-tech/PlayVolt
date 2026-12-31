@@ -251,6 +251,17 @@ Approved by the owner on 30 December 2026.
 - **Version** from `package.json`, on the title screen and the Info page. Raise it with every change players can see.
 - Tabs opened before 0.19.0 cannot show the notice; they need one reload by hand. Browser part: `update`.
 
+## Character and progression overhaul, phase 1 (`echoes-of-gaia/character-overhaul`, asked for by the owner on 31 December 2026)
+
+Read `docs/character-overhaul.md` first: analysis, art choice, what is built, and the proposed progression and save migration. **Phases 2 to 8 need the owner's approval, one at a time. Do not push this branch's work to `echoes-of-gaia/step-9-ringworks`, which the testers' site follows.**
+
+- New man and woman, drawn by `src/client/art/figure/`, behind `VITE_WILDREACH_FIGURES=1`. Off in normal builds: no button, old figures, no change to rules, protocol or saves.
+- With the flag: "Character preview" on the title screen (`src/ui/Studio.tsx`), and the game itself plays with the chosen figure.
+- Tests: `tests/figure.test.ts` (fits the cell with every weapon, right hand, every choice visible, damaged choices) and `DIST=dist-figure node tests/figure.browser.ts`. Look with `scripts/sheet-figure.ts`, `scripts/shots-figure.ts`, `scripts/shots-figure2.ts`.
+- Evidence, 31 December 2026: normal build, every browser part passed; `mounts`, `folk` and `hole` failed in the shared run and passed alone, as did `net` once in a later shared run. 271 rules and drawing tests pass. With the flag, `net`, `coop`, `mounts`, `gear`, `fight`, `touch` and `works` pass. In software graphics the new figures run as fast as the old (9.0 against 8.2 frames a second), so this says nothing about a real phone.
+- Not tested: real phones and graphics hardware, Safari, Firefox, real people in co-op with the new figures.
+- Not done: worn gear on the new bodies, sharing looks with friends, villagers in the new style. All belong to phase 2.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
 - Rules, world, netcode, screen logic and art: 225 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.

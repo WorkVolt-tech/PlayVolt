@@ -13,7 +13,7 @@ export const GLOW = 200;
 const LIGHT: V3 = [-0.46, 0.72, 0.52], INK: RGB = [34, 24, 44];
 
 export class Sculpt {
-  readonly w: number; readonly h: number; private ox: number; private oy: number; private st: number; private ct: number; private F: [number, number] = [0, 1]; private part = 0; private k = 1; private px: number;
+  readonly w: number; readonly h: number; protected ox: number; protected oy: number; protected st: number; protected ct: number; protected F: [number, number] = [0, 1]; protected part = 0; protected k = 1; protected px: number;
   private depth: Float32Array; private id: Uint8Array; private shade: Float32Array; private nrm: Float32Array; private mats: (Mat | null)[]; private flat = new Map<number, [RGB, boolean]>(); /** Materials that stand in for others while something is drawn. */ swap: Map<Mat, Mat> | null = null;
   /** ox, oy: pixel where the figure's feet stand. tilt: how far the viewer looks down, in radians. px: pixels to a unit. */
   constructor(w: number, h: number, ox: number, oy: number, tilt = 0.36, px = 1) { this.px = this.k = px; this.w = w; this.h = h; this.ox = ox; this.oy = oy; this.st = Math.sin(tilt); this.ct = Math.cos(tilt); const n = w * h; this.depth = new Float32Array(n).fill(-1e9); this.id = new Uint8Array(n); this.shade = new Float32Array(n); this.nrm = new Float32Array(n * 3); this.mats = new Array(n).fill(null); }
@@ -24,7 +24,7 @@ export class Sculpt {
   /** Starts a new body part. Edges between parts get a dark line. */
   next() { this.part++; return this; }
   /** Figure space (to its right, forward, up) to viewer space (screen right, towards viewer, up). */
-  private place(p: V3): V3 { const [fx, fy] = this.F, k = this.k; return [(-p[0] * fy + p[1] * fx) * k, (p[0] * fx + p[1] * fy) * k, p[2] * k]; }
+  protected place(p: V3): V3 { const [fx, fy] = this.F, k = this.k; return [(-p[0] * fy + p[1] * fx) * k, (p[0] * fx + p[1] * fy) * k, p[2] * k]; }
   ball(p: V3, r: number, m: Mat, rv = r, zmin = -1e9, along?: V3) {
     r *= this.k; rv *= this.k; m = this.swap?.get(m) ?? m;
     const [cx, cy, cz] = this.place(p), { st, ct, w, h } = this, cv = cz * ct - cy * st, R = Math.max(r, rv) + 1, a = 1 / (r * r), b = 1 / (rv * rv), A = ct * ct * a + st * st * b, rough = m.leaf ?? 0;

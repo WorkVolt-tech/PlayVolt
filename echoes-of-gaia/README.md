@@ -39,6 +39,8 @@ Rules that keep this healthy:
 
 `VITE_WILDREACH_TRIAL=1` adds ready-made heroes for looking at the dungeon. For previews only.
 
+`VITE_WILDREACH_FIGURES=1` shows the new man and woman, with a Character preview on the title screen. For previews only, see `docs/character-overhaul.md`.
+
 `VITE_WILDREACH_OPEN_EDITOR=1` opens the Admin page without a login and `VITE_WILDREACH_NO_LOGIN=1` says the login cannot be reached. Both are for the owner's private single-file preview only, never for a build that testers or players get.
 
 Co-op needs a server address at build time: `VITE_WILDREACH_SERVER=https://... npm run build`. Without it the co-op tabs say that this build has none. `LIVE=1 node tests/browser.integration.ts net|coop|trip|revive` runs those checks against the live room server (it makes real rooms, at most 8 a minute).

@@ -14,7 +14,7 @@ export const HEROES = 6;
 /** The first hero keeps the name it had before there could be more. */
 const nth = (k: string, i: number) => i ? k + '-' + i : k, SLOTS = Array.from({ length: HEROES }, (_, i) => i);
 export type Mode = 'solo' | 'coop';
-export type Active = { kind: 'solo'; /** Everything unlocked, nothing kept. */ practice?: boolean; hero?: number; /** Class of a ready-made hero for looking at one place. Nothing kept. */ trial?: number } | { kind: 'room'; code: string; name: string; token?: string; hero?: number; /** Class of a ready-made hero, in a room made for a visit. Nothing kept. */ visit?: number };
+export type Active = { kind: 'solo'; /** Everything unlocked, nothing kept. */ practice?: boolean; /** Weapon to start practice with, from the character preview: skips the question who we are. */ arm?: number; hero?: number; /** Class of a ready-made hero for looking at one place. Nothing kept. */ trial?: number } | { kind: 'room'; code: string; name: string; token?: string; hero?: number; /** Class of a ready-made hero, in a room made for a visit. Nothing kept. */ visit?: number };
 export interface Options { quality: 'auto' | 0 | 1 | 2; stats: boolean; /** Keys and buttons the player chose. */ binds: Binds }
 export const store = {
   /** Which hero was played last. */

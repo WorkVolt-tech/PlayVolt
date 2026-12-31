@@ -1,0 +1,89 @@
+// Draws smooth bodies, cloth and hair as pixel art. Shapes are meshes, so limbs bend like limbs and cloth hangs like
+// cloth; the picture is then put together from flat tones, soft shadows of its own and a coloured outline.
+// It speaks the same language as Sculpt (ball, limb, dot), so every weapon drawn for that works here too.
+import { GLOW, Sculpt, rgb, type Mat, type RGB, type V3 } from '../sculpt.ts';
+/** What a painter may do to one spot: lighten or darken it, or cover it with a colour. */
+export interface Dab { tone?: number; color?: RGB; cover?: number }
+export interface Skin extends Mat { /** 0 dull to 1 polished. */ gloss?: number; /** Called with the spot's own coordinates on the shape. */ paint?: (a: number, b: number, c: number) => Dab | null; /** Where there is no cloth at all, so what is beneath shows. */ hole?: (a: number, b: number, c: number) => boolean }
+/** One slice through a shape: its middle, two axes across it, and how far it reaches along each. */
+export interface Ring { c: V3; x: V3; y: V3; rx: number; /** Forward and backward reach. */ rf: number; rb: number; /** 1 is an ellipse, lower is boxier. */ round?: number; /** Extra reach by angle, 0 to its right, a quarter turn ahead. */ bulge?: (a: number) => number }
+export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+export const dot3 = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+export const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const unit = (a: V3): V3 => { const n = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / n, a[1] / n, a[2] / n]; };
+export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
+export const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
+const LIGHT = unit([-0.5, 0.7, 0.55]), HALF = unit([LIGHT[0], LIGHT[1], LIGHT[2] + 1]), SS = 2, INK: RGB = [26, 18, 38], LEVELS = 11;
+const spline = (a: number, b: number, c: number, d: number, t: number) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+
+export class Easel extends Sculpt {
+  private W: number; private H: number; private z: Float32Array; private who: Int16Array; private of: Uint8Array; private n: Float32Array; private uv: Float32Array; private kinds: Skin[] = []; private spots: [V3, RGB, number, number, boolean][] = [];
+  private box = [1e9, 1e9, -1e9, -1e9]; private U: number;
+  /** Bends all space, for a tumble or a fall. */ warp: ((p: V3) => V3) | null = null;
+  /** Thins rods and balls, but not their length. Weapons were drawn for stouter hands. */ slim = 1;
+  constructor(w: number, h: number, ox: number, oy: number, tilt = 0.36, px = 1) { super(1, 1, ox, oy, tilt, px); (this as { w: number }).w = w; (this as { h: number }).h = h; this.U = px * SS; this.W = w * SS; this.H = h * SS; const n = this.W * this.H; this.z = new Float32Array(n).fill(-1e9); this.who = new Int16Array(n).fill(-1); this.of = new Uint8Array(n); this.n = new Float32Array(n * 3); this.uv = new Float32Array(n * 3); }
+  private kind(m: Mat) { m = this.swap?.get(m) ?? m; let i = this.kinds.indexOf(m as Skin); if (i < 0) i = this.kinds.push(m as Skin) - 1; return i; }
+  /** A surface given as rows of points. wrap: each row closes on itself. marks: the painter's coordinates. */
+  mesh(rows: V3[][], m: Skin, wrap: boolean, marks?: (r: number, c: number) => V3, both = false) {
+    const R = rows.length, C = rows[0].length, n = R * C, V = new Float32Array(n * 9), at: V3[] = new Array(n), kind = this.kind(m); let q = 0;
+    for (const row of rows) for (const p of row) { const v = this.warp ? this.warp(p) : p; at[q++] = this.place(v); }
+    let out = 0; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
+      const i = r * C + c, p = at[i], l = at[r * C + (wrap ? (c + C - 1) % C : Math.max(0, c - 1))], h = at[r * C + (wrap ? (c + 1) % C : Math.min(C - 1, c + 1))], u = at[Math.max(0, r - 1) * C + c], d = at[Math.min(R - 1, r + 1) * C + c];
+      let N = cross(sub(h, l), sub(d, u)); if (N[0] ** 2 + N[1] ** 2 + N[2] ** 2 < 1e-12) { const mid = at.slice(r * C, r * C + C).reduce((a, b) => add(a, b, 1 / C), [0, 0, 0] as V3); N = sub(p, mid); if (Math.hypot(...N) < 1e-6) { const o = r ? at[(r - 1) * C + c] : at[(r + 1) * C + c]; N = sub(p, o); } } N = unit(N);
+      const { st, ct } = this, k = marks ? marks(r, c) : [c / C, r / (R - 1), 0], o = i * 9; V[o] = (this.ox + p[0]) * SS; V[o + 1] = (this.oy - (p[2] * ct - p[1] * st)) * SS; V[o + 2] = p[1] * ct + p[2] * st; V[o + 3] = N[0]; V[o + 4] = N[2] * ct - N[1] * st; V[o + 5] = N[1] * ct + N[2] * st; V[o + 6] = k[0]; V[o + 7] = k[1]; V[o + 8] = k[2]; if (wrap) { const q = at[r * C + (c + (C >> 1)) % C]; out += (p[0] - q[0]) * N[0] + (p[1] - q[1]) * N[1] + (p[2] - q[2]) * N[2]; }
+    }
+    if (out < 0) for (let i = 0; i < n; i++) { const o = i * 9; V[o + 3] *= -1; V[o + 4] *= -1; V[o + 5] *= -1; }
+    for (let r = 0; r < R - 1; r++) for (let c = 0; c < (wrap ? C : C - 1); c++) { const a = r * C + c, b = r * C + (c + 1) % C; this.tri(V, a, b, a + C, kind, both); this.tri(V, b, b + C, a + C, kind, both); }
+    return this;
+  }
+  private tri(V: Float32Array, a: number, b: number, c: number, kind: number, both: boolean) {
+    a *= 9; b *= 9; c *= 9; const { W, H, z, who, of, n, uv, part, box } = this, ax = V[a], ay = V[a + 1], bx = V[b], by = V[b + 1], cx = V[c], cy = V[c + 1], area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax); if (Math.abs(area) < 1e-7) return;
+    const x0 = Math.max(0, Math.ceil(Math.min(ax, bx, cx) - 0.5)), x1 = Math.min(W - 1, Math.floor(Math.max(ax, bx, cx) - 0.5)), y0 = Math.max(0, Math.ceil(Math.min(ay, by, cy) - 0.5)), y1 = Math.min(H - 1, Math.floor(Math.max(ay, by, cy) - 0.5)); if (x0 > x1 || y0 > y1) return;
+    box[0] = Math.min(box[0], x0); box[1] = Math.min(box[1], y0); box[2] = Math.max(box[2], x1); box[3] = Math.max(box[3], y1);
+    const hole = this.kinds[kind].hole, k = 1 / area, da = (by - cy) * k, db = (cy - ay) * k;
+    for (let y = y0; y <= y1; y++) { const Y = y + 0.5; let wa = ((bx - x0 - 0.5) * (cy - Y) - (by - Y) * (cx - x0 - 0.5)) * k, wb = ((cx - x0 - 0.5) * (ay - Y) - (cy - Y) * (ax - x0 - 0.5)) * k;
+      for (let x = x0; x <= x1; x++, wa += da, wb += db) { const wc = 1 - wa - wb; if (wa < -1e-5 || wb < -1e-5 || wc < -1e-5) continue; const i = y * W + x, d = wa * V[a + 2] + wb * V[b + 2] + wc * V[c + 2]; if (d <= z[i]) continue; const l0 = wa * V[a + 6] + wb * V[b + 6] + wc * V[c + 6], l1 = wa * V[a + 7] + wb * V[b + 7] + wc * V[c + 7], l2 = wa * V[a + 8] + wb * V[b + 8] + wc * V[c + 8]; if (hole && hole(l0, l1, l2)) continue;
+        z[i] = d; who[i] = part; of[i] = kind; const j = i * 3; let nx = wa * V[a + 3] + wb * V[b + 3] + wc * V[c + 3], ny = wa * V[a + 4] + wb * V[b + 4] + wc * V[c + 4], nz = wa * V[a + 5] + wb * V[b + 5] + wc * V[c + 5]; if (nz < 0) { if (both) { nx = -nx; ny = -ny; } nz = -nz; } n[j] = nx; n[j + 1] = ny; n[j + 2] = nz; uv[j] = l0; uv[j + 1] = l1; uv[j + 2] = l2; } }
+  }
+  /** A smooth skin drawn over slices. fine: slices added between each two. Painters get [angle in turns, length 0 to 1, 0] unless told otherwise. */
+  loft(rings: Ring[], m: Skin, fine = 3, seg = 16, marks?: (p: V3, a: number, t: number) => V3) {
+    const n = rings.length, rows: V3[][] = [], info: number[] = [], pick = (i: number) => rings[Math.max(0, Math.min(n - 1, i))], one = (r: Ring, a: number): V3 => { let x = Math.cos(a), y = Math.sin(a); if (r.round && r.round !== 1) { const e = r.round; x = Math.sign(x) * Math.abs(x) ** e; y = Math.sign(y) * Math.abs(y) ** e; } const b = r.bulge ? 1 + r.bulge(a) : 1, X = x * r.rx * b, Y = y * (y > 0 ? r.rf : r.rb) * b; return [r.c[0] + r.x[0] * X + r.y[0] * Y, r.c[1] + r.x[1] * X + r.y[1] * Y, r.c[2] + r.x[2] * X + r.y[2] * Y]; };
+    const pts = rings.map(r => Array.from({ length: seg }, (_, c) => one(r, c / seg * Math.PI * 2)));
+    for (let i = 0; i < n - 1; i++) for (let f = 0; f < fine; f++) { const t = f / fine, [A, B, C, D] = [i - 1, i, i + 1, i + 2].map(j => pts[rings.indexOf(pick(j))]); rows.push(B.map((_, c) => [0, 1, 2].map(e => spline(A[c][e], B[c][e], C[c][e], D[c][e], t)) as unknown as V3)); info.push((i + t) / (n - 1)); }
+    rows.push(pts[n - 1]); info.push(1); const cap = (r: V3[]) => { const mid = r.reduce((a, b) => add(a, b, 1 / seg), [0, 0, 0] as V3); return r.map(() => mid); }; rows.unshift(cap(rows[0])); info.unshift(info[0]); rows.push(cap(rows[rows.length - 1])); info.push(1);
+    return this.mesh(rows, m, true, (r, c) => marks ? marks(rows[r][c], c / seg, info[r]) : [c / seg, info[r], 0]);
+  }
+  /** An egg with its own axes. */
+  egg(c: V3, r: V3, m: Skin, x: V3 = [1, 0, 0], y: V3 = [0, 1, 0], z: V3 = [0, 0, 1], marks?: (p: V3, a: number, t: number) => V3) { const N = 7, seg = 14, rows: V3[][] = []; for (let i = 0; i <= N; i++) { const a = i / N * Math.PI, s = Math.sin(a), h = -Math.cos(a) * r[2]; rows.push(Array.from({ length: seg }, (_, k) => { const b = k / seg * Math.PI * 2; return add(add(add(c, x, Math.cos(b) * s * r[0]), y, Math.sin(b) * s * r[1]), z, h); })); } return this.mesh(rows, m, true, marks && ((i, k) => marks(rows[i][k], k / seg, i / N))); }
+  override ball(p: V3, r: number, m: Mat, rv = r, zmin = -1e9) { const q = this.slim; return this.egg(zmin > -1e8 ? [p[0], p[1], Math.max(p[2], zmin)] : p, [r * q, r * q, rv * q], m); }
+  override limb(p: V3, q: V3, r0: number, r1: number, m: Mat) {
+    r0 *= this.slim; r1 *= this.slim; const d = unit(sub(q, p)), x = unit(cross(d, Math.abs(d[2]) > 0.8 ? [0, 1, 0] : [0, 0, 1])), y = cross(x, d), seg = 10, rows: V3[][] = []; if (Math.hypot(...sub(q, p)) < 1e-6) return this.egg(p, [r0, r0, r0], m);
+    const ring = (c: V3, r: number) => rows.push(Array.from({ length: seg }, (_, k) => { const a = k / seg * Math.PI * 2; return add(add(c, x, Math.cos(a) * r), y, Math.sin(a) * r); })); for (const e of [1.5, 0.9, 0.45, 0]) ring(add(p, d, -Math.sin(e) * r0), Math.max(1e-3, Math.cos(e) * r0)); for (const e of [0, 0.45, 0.9, 1.5]) ring(add(q, d, Math.sin(e) * r1), Math.max(1e-3, Math.cos(e) * r1)); return this.mesh(rows, m, true);
+  }
+  override dot(p: V3, c: string, w = 1, h = 1, glow = false) { this.spots.push([this.warp ? this.warp(p) : p, rgb(c), w, h, glow]); return this; }
+  override render(outline = true) {
+    const { w, h, W, H, z, who, of, n, uv, kinds, U, box } = this, color = new Uint8ClampedArray(w * h * 4), normal = new Uint8ClampedArray(w * h * 4), deep = new Float32Array(w * h).fill(-1e9), own = new Int16Array(w * h).fill(-1), kind = new Uint8Array(w * h); for (let i = 0; i < normal.length; i += 4) { normal[i] = normal[i + 1] = 128; normal[i + 2] = normal[i + 3] = 255; }
+    const X0 = Math.max(0, (box[0] >> 1) - 1), Y0 = Math.max(0, (box[1] >> 1) - 1), X1 = Math.min(w - 1, (box[2] >> 1) + 1), Y1 = Math.min(h - 1, (box[3] >> 1) + 1), tone = new Float32Array(w * h), tint = new Float32Array(w * h * 4);
+    /** 0 lit to 1 in the shadow of something nearer to the light. */
+    const shade = (x: number, y: number, d: number) => { let s = 0; for (const t of [1.1, 2.1, 3.4, 5, 7.2]) { const i = x + Math.round(LIGHT[0] * t * U), j = y - Math.round(LIGHT[1] * t * U); if (i < 0 || j < 0 || i >= W || j >= H) break; const e = z[j * W + i] - d - LIGHT[2] * t * this.px * 1; if (e > 0.5 * this.px && e < 9 * this.px) { s = Math.max(s, 1 - t / 11); } } return s; };
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const o = y * w + x, near = [(y * 2) * W + x * 2, (y * 2) * W + x * 2 + 1, (y * 2 + 1) * W + x * 2, (y * 2 + 1) * W + x * 2 + 1]; let hit = 0, top = -1; for (const i of near) if (who[i] >= 0) { hit++; if (top < 0 || z[i] > z[top]) top = i; } if (hit < 2) continue;
+      let part = who[top], same = 0; for (const i of near) if (who[i] === part) same++; if (same === 1 && hit > 2) { for (const i of near) if (who[i] >= 0 && who[i] !== part) { part = who[i]; top = i; break; } }
+      const K = kinds[of[top]]; let nx = 0, ny = 0, nz = 0, t = 0, cr = 0, cg = 0, cb = 0, cv = 0, m = 0;
+      for (const i of near) { if (who[i] !== part) continue; m++; const j = i * 3; nx += n[j]; ny += n[j + 1]; nz += n[j + 2]; if (K.paint) { const p = K.paint(uv[j], uv[j + 1], uv[j + 2]); if (p) { t += p.tone ?? 0; if (p.color) { const v = p.cover ?? 1; cr += p.color[0] * v; cg += p.color[1] * v; cb += p.color[2] * v; cv += v; } } } }
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], cast = K.glow ? 0 : shade(x * 2, y * 2, z[top]); let ao = 0; for (const [a, b] of [[3, 0], [-3, 0], [0, -3], [2, 2], [-2, 2]]) { const i = x * 2 + a * this.px | 0, j = y * 2 + b * this.px | 0; if (i < 0 || j < 0 || i >= W || j >= H) continue; const e = z[j * W + i] - z[top]; if (e > 0.5 * this.px && e < 8 * this.px) ao++; }
+      let s = 0.44 + lit * 0.42 + t / m - cast * 0.2 * Math.max(0.35, lit + 0.4) - ao * 0.035 + Math.max(0, 0.55 - nz) * Math.max(0, ny) * 0.22; if (K.gloss) { const g = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]); s += K.gloss * (Math.pow(g, 22) * 0.55 * (1 - cast) - 0.1 + Math.max(0, -ny) * Math.max(0, 0.6 - nz) * 0.3); }
+      tone[o] = s; own[o] = part; kind[o] = of[top]; deep[o] = z[top]; tint.set([cr / Math.max(cv, 1e-6), cg / Math.max(cv, 1e-6), cb / Math.max(cv, 1e-6), cv / m], o * 4); normal.set([128 + nx * 127, 128 + ny * 127, 128 + nz * 127, 255], o * 4);
+    }
+    const from = (ramp: RGB[], s: number): RGB => { const v = Math.max(0, Math.min(0.999, s)) * (ramp.length - 1), i = Math.floor(v), f = v - i, a = ramp[i], b = ramp[i + 1] ?? a; return [lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)]; };
+    for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+      const o = y * w + x, sides = [x > 0 ? o - 1 : -1, x < w - 1 ? o + 1 : -1, y > 0 ? o - w : -1, y < h - 1 ? o + w : -1];
+      if (own[o] < 0) { if (!outline) continue; const k = sides.find(k => k >= 0 && own[k] >= 0); if (k === undefined) continue; const c = kinds[kind[k]].ramp[0]; color.set([INK[0] * 0.6 + c[0] * 0.32, INK[1] * 0.6 + c[1] * 0.32, INK[2] * 0.6 + c[2] * 0.32, 255], o * 4); continue; }
+      const K = kinds[kind[o]]; let s = Math.floor(tone[o] * LEVELS + 0.5) / LEVELS; if (!K.glow && sides.some(k => k >= 0 && own[k] >= 0 && own[k] !== own[o] && deep[k] - deep[o] > 0.8 * this.px)) s -= 0.3; const c = from(K.ramp, s), v = tint[o * 4 + 3], g = 0.62 + Math.max(0, Math.min(1, s)) * 0.55;
+      color.set([lerp(c[0], tint[o * 4] * g, v), lerp(c[1], tint[o * 4 + 1] * g, v), lerp(c[2], tint[o * 4 + 2] * g, v), K.glow ? GLOW : 255], o * 4);
+    }
+    for (const [p, c, a, b, glow] of this.spots) { const [px, py, pz] = this.place(p), d = py * this.ct + pz * this.st, X = Math.round(this.ox + px - a * this.px / 2), Y = Math.round(this.oy - (pz * this.ct - py * this.st) - b * this.px / 2); for (let j = Y; j < Y + b * this.px; j++) for (let i = X; i < X + a * this.px; i++) if (i >= 0 && j >= 0 && i < w && j < h && own[j * w + i] >= 0 && deep[j * w + i] < d + 1.6 * this.px) color.set([...c, glow ? GLOW : 255], (j * w + i) * 4); }
+    return { color, normal };
+  }
+}

@@ -162,3 +162,7 @@ export function accountError(e: unknown): string {
   return known[x.code ?? ''] ?? (x.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'The login did not answer. Check your connection and try again.');
 }
 export const ADMIN = { kept: 'Changes apply at once and are saved with this hero.', fleeting: 'Changes apply at once. Nothing from this visit is saved.', moved: 'Their weapons are in the bag, and tree points came back.', classes: 'Changing class keeps level, skills, items and story.', free: 'Without limits, any skill or node can be taken in any order, with no points.', limited: 'Limits are back. Anything without enough points was removed.', full: 'The bag is full. Remove something first.', beasts: 'Set a companion free on the Hero page, under Gear.', story: 'Finishing a quest also finishes the ones before it. Rewards are not given.' } as const;
+
+/** The studio for judging the new figures. Preview builds only. */
+export const STUDIO = { open: 'Character preview', title: 'Character preview', back: 'Back to title', play: 'Try it in the game', turnL: 'Turn left', turnR: 'Turn right', now: 'Current look', next: 'New look', inGame: 'Use the new look in the game',
+  note: 'These choices only change looks. They are kept on this device, and your heroes and saves stay as they are.', rows: { sex: 'Body', build: 'Build', skin: 'Skin', hair: 'Hair', tint: 'Hair colour', eyes: 'Eyes', mark: 'Face', beard: 'Beard', outfit: 'Outfit', dye: 'Clothing colours' }, doing: 'Movement', weapon: 'Weapon' } as const;

@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises'; import { extname } from 'node:path'; import type { AddressInfo } from 'node:net';
 const { chromium } = createRequire(import.meta.url)('playwright');
-export const dist = new URL('../test-output/dist/', import.meta.url);
+export const dist = new URL(`../test-output/${process.env.DIST ?? 'dist'}/`, import.meta.url);
 /** LIVE=1 runs the co-op parts against the real room server: the test build is shown under the live site's address, so the server sees the origin it allows. */
 export const SITE = 'https://playvolt-echoes-of-gaia.pages.dev/', ROOMS = 'https://playvolt-echoes-of-gaia-rooms.ancmarx.workers.dev', LIVE = process.env.LIVE === '1';
 export async function shown(c: any) { if (!LIVE) return; const type: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }; await c.route(SITE + '**', async (r: any) => { const p = new URL(r.request().url()).pathname, f = new URL('.' + (p === '/' ? '/index.html' : p), dist); try { const d = await readFile(f), js = extname(f.pathname) === '.js'; await r.fulfill({ contentType: type[extname(f.pathname)] ?? 'application/octet-stream', body: js ? d.toString('utf8').replaceAll('http://127.0.0.1:8799', ROOMS) : d }); } catch { await r.fulfill({ status: 404, body: '' }); } }); }
