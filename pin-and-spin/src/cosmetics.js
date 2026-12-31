@@ -1,15 +1,15 @@
 // Cosmetic choices never change the code, colors, or Pin/Spin scoring.
 export const ACCENTS = [
-  { id: 'violet', name: 'Violet', hex: '#bb78ff' },
-  { id: 'teal', name: 'Teal', hex: '#43dcd0', trophy: 'first_win' },
-  { id: 'amber', name: 'Amber', hex: '#ffce64', trophy: 'world_1' },
-  { id: 'rose', name: 'Rose', hex: '#ff80bb', trophy: 'daily_first' },
-  { id: 'blue', name: 'Blue', hex: '#79aaff', trophy: 'hard_win' },
-  { id: 'lime', name: 'Lime', hex: '#a7df6b', trophy: 'world_2' },
-  { id: 'coral', name: 'Coral', hex: '#ff9275', trophy: 'big_room' },
-  { id: 'ice', name: 'Ice', hex: '#93e8ff', trophy: 'world_3' },
-  { id: 'gold', name: 'Gold', hex: '#f7da83', trophy: 'wins_10' },
-  { id: 'orchid', name: 'Orchid', hex: '#e8a0f8', trophy: 'world_4' },
+  { id: 'violet', name: 'Violet', hex: '#b789ff' },
+  { id: 'teal', name: 'Teal', hex: '#2bd5bc', trophy: 'first_win' },
+  { id: 'amber', name: 'Amber', hex: '#ffac3b', trophy: 'world_1' },
+  { id: 'rose', name: 'Rose', hex: '#ff71aa', trophy: 'daily_first' },
+  { id: 'blue', name: 'Blue', hex: '#648dff', trophy: 'hard_win' },
+  { id: 'lime', name: 'Lime', hex: '#b2ec60', trophy: 'world_2' },
+  { id: 'coral', name: 'Coral', hex: '#ff816e', trophy: 'big_room' },
+  { id: 'ice', name: 'Ice', hex: '#a5edff', trophy: 'world_3' },
+  { id: 'gold', name: 'Gold', hex: '#ffe181', trophy: 'wins_10' },
+  { id: 'orchid', name: 'Orchid', hex: '#e9a7ff', trophy: 'world_4' },
 ];
 
 export const AVATARS = [

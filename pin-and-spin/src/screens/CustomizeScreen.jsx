@@ -46,7 +46,7 @@ export function CustomizeScreen({ value, earned = {}, name = 'You', seat = 1, us
     <p className="customize-intro">Earn trophies and finish story worlds to unlock styles. Rooms can assign a unique board color even before you unlock it for choosing.</p>
     <div className={`customize-preview board-theme-${choice.board} pin-shape-${choice.pin}`}
       style={cosmeticStyle(choice, seat)}>
-      <header><PlayerAvatar player={preview} /><strong>{name}</strong><small>LIVE PREVIEW</small></header>
+      <header><PlayerAvatar player={preview} size="lg" /><strong>{name}</strong><small>LIVE PREVIEW</small></header>
       <div className="customize-example piece-preview" data-piece={choice.piece}>
         <PegRow colors={[0, 1, 2, 3]} tiny shape={choice.piece} />
         <Feedback guess={{ colors: [0, 1, 2, 3], pins: 2, spins: 1, revealed: true }} shape={choice.pin} />
@@ -56,7 +56,7 @@ export function CustomizeScreen({ value, earned = {}, name = 'You', seat = 1, us
       <legend>{title}</legend>
       <div className="customize-options">
         {options.map((option) => <button key={option.id} type="button" disabled={!!locked(key, option) || (key === 'accent' && usedAccents.includes(option.id))}
-          className={'customize-option' + (key === 'board' || key === 'accent' ? ' customize-board-option' : '') + (choice[key] === option.id ? ' selected' : '')}
+          className={'customize-option' + (key === 'board' || key === 'accent' ? ' customize-board-option' : key === 'avatar' ? ' customize-avatar-option' : '') + (choice[key] === option.id ? ' selected' : '')}
           aria-pressed={choice[key] === option.id}
           onClick={() => setChoice({ ...choice, [key]: option.id })}>
           {key === 'board' || key === 'accent'
