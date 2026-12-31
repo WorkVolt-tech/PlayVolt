@@ -1,7 +1,7 @@
 // The six defensive moves, the six ways of building a combo, links between weapons, and what creatures are made of.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { flat, inp } from './helpers.ts'; import { person } from './builds.ts';
 import { CLASSES } from '../src/sim/classes.ts'; import { TREE, treeOf, type Rule } from '../src/sim/tree.ts'; import { WEAPONS } from '../src/sim/weapons.ts'; import { KINDS, natural, skillAt, SKILLS, type Nature } from '../src/sim/skills.ts'; import type { Build } from '../src/sim/progress.ts';
-import { BTN, GLIDE, PARRY, become, costOf, newPlayer, stepPlayer, weaponOf } from '../src/sim/player.ts'; import { Sim } from '../src/sim/sim.ts'; import { SPEC, clearRun, natureOf, newEnemy, setMood, stepEnemy } from '../src/sim/creatures.ts'; import type { Biome } from '../src/sim/atlas.ts'; import type { World } from '../src/sim/world.ts';
+import { BTN, COUNTER, GLIDE, PARRY, become, costOf, newPlayer, stepPlayer, weaponOf } from '../src/sim/player.ts'; import { Sim } from '../src/sim/sim.ts'; import { SPEC, clearRun, natureOf, newEnemy, setMood, stepEnemy } from '../src/sim/creatures.ts'; import type { Biome } from '../src/sim/atlas.ts'; import type { World } from '../src/sim/world.ts';
 const node = (k: number, r: Rule) => treeOf(k).find(n => n.rule === r)!.id;
 function stage(k: number, arm: 0 | 1 | 2 = 0, o: { n?: number[]; gaps?: number[]; kind?: Biome; nature?: Partial<Nature>; lv?: number; more?: Partial<Build>; w?: World } = {}) {
   const s = new Sim(o.w ?? flat()), p = Object.assign(newPlayer(0, 'Me'), { x: 60, y: 120, fx: 1, fy: 0 }), gaps = o.gaps ?? [1.2]; (s as unknown as { population: () => void }).population = () => {}; become(p, { ...person(k, CLASSES[k].weapons[0], o.lv ?? 10), n: o.n ?? [], ...o.more }); p.arm = arm; p.hp = p.maxHp; p.mp = p.maxMp; s.players.set(0, p);
@@ -59,3 +59,39 @@ test('creatures: immune to at most one element, always weak to another, and stri
 test('magic weapons carry the last spell, and the class\'s own element before that', () => { for (const k of CLASSES.keys()) { const q = stage(k, 1, { gaps: [WEAPONS[CLASSES[k].weapons[1]].shot ? 2.5 : 1.3], kind: 'meadow' }); q.tap(1, 45); assert.equal(q.hits()[0]?.el, CLASSES[k].el, CLASSES[k].name); q.p.last = 2; q.s.events.length = 0; q.tap(1, 45); assert.equal(q.hits()[0]?.el, 2); } });
 test('natures: nobody meets them at first, later about half are ordinary, and everyone agrees', () => { let pure = 0, hide = 0, both = 0, n = 0; for (let i = -40; i < 40; i++) for (let j = -40; j < 40; j++) for (let k = 0; k < 3; k++) { const id = `${i},${j},${k}`, a = natureOf(7, id, 'fen', 9); assert.deepEqual(a, natureOf(7, id, 'fen', 9)); assert.deepEqual(natureOf(7, id, 'fen', 2), natural('fen')); n++; if (a.pure) pure++; if (a.hide) hide++; if (a.pure && a.hide) both++; } assert.ok(Math.abs(pure / n - .26) < .02 && Math.abs(hide / n - .26) < .02); assert.equal(both, 0); });
 test('no input makes anyone fall out of the world', () => { const w = flat((x, y) => (Math.floor(x / 3) + Math.floor(y / 4)) % 3 === 0 ? 0 : (Math.floor(x / 5) % 2) * 3 + 1); let r = 7; const rnd = () => (r = r * 48271 % 2147483647) / 2147483647; for (let k = 0; k < 6; k++) { const p = Object.assign(newPlayer(0, 'A'), { x: 61.5, y: 121 }); for (let q = 0; q < 400 && !w.open(p.x, p.y, .28, w.level(p.x, p.y)); q++) p.x += .1; become(p, person(k, CLASSES[k].weapons[0], 10)); let mx = 0, my = 0, btn = 0; for (let i = 0; i < 9000; i++) { if (i % 11 === 0) { mx = Math.round(rnd() * 200 - 100); my = Math.round(rnd() * 200 - 100); btn = [0, 1, 2, 4, 4, 5, 16, 3][Math.floor(rnd() * 8)]; } stepPlayer(w, p, inp(i, mx, my, btn)); assert.ok(Number.isFinite(p.x + p.y)); if (!p.air && p.act !== 'hop' && p.act !== 'slide') assert.ok(w.level(p.x, p.y) > 0, `${CLASSES[k].name} in the water at ${i}, ${p.act}`); if (rnd() < .002 && p.act !== 'hop') { p.act = 'hurt'; p.t = 0; } } } });
+
+// ---- three ways to block: arm 0 strikes, 1 is magic, 2 shoots
+const seen = (q: ReturnType<typeof stage>, k: string) => q.s.events.filter(e => e.k === k).length;
+/** Waits behind the guard, takes one hit, and goes on for a few ticks. */
+const taken = (k: number, arm: 0 | 1 | 2, o: Parameters<typeof stage>[2] = {}, held = 30, set: (q: ReturnType<typeof stage>) => void = () => {}) => { const q = stage(k, arm, { gaps: [1.1], ...o }); if (o?.lv) { const e = q.es[0], n = newEnemy(e.id, 'meadow', e.x, e.y, o.lv, natural('meadow')); e.lv = n.lv; e.atk = n.atk; } set(q); q.go(held, BTN.block); q.s.events.length = 0; q.attack(); q.go(6, BTN.block); return q; };
+test('force field: mana takes most of a hit, from any side, for every class', () => {
+  for (let k = 0; k < 6; k++) for (const lv of [1, 10, 25, 45]) { const q = taken(k, 1, { lv }), hp = (q.p.maxHp - q.p.hp) / q.p.maxHp, mp = q.p.maxMp - q.p.mp; assert.equal(seen(q, 'field'), 1); assert.ok(hp > 0 && hp < .05, `${CLASSES[k].name} at ${lv}: ${hp} of health`); assert.ok(mp > 4 && mp < 25, `${CLASSES[k].name} at ${lv}: ${mp} mana`); assert.equal(q.p.act, 'block'); assert.ok(q.p.sta > 99); }
+  const back = stage(0, 1, { gaps: [-1.1] }); back.es[0].dx = 1; back.go(30, BTN.block); back.attack(); back.go(6, BTN.block); assert.equal(seen(back, 'field'), 1, 'from behind too');
+});
+test('force field: without mana health pays, less than unguarded, and it can kill', () => {
+  const open = taken(0, 1, {}, 30, q => { q.p.mp = 0; }), bare = stage(0, 1, { gaps: [1.1] }); bare.go(30); bare.attack(); bare.go(6); const a = open.p.maxHp - open.p.hp, b = bare.p.maxHp - bare.p.hp; assert.ok(a > b * .4 && a < b * .85, `${a} against ${b}`); assert.equal(open.p.act, 'block');
+  const last = taken(0, 1, {}, 30, q => { q.p.mp = 3; }); assert.equal(seen(last, 'drained'), 1); assert.equal(Math.floor(last.p.mp), 0); const dead = taken(0, 1, {}, 30, q => { q.p.mp = 0; q.p.hp = 2; }); assert.equal(dead.p.act, 'down'); assert.equal(dead.p.hp, 0);
+  const q = stage(0, 1, { gaps: [] }); q.p.mp = 40; q.go(120, BTN.block); assert.ok(q.p.mp < 40.1, 'no mana returns behind it'); q.go(60); assert.ok(q.p.mp > 43);
+});
+test('force field: raised just in time it costs nothing and bursts back', () => { for (const k of [0, 1, 5]) { const q = taken(k, 1, { gaps: [1.1, -1.4] }, 2); assert.equal(q.p.hp, q.p.maxHp); assert.equal(q.p.mp, q.p.maxMp); assert.equal(seen(q, 'parry'), 1); assert.ok(q.es.every(e => e.hp < e.maxHp), 'both are hit'); } });
+test('counter shots: three, then none until reloaded', () => {
+  const q = stage(0, 2, { gaps: [1.1] }), hit = () => { Object.assign(q.es[0], { x: q.p.x + 1.1, y: q.p.y, kx: 0, ky: 0 }); q.attack(); q.go(20, BTN.block); }; q.go(20, BTN.block); const was = q.es[0].hp;
+  hit(); assert.deepEqual([q.p.loads, q.p.hp], [2, q.p.maxHp]); assert.ok(q.es[0].hp < was && q.es[0].x > q.p.x + 1.3, 'pushed back'); hit(); hit(); assert.equal(seen(q, 'counter'), 3); assert.equal(q.p.loads, 0); assert.equal(q.p.hp, q.p.maxHp); assert.equal(q.p.act, 'idle', 'nothing left to block with'); assert.ok(q.p.sta > 99);
+  hit(); assert.equal(seen(q, 'hurt'), 1); q.s.enemies.clear(); q.go(60 + COUNTER.reload); assert.equal(q.p.loads, 1); q.go(COUNTER.reload * 3); assert.equal(q.p.loads, 3);
+  q.go(1, BTN.block); q.go(300, BTN.block); q.p.loads = 1; q.go(300, BTN.block); assert.equal(q.p.loads, 1, 'no reloading behind it');
+});
+test('counter shots: front only, two for a heavy hit, and one is not enough for that', () => {
+  const back = stage(0, 2, { gaps: [-1.1] }); back.es[0].dx = 1; back.go(30, BTN.block); back.attack(); back.go(6, BTN.block); assert.equal(seen(back, 'hurt'), 1);
+  const heavy = (loads: number) => { const q = stage(0, 2, { gaps: [1.2] }); q.go(30, BTN.block); q.p.loads = loads; q.s.hazard(61, 120, 1.5, 20, 'rock'); (q.s as unknown as { harms: { tick: number }[] }).harms[0].tick++; q.go(3, BTN.block); return q; }; const two = heavy(3), one = heavy(1); assert.equal(two.p.loads, 1); assert.ok(two.p.hp < two.p.maxHp && two.p.hp > two.p.maxHp * .9); assert.equal(seen(one, 'break'), 1); assert.equal(seen(one, 'hurt'), 1);
+});
+test('counter shots: an orb is shot down, and good timing dazes and doubles the next shot', () => {
+  const orb = (held: number) => { const q = stage(0, 2, { gaps: [4], kind: 'fen' }); q.go(held, BTN.block); q.s.launch(61.2, 120, -7, 0, q.es[0].id, 15); q.go(14, BTN.block); return q; }; const q = orb(30); assert.equal(seen(q, 'counter'), 1); assert.equal(q.s.orbs.size, 0); assert.equal(q.p.hp, q.p.maxHp); assert.equal(q.p.loads, 2);
+  const on = taken(0, 2, {}, 2); assert.equal(on.es[0].mood, 'stun'); assert.equal(on.p.loads, 3); assert.ok(on.p.primed > 0); const w = on.p.b.w[2], twice = blow(on, w); on.p.primed = 0; const once = blow(on, w); assert.ok(Math.abs(twice / once - 2) < .06); on.p.primed = 9; blow(on, on.p.b.w[0]); assert.equal(on.p.primed, 9, 'only a shot uses it');
+});
+test('class moves and block bonuses work with all three kinds', () => {
+  for (const arm of [0, 1, 2] as const) {
+    const wall = taken(5, arm); assert.equal(wall.p.flow, 1, 'Held Breath'); const q = stage(5, arm); q.go(20, BTN.block); q.go(1, BTN.block | BTN.attack); assert.equal(q.p.act, 'bash');
+    const longest = (k: number) => { let n = 0; for (let h = 1; h < 20; h++) if (seen(taken(k, arm, {}, h), 'parry')) n = h; return n; }; assert.equal(longest(1) - longest(0), 4, 'Iron Answer');
+  }
+  const cheap = stage(5, 2, { gaps: [] }), plain = stage(0, 2, { gaps: [] }), wait = (q: typeof cheap) => { q.p.loads = 0; let n = 0; while (!q.p.loads) { q.go(1); n++; } return n; }; assert.ok(wait(cheap) < wait(plain) * .75); const spent = (k: number) => { const p = taken(k, 1).p; return p.maxMp - p.mp; }; assert.ok(spent(5) < spent(0) * .8);
+});

@@ -29,6 +29,7 @@ export interface Player {
   /** Step the next combo starts from after changing weapons in the middle of one, and for how long. */ next: number; nextT: number;
   /** Where the last blow was struck from: 0 nowhere yet, 1 the ground, 2 the air. */ foot: 0 | 1 | 2;
   /** Weapon whose next hit is lifted by a finishing blow of another, or -1, and for how long. */ relay: number; relayT: number;
+  /** Counter shots ready, and ticks towards the next. */ loads: number; reload: number; /** Ticks left in which a shot does double damage, after a well-timed counter. */ primed: number;
   safe: number;                           // ticks of mercy after being hurt
   calm: number;                           // ticks since last fighting; health returns slowly after a while
   wake: number; aid: number;              // when down: ticks until waking at a waystone, and a friend's progress helping
@@ -41,6 +42,10 @@ export interface Player {
   seq: number;
 }
 export const PARRY = 9;
+/** Blocking with magic. mana: what a hit worth all our health would cost. through: the share that still hurts, and bare: the share without mana. */
+export const FIELD = { mana: 105, through: 0.15, bare: 0.6 };
+/** Blocking with something that shoots. */
+export const COUNTER = { loads: 3, reload: 150, heavy: 2, chip: 0.05, primed: 180 };
 export { CHARGE } from './weapons.ts';
 export const WAKE = { alone: 180, party: 1200, giveUp: 45 }, AID = 100, CALM = 360;
 export const DODGE = { end: 17, i0: 1, i1: 12, speed: 11.5, cost: 24 };
@@ -58,9 +63,11 @@ export const MOVE = { walk: 5.2, sprint: 8.2, drain: 14, regen: 22, recover: 30,
 
 export function newPlayer(id: number, name: string): Player {
   const a = arrivalAt(0, id);
-  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
+  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, loads: COUNTER.loads, reload: 0, primed: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
 }
 export const weaponOf = (p: Player): Weapon => WEAPONS[p.b.w[p.arm]], rankOf = (p: Player) => p.b.m[p.b.w[p.arm]];
+/** Can we raise a guard now? Striking weapons need stamina, shooting ones a loaded shot. A force field always comes up. */
+export const canBlock = (p: Player, least = 0) => { const way = weaponOf(p).way; return way === 'magic' || (way === 'shot' ? p.loads > 0 : p.sta > least); };
 /** Has the weapon in hand been learned this far? */
 export const knows = (p: Player, id: Weapon['id'], r: number) => weaponOf(p).id === id && rankOf(p) >= r;
 export function moveOf(p: Player): Move { const m = weaponOf(p).steps[p.combo] ?? weaponOf(p).steps[0], k = statsOf(p.b).pace[p.b.w[p.arm]]; return k === 1 ? m : { ...m, end: Math.round(m.end * k) }; }
@@ -95,11 +102,12 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   if (raw > 1) { mx /= raw; my /= raw; }                       // diagonals are not faster
   const was = p.held; p.t++; p.seq = i.seq; p.prev = i.btn; p.gait = 0; p.held = on(BTN.attack) ? p.held + 1 : 0;
   if (p.safe > 0) p.safe--; if (p.calm < 6000) p.calm++;
-  const st = statsOf(p.b); p.mp = Math.min(p.maxMp, p.mp + st.regen * DT); if (p.cds.some(Boolean)) p.cds = p.cds.map(n => n && n - 1);
+  const st = statsOf(p.b); if (p.act !== 'block' || weaponOf(p).way !== 'magic') p.mp = Math.min(p.maxMp, p.mp + st.regen * DT);   // a force field keeps mana from returning
+  if (p.primed) p.primed--; if (p.loads < COUNTER.loads && p.act !== 'block' && ++p.reload >= COUNTER.reload * st.block) { p.loads++; p.reload = 0; } if (p.cds.some(Boolean)) p.cds = p.cds.map(n => n && n - 1);
   if (p.ult) p.ult--; if (p.spring) p.spring--; if (p.heat) p.heat--; if (p.answer) p.answer--; if (p.fresh) p.fresh--; if (p.lift) p.lift--; if (p.wardT && !--p.wardT) p.ward = 0; if (p.wantT) p.wantT--;
   if (p.mirror) p.mirror--; if (p.after) p.after--; if (p.nextT) p.nextT--; if (p.flowT && !--p.flowT) { p.flow = 0; p.foot = 0; } if (p.relayT && !--p.relayT) p.relay = -1;
   // Alone you wake soon. With friends near you can wait for help, or hold attack to give up.
-  if (p.act === 'down') { if (p.t >= p.wake || (p.t > 60 && p.held > WAKE.giveUp)) { if (under(p.x)) moveTo(p, wakeAt(w.gates, p.id)); else place(p, p.home); p.hp = p.maxHp; p.mp = p.maxMp; p.sta = 100; p.winded = false; } return; }
+  if (p.act === 'down') { if (p.t >= p.wake || (p.t > 60 && p.held > WAKE.giveUp)) { if (under(p.x)) moveTo(p, wakeAt(w.gates, p.id)); else place(p, p.home); p.hp = p.maxHp; p.mp = p.maxMp; p.sta = 100; p.loads = COUNTER.loads; p.winded = false; } return; }
 
   const hearth = st.rules.has('hearth'), cost = DODGE.cost * st.dodge; if (p.calm > (hearth ? CALM / 2 : CALM) && p.calm % 15 === 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp / (hearth ? 50 : 100)));
   const go = (a: Act) => { p.act = a; p.t = 0; p.lean = 0; };
@@ -142,7 +150,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   switch (p.act) {
     case 'idle':
       if (press & BTN.attack || (on(BTN.attack) && weaponOf(p).auto)) { swing(p.nextT ? p.next : 0); break; }
-      if (on(BTN.block) && p.sta > 5) { go('block'); break; }
+      if (on(BTN.block) && canBlock(p, 5)) { go('block'); break; }
       if (p.ride) {                                            // holding dodge gallops; the animal does the work, so it costs no stamina
         if (len > 0.12) { face(p, mx, my); const fast = on(BTN.dodge) && len > 0.6, v = (fast ? MOVE.sprint * MOUNTS[p.ride - 1].run : RIDE.walk) * st.run; p.gait = fast ? 2 : 1; vx = mx * v; vy = my * v; }
         break;
@@ -152,7 +160,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
         const v = (sprint ? MOVE.sprint : MOVE.walk) * st.run; vx = mx * v; vy = my * v;
       }
       break;
-    case 'mount': if (press & BTN.attack) { swing(0); break; } if (on(BTN.block)) { go('block'); break; } if (p.t >= RIDE.up) { const s = steedOf(p); p.ride = s ? s.m + 1 : 0; go('idle'); } break;
+    case 'mount': if (press & BTN.attack) { swing(0); break; } if (on(BTN.block) && canBlock(p)) { go('block'); break; } if (p.t >= RIDE.up) { const s = steedOf(p); p.ride = s ? s.m + 1 : 0; go('idle'); } break;
     case 'swing': {
       const s = moveOf(p);
       if (weaponOf(p).auto) {                                  // fires while held, on the move; letting go after long enough looses the charged attack
@@ -180,7 +188,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     case 'block':
       if (len > 0.2) { vx = mx * MOVE.walk * 0.35; vy = my * MOVE.walk * 0.35; p.gait = 1; }
       if (special === 'brace' && press & BTN.attack && p.sta >= BASH.cost) { if (len > 0.2) face(p, mx, my); p.sta -= BASH.cost; p.queued = false; go('bash'); break; }
-      if (!on(BTN.block) || p.sta <= 0) go('idle');
+      if (!on(BTN.block) || !canBlock(p)) go('idle');
       break;
     case 'bash': if (p.t < BASH.b) { vx = p.fx * BASH.speed; vy = p.fy * BASH.speed; } if (p.t >= BASH.end) { if (p.queued) swing(0); else go('idle'); } break;
     case 'step': { const k = BACK.speed * (1 - 0.7 * p.t / BACK.end); vx = p.way[0] * k; vy = p.way[1] * k; if (p.t >= BACK.end) { if (p.queued) swing(0); else go('idle'); } break; }
@@ -198,7 +206,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     case 'hurt': if (p.t < 6) { vx = -p.fx * 4; vy = -p.fy * 4; } if (p.t >= 16) go('idle'); break;
   }
   if (sprint) { p.sta = Math.max(0, p.sta - MOVE.drain * DT); if (p.sta <= 0) p.winded = true; }
-  else if (p.act !== 'block' && !evading(p) && !p.air) p.sta = Math.min(100, p.sta + MOVE.regen * st.sta * DT);
+  else if ((p.act !== 'block' || weaponOf(p).way !== 'strike') && !evading(p) && !p.air) p.sta = Math.min(100, p.sta + MOVE.regen * st.sta * DT);
   if (p.winded && p.sta >= MOVE.recover) p.winded = false;
 
   if (!vx && !vy) { p.lean = 0; return; }

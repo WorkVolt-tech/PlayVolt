@@ -25,9 +25,12 @@ export const CLASSES: readonly Class[] = [
     special: 'brace', move: ['Ice Wall', 'Brace behind a shield of ice that also covers your sides. Attack while bracing to bash'], combo: ['Held Breath', 'Each hit you block makes your next attack 35% stronger, up to three times'], after: 'after a blocked hit', flow: [3, 480] },
 ];
 export const specialOf = (k: number): Special | null => CLASSES[k]?.special ?? null;
-/** The class a weapon belongs to, or -1 for a stray: a rare find that anyone can use. */
+/** The class a weapon belongs to, or -1 for a stray: a rare find, for the classes in SUITS. */
 export const ownerOf = (weapon: number) => CLASSES.findIndex(k => k.weapons.includes(weapon));
-/** Everyone can use the weapons of their class, and strays. Someone who has not chosen yet may hold anything. */
+/** Which classes come across each stray, by its place in WEAPONS: the axe, the pistol and the rifle. */
+const SUITS: Record<number, readonly number[]> = { 6: [1, 0], 11: [4, 0], 14: [2, 5] };
+export const straysOf = (k: number) => Object.keys(SUITS).map(Number).filter(w => SUITS[w].includes(k));
+/** Everyone can use the weapons of their class, and a stray they already have. Someone who has not chosen yet may hold anything. */
 export const canUse = (k: number, weapon: number) => k < 0 || CLASSES[k].weapons.includes(weapon) || ownerOf(weapon) < 0;
 /** Colour sets each class can wear. */
 export const TONES = 4, STYLES = 3;

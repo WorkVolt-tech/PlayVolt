@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict';
+import test from 'node:test'; import { guardLabel, loadsText } from '../src/ui/copy.ts'; import { showMana } from '../src/ui/logic.ts'; import { born, newBuild } from '../src/sim/progress.ts'; import assert from 'node:assert/strict';
 import { PLACES_TOTAL, countFound, helps, bearing, canTravel, cleanCode, clockText, findNodes, firstPage, markOf, nodeTowards, offer, onMap, helpFrom } from '../src/ui/logic.ts'; import { grow, practiceBuild } from '../src/sim/progress.ts'; import { CLASSES } from '../src/sim/classes.ts'; import { TREE, gateOf, treeOf } from '../src/sim/tree.ts'; import { weaponAt } from '../src/sim/weapons.ts'; import { Explored, GRID } from '../src/client/explored.ts'; import { LANDMARKS } from '../src/sim/atlas.ts';
 test('a new journey shows its road neighbours as rumours and hides the rest', () => { const m = LANDMARKS.map((_, i) => markOf(i, 1, 1, 0)); assert.equal(m[0], 'home'); assert.deepEqual(m.map((v, i) => v === 'rumour' ? i : -1).filter(i => i >= 0), [1, 2, 3, 9]); assert.equal(m[7], 'hidden'); });
 test('there is always a rumour to follow until everything is found', () => { let found = 1; for (let n = 1; n < PLACES_TOTAL; n++) { const next = LANDMARKS.findIndex((_, i) => markOf(i, found, 1, 0) === 'rumour'); assert.ok(next > 0); found |= 1 << next; } assert.equal(countFound(found), PLACES_TOTAL); assert.equal(countFound(found, true), 0); LANDMARKS.forEach((l, i) => { if (l.kind === 'hollow') { assert.equal(markOf(i, found, 1, 0), 'hidden', 'nothing gives a secret away'); assert.equal(markOf(i, found | 1 << i, 1, 0), 'found'); } }); });
@@ -24,4 +24,9 @@ test('someone who pushes and gets nowhere is offered the way home, and nobody el
 test('a secret place that our class cannot leave offers the way home at once', () => {
   const h = LANDMARKS.find(l => l.kind === 'hollow')!; assert.deepEqual([0, 1, 2, 3, 4, 5].map(k => sealed(h.x, h.y + 1, k)), [true, true, false, true, false, true]); assert.equal(sealed(h.x, h.y + 6, 0), false);
   const well = [2004, 72] as const, beam = [2020, 87] as const, steam = [2015, 36] as const, hall = [2048, 72] as const; assert.deepEqual([0, 1, 2, 3, 4, 5].map(k => [well, beam, steam, hall].map(q => +sealed(...q, k)).join('')), ['1100', '1110', '0110', '1110', '1010', '1110']);
+});
+
+test('the block button and the mana bar follow the weapon in hand', () => {
+  assert.deepEqual((['strike', 'magic', 'shot'] as const).map(w => guardLabel(1, w)), ['Parry', 'Field', 'Counter']); assert.equal(guardLabel(5, 'strike'), 'Brace'); assert.equal(guardLabel(0, 'strike'), 'Block'); assert.equal(loadsText(2), '2 of 3 counter shots ready');
+  const b = born(newBuild(), 0, 0, 0)!; assert.deepEqual([showMana({ ...b, s: [-1, -1, -1] }, 0, true), showMana({ ...b, s: [-1, -1, -1] }, 1, true), showMana({ ...b, s: [-1, -1, -1] }, 0, false)], [false, true, true]);
 });

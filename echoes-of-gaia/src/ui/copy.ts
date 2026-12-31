@@ -1,5 +1,5 @@
 // Every rule and control is worded once, here.
-import type { Device } from '../client/input.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { ATTRS, CLASSES, specialOf, type Special } from '../sim/classes.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
+import type { Device } from '../client/input.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { ATTRS, CLASSES, specialOf, type Special } from '../sim/classes.ts'; import type { Way } from '../sim/weapons.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
 export const PITCH_LINE = 'Walk an island with no loading screens, alone or with three friends.';
 export const CONTROLS: Record<Device, [action: string, how: string][]> = {
   keys: [['Move', 'WASD or arrow keys'], ['Attack', 'J or left click'], ['Charged attack', 'Hold attack, then let go'], ['Block', 'K, Shift or right click'], ['Dodge', 'Space'], ['Sprint or gallop', 'Keep holding dodge'], ['Ride and get off', 'R'], ['Next weapon', 'Q'], ['Cast spells', '1, 2 and 3'], ['Hero and gear', 'T'], ['Use waystone, forge or chest, or help a friend', 'E'], ['Map', 'M'], ['Journal', 'N'], ['Menu', 'Esc']],
@@ -8,6 +8,15 @@ export const CONTROLS: Record<Device, [action: string, how: string][]> = {
 };
 /** What the dodge and block buttons are called for each class, on touch screens and in the list of controls. */
 const LABELS: Record<Special, [dodge: string, block: string]> = { roll: ['Roll', 'Block'], parry: ['Dodge', 'Parry'], glide: ['Glide', 'Block'], step: ['Step', 'Block'], slide: ['Slide', 'Block'], brace: ['Dodge', 'Brace'] };
+/** On touch screens the block button says what blocking does with the weapon in hand. */
+export const guardLabel = (cls: number, way: Way) => way === 'magic' ? 'Field' : way === 'shot' ? 'Counter' : labelsOf(cls)[1];
+/** How each kind of weapon blocks. */
+export const GUARD: Record<Way, string> = {
+  strike: 'Blocking stops hits from the front and costs stamina. Block just before a hit to parry it and daze the attacker.',
+  magic: 'Blocking raises a force field all around you. Hits cost mana and a little health. Without mana, your health pays. Raise it just before a hit and the hit costs nothing and bursts back.',
+  shot: 'Blocking shoots back at whatever hits you from the front, up to three times before you have to reload. Heavy attacks take two shots. Raise it just before a hit to daze the attacker, and your next shot does double damage.',
+};
+export const loadsText = (n: number) => `${n} of 3 counter shots ready`;
 export const labelsOf = (cls: number) => { const s = specialOf(cls); return s ? LABELS[s] : ['Dodge', 'Block'] as const; };
 /** Controls with the words this class uses. A Thornstrider keeps holding to glide first, and sprints after landing. */
 export const controlsFor = (device: Device, cls: number) => { const [d, b] = labelsOf(cls); return CONTROLS[device].map(([a, how]) => [a === 'Dodge' ? d : a === 'Block' ? b : a, how] as const); };
@@ -27,6 +36,7 @@ export const RULES = [
   'Elders are the large creatures of the story. They cannot be interrupted at first, stamp when you stay close, and call others as they weaken.',
   'With friends, everyone has their own story. Fights and places count for everyone nearby who is at that step. Conversations are yours alone.',
   'Tap attack three times for a combo, or hold it and let go for a charged attack. Block just before a hit to parry.',
+  'Each kind of weapon blocks in its own way: striking weapons guard, magic raises a force field and shooting weapons shoot back. Swap weapons to change how you block.',
   'You carry three weapons: one that strikes, one of magic and one that shoots. A weapon gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
   'Each class has its own defensive move and its own way to build a combo. Both are on the You page of the Hero menu.',
   'Every level gives one skill point for magic and one point for the tree. Defeat three creatures of a region to wake its magic.',
@@ -38,8 +48,8 @@ export const RULES = [
   'A creature that glows all over is made of its element. That element does nothing to it, but the one that beats it always works.',
   'Iron bands turn blades, arrows and bullets, so those do half. Magic goes straight through.',
   'Creatures grow stronger further from Hearthhome. Their level is shown above them.',
-  'Parrying dazes a creature, and dazed creatures take extra damage. A parried orb flies back.',
-  'Blocking uses stamina. If it runs out, your guard breaks.',
+  'Dazed creatures take extra damage. A parried orb flies back.',
+  'Guarding uses stamina, and your guard breaks when it runs out. A force field uses mana, which does not return while it is up. Counter shots reload one at a time while you are not blocking.',
   'Health returns slowly once you have been out of a fight for a while.',
   'In a room, stand beside a fallen friend and hold use to bring them back.',
   'In a room, open the Room page to go straight to a friend, as long as neither of you is in a fight.',

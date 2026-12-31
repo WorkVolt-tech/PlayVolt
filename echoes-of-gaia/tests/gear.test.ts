@@ -1,7 +1,8 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { Room } from '../src/net/room.ts'; import { Prediction } from '../src/net/prediction.ts'; import { World } from '../src/sim/world.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { readSave } from '../src/sim/save.ts'; import type { Player } from '../src/sim/player.ts'; import type { Snap } from '../src/net/protocol.ts';
-import { ARMOUR, BAG, BASES, BONUSES, FORGE, GEM0, GEMS, HANDS, STRAYS, STUFF, baseOfWeapon, bonusOf, canWear, find, fxOf, make, nameOf, packWorn, rarity, readItem, readWorn, salvaged, socketsMost, weaponIn, type Item } from '../src/sim/items.ts';
-import { armOf, born, lookOf, newBuild, statsOf, strip, wear, type Build } from '../src/sim/progress.ts'; import { CLASSES, ownerOf } from '../src/sim/classes.ts'; import { fxText } from '../src/sim/tree.ts'; import { compare, gain, inOrder, clearance } from '../src/ui/logic.ts';
+import { ARMOUR, BAG, BASES, BONUSES, FORGE, GEM0, GEMS, HANDS, STRAYS, STUFF, baseOfWeapon, bonusOf, canWear, find, fxOf, make, nameOf, packWorn, rarity, reward, readItem, readWorn, salvaged, socketsMost, weaponIn, type Item } from '../src/sim/items.ts';
+import { armOf, born, lookOf, newBuild, statsOf, strip, wear, type Build } from '../src/sim/progress.ts'; import { CLASSES, canUse, ownerOf, straysOf } from '../src/sim/classes.ts'; import { fxText } from '../src/sim/tree.ts'; import { compare, gain, inOrder, clearance } from '../src/ui/logic.ts';
+import { FOLK, waresOf } from '../src/sim/folk.ts'; import { WEAPONS } from '../src/sim/weapons.ts';
 const dice = (s: number) => () => (s = s * 48271 % 2147483647) / 2147483647, key = (b: Build) => { const { rules, ...s } = statsOf(b); return JSON.stringify(s) + [...rules]; };
 const room = () => { let n = 0; const r = new Room(7, () => 'token-' + n++); (r.sim as unknown as { population: () => void }).population = () => {}; return r; };
 const hero = (r: Room, name = 'A', cls = 0): Player => { const id = r.join(name, () => {})!.id; r.command(id, { c: 'born', cls, style: 0, tone: 0 }); const p = r.sim.players.get(id)!; Object.assign(p, { x: 0, y: 3, hp: p.maxHp }); wait(r); return p; }, wait = (r: Room) => { for (let i = 0; i < 31; i++) r.step(); };
@@ -37,6 +38,19 @@ test('crafting costs what it says, only in town, and gems always come back', () 
   cmd(r, p, { c: 'set', id: it().i, at: 1, gem: 7 }); for (let i = 0; i < 5; i++) { p.mats = p.mats.map((v, k) => k < 3 ? 900 : v); assert.equal(cmd(r, p, { c: 'improve', id: it().i }), true); } assert.equal(cmd(r, p, { c: 'improve', id: it().i }), false); const m = p.mats[GEM0 + 7]; cmd(r, p, { c: 'salvage', ids: [it().i] }); assert.equal(p.mats[GEM0 + 7], m + 1); assert.equal(gems(), n);
   assert.equal(cmd(r, p, { c: 'fuse', gem: 0 }), true); assert.equal(p.mats[GEM0], 87); assert.equal(p.mats[GEM0 + 1], 91); assert.equal(cmd(r, p, { c: 'fuse', gem: 2 }), false); assert.equal(cmd(r, p, { c: 'forge', base: baseOfWeapon(CLASSES[3].weapons[0]), grade: 0 }), false); const strayed = STRAYS.map(baseOfWeapon); for (const base of strayed) assert.equal(cmd(r, p, { c: 'forge', base, grade: 2 }), false, 'strays are only found');
   Object.assign(p, { x: 60, y: 2 }); assert.equal(cmd(r, p, { c: 'forge', base: 6, grade: 0 }), false, 'far from town');
+});
+test('every weapon that drops, is given or is sold suits the hero who gets it', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(k => straysOf(k).map(w => WEAPONS[w].id)), [['axe', 'pistol'], ['axe'], ['rifle'], [], ['pistol'], ['rifle']]);
+  for (let k = 0; k < 6; k++) {
+    const d = dice(k + 11), fits = (it: Item, from: string) => { const w = weaponIn(it); assert.ok(w < 0 || (canUse(k, w) && (CLASSES[k].weapons.includes(w as never) || straysOf(k).includes(w))), `${CLASSES[k].name}: ${nameOf(it)} from ${from}`); return w; }, seen = new Set<number>();
+    for (let i = 0; i < 12000; i++) { seen.add(fits(find(k, 1 + i % 50, d), 'a creature')); seen.add(fits(reward(k, 1 + i % 50, d), 'a chest')); } seen.delete(-1); assert.deepEqual([...seen].sort(), [...CLASSES[k].weapons, ...straysOf(k)].sort(), 'and all of them turn up');
+    for (let who = 0; who < FOLK.length; who++) for (let day = 0; day < 60; day++) for (const w of waresOf(who, day, k, 20)) if ('item' in w) fits(w.item, FOLK[who].name);
+  }
+  for (let i = 0; i < 3000; i++) assert.equal(weaponIn(find(-1, 30, dice(i + 1), .5, 2)), -1, 'nobody knows yet what suits them');
+});
+test('in company each hero finds what suits their own class, whoever struck the last blow', () => {
+  const r = room(), ps = [0, 1, 2, 3].map(k => hero(r, 'H' + k, k)); for (let n = 0; n < 500; n++) { const e = newEnemy('9,9,' + n, 'meadow', 0, 3, 30); r.sim.enemies.set(e.id, e); e.nature = { ...e.nature, hide: 1 } as typeof e.nature; (r.sim as unknown as { defeat: (...a: unknown[]) => void }).defeat(e, ps[n % 4], 0); r.sim.tick++; }
+  const n = [0, 0, 0, 0]; for (const q of r.sim.drops.values()) { const w = weaponIn(q.item), k = r.sim.players.get(q.own)!.b.k; if (w >= 0) { n[k]++; assert.ok(CLASSES[k].weapons.includes(w as never) || straysOf(k).includes(w), WEAPONS[w].name + ' for a ' + CLASSES[k].name); } } assert.ok(n.every(q => q > 3), n.join());
 });
 test('a stray weapon takes the place of its kind and gives it back', () => { const r = room(), p = hero(r, 'A', 4), was = [...p.b.w], axe = put(p, make(baseOfWeapon(STRAYS[0]), 3, 5, dice(6))); assert.equal(cmd(r, p, { c: 'wear', id: axe.i }), true); assert.ok(p.b.w.includes(STRAYS[0])); const at = p.b.g.findIndex(q => q?.i === axe.i); assert.ok(at >= HANDS); assert.equal(cmd(r, p, { c: 'strip', at }), true); assert.deepEqual(p.b.w, was); });
 test('finds: everyone has their own, walking over picks up, a full bag leaves them, and they do not last for ever', () => {

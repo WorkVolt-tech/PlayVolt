@@ -23,7 +23,8 @@ export const showStamina = (sta: number) => sta < 99.5;
 /** Element to open first: a newly woken one with nothing learned while there are points, otherwise the one most used. */
 export const startElement = (b: Build) => { const fresh = points(b) > 0 ? [1, 2, 3].find(i => awake(b, i) && !spentIn(b, i)) : undefined; return fresh ?? [0, 1, 2, 3].reduce((a, i) => spentIn(b, i) > spentIn(b, a) ? i : a, 0); };
 /** Mana is shown once there is something to spend it on. */
-export const showMana = (b: Build) => b.s.some(i => i >= 0);
+/** Mana matters with a spell at hand, with a magic weapon out, since its force field runs on it, and until it is full again. */
+export const showMana = (b: Build, arm: 0 | 1 | 2 = 0, full = true) => b.s.some(i => i >= 0) || WEAPONS[b.w[arm]].way === 'magic' || !full;
 /** Where the Hero menu opens: wherever there is something to spend. */
 export type Page = 'gear' | 'tree' | 'magic' | 'weapons' | 'self';
 export const firstPage = (b: Build): Page => growing(b) > 0 ? 'tree' : points(b) > 0 ? 'magic' : 'gear';

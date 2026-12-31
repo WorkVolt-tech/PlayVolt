@@ -2,12 +2,12 @@
 import { LANDMARKS } from './atlas.ts';
 import { hash } from './noise.ts'; import { Works } from './works.ts'; import { inDen, under, wakeAt } from './ringworks.ts';
 import { CLAD, CLAD_BOSS, DAZE, FLINCH, isBoss, ORB, STEADY, TRAIL, committed, daze, elderId, kindOf, newElder, packOf, specOf, widthOf, levelAt, natureOf, newEnemy, notice, packAt, recover, remember, rouse, setMood, stepEnemy, type Enemy, type Mind } from './creatures.ts';
-import { AFTER, AID, BACK, BASH, BTN, DT, HZ, PARRY, RELAY, SLIDE, WAKE, become, echoes, invulnerable, knows, moveOf, moveTo, place, rankOf, stepPlayer, stir, weaponOf, type Input, type Player } from './player.ts';
+import { COUNTER, FIELD, AFTER, AID, BACK, BASH, BTN, DT, HZ, PARRY, RELAY, SLIDE, WAKE, become, echoes, invulnerable, knows, moveOf, moveTo, place, rankOf, stepPlayer, stir, weaponOf, type Input, type Player } from './player.ts';
 import { UNDO_MOST, edit, keep, type AdminChange, type Edit, type Kept } from './admin.ts'; import { MASTERY, addEcho, addMastery, addXp, awake, PER_MINUTE, born, dress, equip, grow, growth, killXp, learn, practiceBuild, prune, rank, respec, setSlot, statsOf, strip, uproot, wear, xpFrom, type Build } from './progress.ts';
 import { BLOOM, CAST, HEAT, HIDE, HOLD, KINDS, SKILLS, SPRING, WARD_TIME, affinity, bloom, briar, cinder, natural, ring, shard, tow, ward, wisp, wisps } from './skills.ts';
 import { BLEED, LANTERN, ULT, WEAPONS, weaponAt, type Charged, type Move, type Weapon } from './weapons.ts'; import type { Rule } from './tree.ts';
-import { CLASSES } from './classes.ts'; import { ARMOUR, BAG, BETTER, CHARM0, CHEST, DRILL, DROP, FORGE, GEM0, GEMS, MOST, SADDLE, STRAYS, STUFF, affords, baseOfWeapon, canForge, find, forge, improveCost, make, pay, renewCost, reroll, rerollCost, salvaged, socketsMost, stuffFrom, type Cost, type Item } from './items.ts'; import { newBeast, stepBeast, type Beast, type Pack } from './beasts.ts'; import { CHARMS, COATS, FALL, FLEE, KEEP, KNEEL, STABLE, TAME_RANGE, charmUsed, isKin, isRare, learned, newPet, petAtk, petBond, petDef, petHp, petName, raise, tameChance, type Pet } from './kin.ts'; import { BOAR, HERD, MOUNTS, SADDLE_COST, charmOn, luckOf, newSteed } from './mounts.ts'; import { GRID, bolt, herdAt, newWild, stepWild, type Spot, type Wild } from './herds.ts'; import { CHUNK, inTown, waystoneAt, type World } from './world.ts'; import { FOLK, TALK, folkAt, waresOf } from './folk.ts'; import { DAY, START_CLOCK, dayAt, hourAt } from './time.ts'; import { begin, boardNear, bought, canTake, counted, dropped, echoNear, liveOf, offered, isNight, onward, soldOut, stepOf, worthOf } from './story.ts'; import { FOES, JOBS, QUESTS, needOf, questOf, type Deed, type Gain, type Step } from './quests.ts';
-export type EvKind = /** Underground. */ 'locked' | 'below' | 'lever' | 'lamp' | 'coffer' | 'open' | 'quench' | 'reheat' | 'mark' | 'spill' | 'spit' | 'climbs' | 'hit' | 'hurt' | 'block' | 'parry' | 'break' | 'kill' | 'mastery' | 'level' | 'echo' | 'awake' | 'down' | 'up' | 'found' | 'way' | 'alert' | 'daze' | 'freeze' | 'crash' | 'land' | 'pop' | 'cast' | 'blast' | 'heal' | 'ward' | 'spring' | 'loot' | 'stuff' | 'full' | 'made' | 'kneel' | 'tamed' | 'shy' | 'felled' | 'lost' | 'grown' | 'steed' | 'startle' | 'shove' | 'begun' | 'step' | 'quest' | 'aided' | 'rises' | 'calls' | 'elder';
+import { CLASSES, straysOf } from './classes.ts'; import { ARMOUR, BAG, BETTER, CHARM0, CHEST, DRILL, DROP, FORGE, GEM0, GEMS, MOST, SADDLE, STUFF, affords, baseOfWeapon, canForge, find, forge, improveCost, make, pay, renewCost, reroll, rerollCost, salvaged, socketsMost, stuffFrom, type Cost, type Item } from './items.ts'; import { newBeast, stepBeast, type Beast, type Pack } from './beasts.ts'; import { CHARMS, COATS, FALL, FLEE, KEEP, KNEEL, STABLE, TAME_RANGE, charmUsed, isKin, isRare, learned, newPet, petAtk, petBond, petDef, petHp, petName, raise, tameChance, type Pet } from './kin.ts'; import { BOAR, HERD, MOUNTS, SADDLE_COST, charmOn, luckOf, newSteed } from './mounts.ts'; import { GRID, bolt, herdAt, newWild, stepWild, type Spot, type Wild } from './herds.ts'; import { CHUNK, inTown, waystoneAt, type World } from './world.ts'; import { FOLK, TALK, folkAt, waresOf } from './folk.ts'; import { DAY, START_CLOCK, dayAt, hourAt } from './time.ts'; import { begin, boardNear, bought, canTake, counted, dropped, echoNear, liveOf, offered, isNight, onward, soldOut, stepOf, worthOf } from './story.ts'; import { FOES, JOBS, QUESTS, needOf, questOf, type Deed, type Gain, type Step } from './quests.ts';
+export type EvKind = /** Underground. */ 'locked' | 'below' | 'lever' | 'lamp' | 'coffer' | 'open' | 'quench' | 'reheat' | 'mark' | 'spill' | 'spit' | 'climbs' | 'hit' | 'hurt' | 'block' | 'parry' | 'break' | /** A force field held, ran out of mana; a counter shot, at what it hit. */ 'field' | 'drained' | 'counter' | 'kill' | 'mastery' | 'level' | 'echo' | 'awake' | 'down' | 'up' | 'found' | 'way' | 'alert' | 'daze' | 'freeze' | 'crash' | 'land' | 'pop' | 'cast' | 'blast' | 'heal' | 'ward' | 'spring' | 'loot' | 'stuff' | 'full' | 'made' | 'kneel' | 'tamed' | 'shy' | 'felled' | 'lost' | 'grown' | 'steed' | 'startle' | 'shove' | 'begun' | 'step' | 'quest' | 'aided' | 'rises' | 'calls' | 'elder';
 /** n is an amount or an index, by the player who caused it, r a radius, el an element, weak: 1 when a creature minds that more, -1 when it minds it less, -2 when it does not mind at all. */
 export interface Ev { k: EvKind; x: number; y: number; n: number; by: number; crit?: boolean; r?: number; el?: number; weak?: 1 | -1 | -2 }
 /** A thrown orb. own is the player who sent it back, or -1. */
@@ -93,7 +93,7 @@ export class Sim implements Mind, Pack {
   private use(p: Player) {
     if (p.act !== 'idle' || this.tame(p) || this.charm(p) || this.works.use(p)) return; const own = this.beasts.get(p.id); if (own?.mood === 'down' && Math.hypot(own.x - p.x, own.y - p.y) < REVIVE_RANGE) return;
     const w = waystoneNear(p.x, p.y); if (w < 0) return; const pet = this.pet(p); if (pet && !p.fall) p.vigor = petHp(pet);
-    p.ways |= 1 << w; p.home = w; p.hp = p.maxHp; p.mp = p.maxMp; this.say('way', p, w, p.id); this.did(p, 'way');
+    p.ways |= 1 << w; p.home = w; p.hp = p.maxHp; p.mp = p.maxMp; p.loads = COUNTER.loads; this.say('way', p, w, p.id); this.did(p, 'way');
   }
   /** Holding use beside a fallen friend brings them back. Two helpers are twice as fast. */
   private help(p: Player) {
@@ -145,7 +145,7 @@ export class Sim implements Mind, Pack {
   stuff(p: Player, list: [at: number, n: number][]) { if (!list.length) return; const m = [...p.mats]; for (const [at, n] of list) { m[at] = Math.min(9999, m[at] + n); this.say('stuff', p, at * 1000 + n, p.id); } p.mats = m; }
   leave(p: Player, item: Item, x: number, y: number) { const id = this.nextOrb++, mine = [...this.drops.values()].filter(d => d.own === p.id); if (mine.length >= 30) this.drops.delete(mine[0].id); this.drops.set(id, { id, own: p.id, item, x, y, t: 0 }); }
   /** A bag with some of everything, for trying gear on in practice. */
-  stock(p: Player) { const d = () => this.random(), own = CLASSES[Math.max(0, p.b.k)].weapons; p.bag = []; p.mats = STUFF.map((_, i) => i < GEM0 ? 500 : i === SADDLE ? 1 : 9); for (let b = 0; b < ARMOUR; b++) this.give(p, make(b, 1 + (b * 3 + (b >> 2)) % 5, 40, d)); for (const w of own) for (const r of [2, 5]) this.give(p, make(baseOfWeapon(w), r, 40, d)); for (const w of STRAYS) this.give(p, make(baseOfWeapon(w), 3, 40, d)); p.pets = KINDS.map((kind, i) => ({ ...newPet({ kind, nature: natural(kind), lv: 40 }, i + 1, i % COATS.length, 40, d), n: ['Pippin', 'Ember', 'Nimbus', 'Moss'][i] })); p.side = p.vigor = p.fall = 0; p.steeds = MOUNTS.map((_, m) => newSteed(m, m % 3, m + 1, d)); p.mount = 1; p.ride = 0; p.dry = null; }
+  stock(p: Player) { const d = () => this.random(), own = CLASSES[Math.max(0, p.b.k)].weapons; p.bag = []; p.mats = STUFF.map((_, i) => i < GEM0 ? 500 : i === SADDLE ? 1 : 9); for (let b = 0; b < ARMOUR; b++) this.give(p, make(b, 1 + (b * 3 + (b >> 2)) % 5, 40, d)); for (const w of own) for (const r of [2, 5]) this.give(p, make(baseOfWeapon(w), r, 40, d)); for (const w of straysOf(p.b.k)) this.give(p, make(baseOfWeapon(w), 3, 40, d)); p.pets = KINDS.map((kind, i) => ({ ...newPet({ kind, nature: natural(kind), lv: 40 }, i + 1, i % COATS.length, 40, d), n: ['Pippin', 'Ember', 'Nimbus', 'Moss'][i] })); p.side = p.vigor = p.fall = 0; p.steeds = MOUNTS.map((_, m) => newSteed(m, m % 3, m + 1, d)); p.mount = 1; p.ride = 0; p.dry = null; }
   /** Changes one item wherever it is carried: worn or in the bag. */
   private alter(p: Player, id: number, f: (it: Item) => Item) { if (p.bag.some(q => q.i === id)) p.bag = p.bag.map(q => q.i === id ? f(q) : q); else become(p, { ...p.b, g: p.b.g.map(q => q?.i === id ? f(q) : q) }); }
   /** Null when this is not about gear at all. Every request is checked here, so a client can only ask. */
@@ -335,7 +335,7 @@ export class Sim implements Mind, Pack {
     let k = power * p.atk * bond * (1 + (how.more ?? 0)) * (tie?.gift === 'hard' ? 1.5 : 1) * (el < 0 ? 1 : wp ? 1 + (st.el[el] - 1) / 2 : st.el[el]) * (dazed ? 1.5 * (rule('open') ? 1.2 : 1) : 1); if (e.root) k *= 1 + 0.1 * rank(p.b, 'growth'); if (e.slow || e.ice) k *= 1 + 0.08 * rank(p.b, 'brittle');
     if (w < 0) k *= st.spell * (1 + (this.verse.get(p.id) ?? 0)) * (knows(p, 'staff', 20) ? 1.15 : 1);
     else {
-      let more = st.dmg[w] + (p.heat ? HEAT.dmg : 0) + (p.lift ? 0.15 : 0); if (p.fresh) { more += 0.4; p.fresh = 0; } if (rule('kindled') && e.burn) more += 0.15; if (p.after) more += st.after[w]; if (e.mark && id !== 'lantern') more += 0.12;
+      let more = st.dmg[w] + (p.heat ? HEAT.dmg : 0) + (p.lift ? 0.15 : 0); if (p.fresh) { more += 0.4; p.fresh = 0; } if (p.primed && WEAPONS[w].way === 'shot' && !how.extra) { k *= 2; p.primed = 0; } if (rule('kindled') && e.burn) more += 0.15; if (p.after) more += st.after[w]; if (e.mark && id !== 'lantern') more += 0.12;
       if (cls === 0 || cls === 2) more += 0.08 * p.flow; if (cls === 4) more += 0.04 * p.flow + ((knock < 0 ? -1 : 1) * (dx * e.dx + dy * e.dy) > 0.35 ? 0.2 : 0);
       if (rule('hex') && (e.burn || e.cut || e.slow || e.root || e.ice)) more += 0.18;
       if (id === 'greatsword' && p.b.m[w] >= 20 && life > 0.7) more += 0.25; if (id === 'revolver' && rule('lastword') && life < 0.35) more += 0.3; if (id === 'crossbow' && rule('heavydraw') && dazed) more += 0.2;
@@ -586,26 +586,34 @@ export class Sim implements Mind, Pack {
     if (p.god) { const o = this.orbs.get(h.orb); if (o) this.pop(o); return; }
     const e = this.enemies.get(h.from), o = this.orbs.get(h.orb), dx = h.x - p.x, dy = h.y - p.y, l = Math.hypot(dx, dy) || 1, ax = o ? -o.vx / ORB.speed : dx / l, ay = o ? -o.vy / ORB.speed : dy / l; p.calm = 0;
     const stop = (k: number) => { if (h.orb >= 0) { if (o) this.pop(o); } else if (e && e.mood !== 'stun') { this.forget(e.id); recover(this, e); e.kx = ax * k; e.ky = ay * k; } };
-    const st = statsOf(p.b), rule = (r: Rule) => st.rules.has(r), busy = p.act === 'swing' || p.act === 'charge' || p.act === 'spin';
-    if (p.act === 'block' && ax * p.fx + ay * p.fy > (p.b.k === 5 ? -0.8 : -0.1)) {
+    const st = statsOf(p.b), rule = (r: Rule) => st.rules.has(r), busy = p.act === 'swing' || p.act === 'charge' || p.act === 'spin', way = weaponOf(p).way, weapon = p.b.w[p.arm]; let field = false;
+    if (p.act === 'block' && (way === 'magic' || ax * p.fx + ay * p.fy > (p.b.k === 5 ? -0.8 : -0.1))) {
       if (rule('guard')) p.answer = 90; if (p.b.k === 5) { stir(p); p.after = AFTER; if (rule('deep')) this.heal(p, p.maxHp * 0.03); }
       if (p.t <= PARRY + (rule('unbroken') ? 3 : 0) + (p.b.k === 1 ? 4 : 0)) {
         this.say('parry', p, 0, p.id); if (p.b.k === 1) this.did(p, 'move'); if (rule('cold') && p.ward < p.maxHp * 0.12) { p.ward = Math.round(p.maxHp * 0.12); p.wardT = WARD_TIME; this.say('ward', p, 1, p.id); }
-        if (h.orb >= 0) { if (o) { this.harms = this.harms.filter(q => q.orb !== o.id); Object.assign(o, { x: p.x + p.fx * 0.5, y: p.y + p.fy * 0.5, vx: p.fx * ORB.speed * 1.6, vy: p.fy * ORB.speed * 1.6, t: 0, own: p.id }); } }
+        if (h.orb >= 0) { if (o) { this.harms = this.harms.filter(q => q.orb !== o.id); Object.assign(o, { x: p.x + p.fx * 0.5, y: p.y + p.fy * 0.5, vx: p.fx * ORB.speed * 1.6, vy: p.fy * ORB.speed * 1.6, t: 0, own: p.id }); } if (way === 'shot' && e && e.foe0 < 0) { this.forget(e.id); daze(e, DAZE); this.say('daze', e, 0, p.id); } }
+        else if (way === 'magic') stop(8);
         else if (e) { this.forget(e.id); daze(e, DAZE); e.kx = ax * 8; e.ky = ay * 8; this.say('daze', e, 0, p.id); }
-        if (p.b.k === 1) { p.after = AFTER; this.say('blast', p, BLASTS.indexOf('shock'), p.id, { r: 3 }); for (const o of this.near(p, p, 3)) { const l = Math.hypot(o.x - p.x, o.y - p.y) || 1; if (o !== e) this.wound(o, p, 0.4, (o.x - p.x) / l, (o.y - p.y) / l, { weapon: p.b.w[p.arm], el: -1, knock: 9, poise: 5, extra: true }); if (rule('deft')) this.ignite(o, p, this.fire(p)); } }
+        if (p.b.k === 1) { p.after = AFTER; this.say('blast', p, BLASTS.indexOf('shock'), p.id, { r: 3 }); for (const o of this.near(p, p, 3)) { const l = Math.hypot(o.x - p.x, o.y - p.y) || 1; if (o !== e || way === 'magic') this.wound(o, p, 0.4, (o.x - p.x) / l, (o.y - p.y) / l, { weapon: p.b.w[p.arm], el: -1, knock: 9, poise: 5, extra: true }); if (rule('deft')) this.ignite(o, p, this.fire(p)); } }
+        else if (way === 'magic') this.blast(p, p, 2.6, 0.6, { weapon, el: this.element(p), knock: 9, poise: 5, extra: true }, 'shock', true);
+        if (way === 'shot') p.primed = COUNTER.primed;
         this.winter(p); return;
       }
-      p.sta = Math.max(0, p.sta - (h.heavy ? 42 : 26) * st.block); stop(4);
-      if (p.sta > 0) { const n = Math.max(1, Math.round(p.maxHp * 0.03)); p.hp = Math.max(1, p.hp - n); this.say('block', p, n, p.id); return; }
-      this.say('break', p, 0, p.id);                                                          // out of stamina: the guard gives way
+      if (way === 'magic') { stop(4); field = true; }
+      else if (way === 'shot') {
+        const enough = p.loads >= (h.heavy ? COUNTER.heavy : 1); p.loads = Math.max(0, p.loads - (h.heavy ? COUNTER.heavy : 1)); this.say('counter', o ?? e ?? h, 0, p.id); stop(9);
+        if (enough) { if (h.orb < 0 && e) this.wound(e, p, 0.4, ax, ay, { weapon, el: -1, knock: 9, poise: 2, extra: true }); if (h.heavy) { const n = Math.max(1, Math.round(p.maxHp * COUNTER.chip)); p.hp = Math.max(1, p.hp - n); this.say('block', p, n, p.id); } return; }
+      } else { p.sta = Math.max(0, p.sta - (h.heavy ? 42 : 26) * st.block); stop(4); }
+      if (way === 'strike' && p.sta > 0) { const n = Math.max(1, Math.round(p.maxHp * 0.03)); p.hp = Math.max(1, p.hp - n); this.say('block', p, n, p.id); return; }
+      if (!field) this.say('break', p, 0, p.id);                                              // out of stamina or shots: the guard gives way
     } else if (!h.heavy) stop(0);                                                             // heavy rolls carry on through
     let n = Math.max(1, Math.round(damage(h.atk, p.def, this.random()) * st.hurt * (busy && rule('stone') ? 0.85 : 1)));
-    if (rule('keeper')) { const took = Math.min(Math.floor(p.mp), Math.round(n / 3)); p.mp -= took; n -= took; }
+    if (field) { const cost = FIELD.mana * n / p.maxHp * st.block, k = Math.min(1, p.mp / cost), had = p.mp >= 1; p.mp = Math.max(0, p.mp - cost); if (had && p.mp < 1) this.say('drained', p, 0, p.id); n = Math.max(1, Math.round(n * (FIELD.through * k + FIELD.bare * (1 - k)))); }
+    else if (rule('keeper')) { const took = Math.min(Math.floor(p.mp), Math.round(n / 3)); p.mp -= took; n -= took; }
     if (p.ward > 0) { const took = Math.min(p.ward, n); p.ward -= took; n -= took; this.say('ward', p, p.ward > 0 ? 2 : 0, p.id); if (p.ward <= 0) { p.wardT = 0; this.winter(p); } if (n <= 0) { p.safe = 20; return; } }
-    p.hp -= n; p.safe = 50; this.say('hurt', p, n, p.id);
+    p.hp -= n; if (field) this.say('field', p, n, p.id); else { p.safe = 50; this.say('hurt', p, n, p.id); }
     if (p.hp <= 0 && rank(p.b, 'spring') && !p.spring) { p.hp = Math.round(p.maxHp * 0.3); p.spring = SPRING; p.safe = 90; this.say('spring', p, 0, p.id); }
-    if (p.hp > 0 && (rule('rooted') || (p.ride && !h.heavy) || (busy && knows(p, 'hammer', 20)))) return;
+    if (p.hp > 0 && (field || rule('rooted') || (p.ride && !h.heavy) || (busy && knows(p, 'hammer', 20)))) return;
     p.act = 'hurt'; p.t = 0; p.ride = 0; p.queued = false; p.fx = ax; p.fy = ay;
     if (p.hp <= 0) { if (p.land) { p.x = p.land[0]; p.y = p.land[1]; p.land = null; p.air = 0; } p.hp = 0; p.act = 'down'; p.t = 0; p.aid = 0; p.wake = this.friend(p) ? WAKE.party : WAKE.alone; this.say('down', p, 0, p.id); }
   }

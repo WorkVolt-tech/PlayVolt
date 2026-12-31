@@ -222,6 +222,15 @@ Approved by the owner on 30 December 2026.
 - **Safety net:** four seconds of pushing without getting anywhere shows "Stuck? Return to ..." on the screen (`Lost` in `src/ui/logic.ts`). It shows at once in a secret place our class cannot leave (`sealed`), which "Go to" a friend can put us in. Not during a fight. With a gamepad it names the menu page instead.
 - Saves are unchanged (version 10). Protocol 12, since the ground is part of the shared rules. Browser part: `hole`.
 
+## Three ways to block, and finds that suit (0.17.0, approved by the owner on 31 December 2026)
+
+- **Finds:** `find` gives a hero only their class's three weapons, or an axe, pistol or rifle if it suits them (`SUITS` in `src/sim/classes.ts`: axe Waykeeper and Emberthane, pistol Waykeeper and Gloamdancer, rifle Thornstrider and Rimewarden, none for Runesinger). Whoever already has one may keep using it (`canUse`). A hero without a class finds no weapons. Merchants, quests, chests and the boss all follow the same rule; `tests/gear.test.ts` checks every source, and drops for four classes fighting together.
+- **Blocking follows the weapon in hand** (`Weapon.way`). `strike`: the old guard and parry, unchanged. `magic`: a force field on all sides; mana pays `FIELD.mana` times the share of full health a hit would cost, 15% still hurts, and without mana 60% does; mana does not return behind it. `shot`: `COUNTER`, three shots, front only, heavy hits take two and 5% health, one reloads every 2.5 seconds while not blocking.
+- **Good timing** (the parry window, longer for the Emberthane): magic pays nothing and bursts back, a shot costs nothing, dazes, and doubles the next shot (`Player.primed`). A well-timed block sends an orb back with all three, so the gong in the Ringworks works with any weapon.
+- Gear and tree nodes that make blocking cheaper lower stamina, mana and reload time alike. Held Breath, the bash, Iron Answer and the rules about blocking work with all three.
+- A normal hit from an equal creature costs 11 to 14 mana behind a force field (Rimewarden 7 to 8), the hardest ordinary ones up to 23. These are first numbers: how it feels needs the owner.
+- Protocol 13. Saves are unchanged (version 10); counter shots are full after loading. Browser part: `guard`; `net` checks that a friend sees the field.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
 - Rules, world, netcode, screen logic and art: 225 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
@@ -258,6 +267,7 @@ Approved by the owner on 30 December 2026.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
 - 0.16.1: every part passes in one run, `hole` included.
+- 0.17.0: every part passes in one run, `guard` included (251 tests in the rules, world, netcode and screen logic). Not tried: three ways to block in a real fight with people, on a real phone, or with a gamepad in hand.
 - Every part passes for 0.16.0, though not in one go: a full run found two faults (an unreadable button, a harmless browser error for a wrong code), and every part not yet run or affected was run again after the fix. `revive` failed once under load because the test looked too soon; it now waits for the message. `keys` and `fight` have flaked under load before.
 - Quests and boards with two real browsers in one room. Sharing is tested in the rules engine only.
 

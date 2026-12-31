@@ -1,6 +1,6 @@
 // Gear, materials and crafting. An item is a few small numbers; everything it does follows from the tables here.
 // Items are never changed in place. Bases, bonuses, powers and gems are saved by their place in these lists: only append.
-import { WEAPONS } from './weapons.ts'; import { CLASSES, canUse, ownerOf } from './classes.ts'; import type { Fx, Rule } from './tree.ts';
+import { WEAPONS } from './weapons.ts'; import { straysOf, CLASSES, canUse, ownerOf } from './classes.ts'; import type { Fx, Rule } from './tree.ts';
 export interface Item {
   /** Unique within one hero. */ i: number; /** Base: place in BASES. */ b: number; /** Rarity. */ r: number; lv: number;
   /** Bonuses, each with how well it rolled, 0 to 100. */ a: [id: number, roll: number][]; /** Sockets: a gem, or -1. */ g: number[]; /** How often it has been improved. */ u: number; /** Power, or -1. */ p: number; /** Kept safe from salvaging. */ k?: 1;
@@ -82,12 +82,12 @@ export function make(b: number, r: number, lv: number, d: Dice): Item {
 }
 /** Rarity of something found. luck lifts everything from rare upwards. The best finds wait until a hero has some road behind them. */
 export const rarity = (d: Dice, lv: number, luck = 0, least = 0) => pick(WEIGHTS.map((w, r) => r < least || (r === 4 && lv < 8) || (r === 5 && lv < 20) ? 0 : r >= 2 ? w * (1 + luck) : w), d);
-/** Weapons that belong to no class. Anyone can use one, once they find it. */
+/** Weapons that belong to no class. Only the classes they suit find them. */
 export const STRAYS = WEAPONS.map((_, i) => i).filter(i => ownerOf(i) < 0);
-/** Something a hero of this class can use. */
+/** Something a hero of this class can use, and is meant to. Without a class there is no telling, so no weapons. */
 export function find(k: number, lv: number, d: Dice, luck = 0, least = 0): Item {
-  const r = rarity(d, lv, luck, least); if (d() < 0.68) return make(Math.floor(d() * ARMOUR), r, lv, d);
-  const own = CLASSES[Math.max(0, k)].weapons, w = r >= 2 && d() < 0.22 ? STRAYS[Math.floor(d() * STRAYS.length)] : own[Math.floor(d() * own.length)]; return make(baseOfWeapon(w), r, lv, d);
+  const r = rarity(d, lv, luck, least); if (d() < 0.68 || k < 0) return make(Math.floor(d() * ARMOUR), r, lv, d);
+  const own = CLASSES[k].weapons, odd = straysOf(k), w = r >= 2 && odd.length && d() < 0.22 ? odd[Math.floor(d() * odd.length)] : own[Math.floor(d() * own.length)]; return make(baseOfWeapon(w), r, lv, d);
 }
 /** What suits each class best, by the keys of BONUSES. */
 const SUITS: readonly (readonly string[])[] = [['a0', 'a1', 'a2', 'dmg', 'spl', 'hp', 'cd'], ['a0', 'a4', 'poi', 'dmg', 'hp', 'cdm', 'e1'], ['a1', 'crit', 'pace', 'shot', 'dmg', 'dodge', 'sta', 'e0'], ['a2', 'spl', 'cd', 'cost', 'reg', 'mp', 'heal', 'e2'], ['a3', 'crit', 'cdm', 'pace', 'dodge', 'a1', 'e3'], ['a4', 'def', 'hp', 'block', 'a0', 'poi', 'heal']];
