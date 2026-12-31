@@ -257,9 +257,9 @@ Read `docs/character-overhaul.md` first: analysis, what is built, and the approv
 
 - Phase 1 (new man and woman, art pipeline): approved, with the progression plan.
 - Phase 2 (0.20.0: looks apart from class, gear on both bodies, shared looks, villagers): **built and waiting for approval. Not deployed.** Phase 3 (no classes) is next and not started.
-- Hero redesign (owner asked for it instead of phase 3): **prototype only, waiting for approval, not in the game.** See the last section of `docs/character-overhaul.md`. Private pages: prototypes https://claude.ai/artifact/A9tXZSUaUtPgPNpnMWQBDa and the try-out https://claude.ai/artifact/FWm9pMA2c3c74x5UtD9nxk.
+- Hero redesign (0.21.0; owner asked for it instead of phase 3 and approved the prototype): **built into the game on this branch, waiting for approval to go live. Not deployed.** See the last section of `docs/character-overhaul.md`. Private pages: playable preview https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy, prototypes https://claude.ai/artifact/A9tXZSUaUtPgPNpnMWQBDa.
 - When this is released, the room server and the website must go out together: protocol 14, save version 11.
-- Checked here: unit tests, every browser part, two browsers seeing each other's looks (`node tests/browser.integration.ts looks`), screens at 360x640, 390x844, 844x390 and 1280x720. In software graphics it runs at 9 to 10 frames a second, where the look before ran at 8.
+- Checked here for 0.21.0: 274 unit tests, server test, every browser part including `looks` (two browsers seeing each other's looks), screens at 360x640, 390x844, 844x390 and 1280x720, the crowded village by eye. Frame rate was not measured again; drawing times are in `docs/character-overhaul.md`.
 - **Not tested:** real phones and graphics hardware, Safari, Firefox, real people in co-op with the new look, screen readers. `mounts` and `hole` failed once each beside other parts and passed alone; they are sensitive to load.
 - Look at drawings with `scripts/sheet-figure.ts`, `scripts/shots-looks.ts` and `scripts/shots-folk.ts`.
 

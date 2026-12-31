@@ -1,13 +1,12 @@
-// What heroes are made of. PROTOTYPE: nothing in the game loads this folder. Villagers keep using ../figure alone,
-// so nothing here can change how they look.
+// What heroes are made of. Villagers keep using ../figure alone, so nothing here can change how they look.
 import { mat, rgb, type RGB, type V3 } from '../sculpt.ts'; import { Easel, add, cross, lerp, sub, unit, type Ring, type Skin } from '../figure/easel.ts';
-import { onTrunk, shapeOf, trunk, type Shape } from '../figure/body.ts'; import type { Stance } from '../figure/motion.ts'; import { trim } from '../figure/wear.ts';
+import { onTrunk, shapeOf, type Shape } from '../figure/body.ts'; import type { Stance } from '../figure/motion.ts'; import { trim } from '../figure/wear.ts';
 export type { RGB, V3 };
 const mix = (a: RGB, b: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(lerp(a[i], b[i], k))) as unknown as RGB;
 export const blend = mix;
 /** Dyes for heroes: deep, cool shadows and clean, warm lights, further apart than a villager's. */
 export const rich = (c: string, extra: Omit<Skin, 'ramp'> = {}): Skin => { const b = rgb(c); return { ramp: [mix(b, [14, 8, 44], 0.8), mix(b, [22, 10, 66], 0.56), mix(b, [44, 16, 84], 0.27), b, mix(b, [255, 226, 160], 0.2), mix(b, [255, 240, 200], 0.44), mix(b, [255, 252, 236], 0.72)], ...extra }; };
-const metal = (c: string, gloss: number): Skin => ({ ...mat(c), gloss });
+export const metal = (c: string, gloss: number): Skin => ({ ...mat(c), gloss });
 export const STEEL = metal('#141a38 #2c3a68 #5a74a8 #98b4dc #d0e4fa #ffffff', 1.1), DARK = metal('#0c0c20 #1c2040 #343c68 #5c6898 #98a4cc #e4ecff', 1), GOLD = metal('#48201c #8c4a1c #d08c24 #ffc840 #ffe88c #fffdf0', 1), BRASS = metal('#381c20 #6c4024 #a87434 #dcb058 #f8dc98 #fffbe4', 0.8), SOLE = mat('#120c18 #201828 #3a2c34 #5a4648');
 export const LINEN = rich('#f0e6d2'), HOSE = rich('#3a3650'), glow = (c: string): Skin => ({ ...mat(c), glow: true });
 export const flat = (m: Skin, i = 3) => m.ramp[Math.min(i, m.ramp.length - 1)] as RGB;
@@ -16,7 +15,7 @@ export const HERO_DYES = [['Forest', '#187a4a', '#f4b83c', '#6a3a26', '#b83a34']
 /** How the air moves cloth and hair: 0 to 1 of a gale, and where its waves are. */
 export interface Air { wind: number; phase: number; T: number }
 /** Everything a garment needs to know about who wears it. */
-export interface Hero { g: HeroEasel; b: Shape; s: Stance; skin: Skin; hair: Skin; main: Skin; second: Skin; hide: Skin; lining: Skin; grips: [V3 | null, V3 | null]; air: Air; sex: number }
+export interface Hero { g: HeroEasel; b: Shape; s: Stance; skin: Skin; hair: Skin; main: Skin; second: Skin; hide: Skin; lining: Skin; grips: [V3 | null, V3 | null]; air: Air; sex: number; /** The make worn on head, chest, back, hands and feet, or -1. */ on: readonly number[] }
 
 /** Long legs, square shoulders and a narrow waist. Girth still follows the build someone chose. */
 const bodies = new Map<number, Shape>();
@@ -35,7 +34,7 @@ export class HeroEasel extends Easel {
 // ---- shapes that several garments share
 export const row = (n: number, f: (k: number, i: number) => V3): V3[] => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
 /** Folds: a few deep ones, not many faint ones, so they still read from the game's distance. */
-export const drape = (m: Skin, n = 3, deep = 1, edge?: Skin, at = 0.9): Skin => ({ ...m, paint: (a, t) => { if (edge && t > at) return { color: flat(edge), tone: 0.04 }; const v = Math.sin(a * 6.2832 * n + t * 2); return { tone: (v > 0.55 ? 0.09 : v < -0.5 ? -0.15 : 0) * deep * Math.min(1, 0.35 + t) }; } });
+export const drape = (m: Skin, n = 3, deep = 1, edge?: Skin, at = 0.9): Skin => ({ ...m, paint: (a, t) => { if (edge && t > at) return { color: flat(edge), tone: 0.04 }; const own = m.paint?.(a, t, 0); if (own?.color) return own; const v = Math.sin(a * 6.2832 * n + t * 2); return { tone: (v > 0.55 ? 0.09 : v < -0.5 ? -0.15 : 0) * deep * Math.min(1, 0.35 + t) + (own?.tone ?? 0) }; } });
 /** A strip of cloth that streams from a point: a scarf's end, a sash, a ribbon. */
 export function ribbon({ g, air }: Hero, from: V3, long: number, wide: number, m: Skin, o: { side?: number; lag?: number; edge?: Skin; fork?: boolean; back?: number } = {}) {
   const N = 11, rows: V3[][] = [], lag = o.lag ?? 0; let p = from; const w = Math.max(0.14, air.wind); for (let i = 0; i <= N; i++) { const k = i / N, wave = Math.sin(air.phase - k * 5.2 + lag), d = unit([(o.side ?? 0) * (0.35 - k * 0.2) + wave * 0.34 * (0.35 + w), -(0.22 * (o.back ?? 1) + w * 1.15) + (w < 0.3 ? k * 0.12 : 0), -(1.02 - w * 0.92) + Math.cos(air.phase - k * 5.2 + lag) * 0.45 * w]); if (i) p = add(p, d, long / N); const across = unit(cross(d, unit([0.25 + wave * 0.3, -0.25, 1]))), W = wide * (0.72 + k * 0.5); rows.push([-1, -0.4, 0.4, 1].map(u => add(add(p, across, u * W), d, o.fork && i === N ? Math.abs(u) * 1.4 - 0.9 : 0))); }
@@ -57,4 +56,3 @@ export function plates({ g, b, s }: Hero, side: number, m: Skin, rim: Skin, o: {
 }
 /** A belt that may sit askew, with a buckle. */
 export function girdle({ g, b, s }: Hero, m: Skin, z: number, o = 1, wide = 1.3, slope = 0, buckle: Skin | null = GOLD) { const N = 30, ring = (h: number, e: number) => row(N, k => { const a = k * 4; return onTrunk(b, s, a, z + h + Math.cos(a * Math.PI / 2) * slope, o + e); }); g.next().mesh([ring(-wide / 2, -0.1), ring(-wide / 2, 0.32), ring(0, 0.45), ring(wide / 2, 0.32), ring(wide / 2, -0.1)], m, false, undefined, true); if (buckle) g.next().egg(onTrunk(b, s, 1, z, o + 0.55), [1.15, 0.45, 1.05], buckle, s.way([1, 0, 0], z), s.way([0, 1, 0], z), s.way([0, 0, 1], z)); }
-export { trunk };

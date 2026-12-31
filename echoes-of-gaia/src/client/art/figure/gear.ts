@@ -1,106 +1,11 @@
-// Gear as it is worn on the new bodies. The make decides the shape and the stuff, the rarity shows in the trim, and a
-// little of the wearer's own colours stays visible, so two people in the same set still differ. Every piece is laid
-// over the body's own shape, which is why it fits both bodies and every build.
-import { mat, type V3 } from '../sculpt.ts'; import { HEAD, along, foot, hand, limb, onTrunk, reach, torsoCut, trunk } from './body.ts'; import type { Limb } from './motion.ts';
-import { LAYER, add, cross, dot3, lerp, sub, unit, type Dab, type Ring, type Skin } from './easel.ts'; import { SOLE, arms, belt, boots, cloak, cloth, collar, folds, legs, panel, pouch, shoulder, skirt, sleeve, strap, trim, type Fit } from './wear.ts';
-type RGB = [number, number, number]; export const flat = (m: Skin, i = 3) => m.ramp[Math.min(i, m.ramp.length - 1)] as RGB, met = (c: string, gloss = 0.8): Skin => ({ ...mat(c), gloss }), lit = (c: string): Skin => ({ ...mat(c), glow: true });
-/** Trim for each rarity. The last two are lit from within. */
-export const TRIM: readonly Skin[] = [met('#33251f #5c4a44 #8c7464 #b8a088 #dcc8ac', 0.3), met('#183a20 #2c6c38 #4ca04c #84cc68 #c8f4a0'), met('#162c60 #24508c #3c80d0 #74b8f8 #d0ecff'), met('#34185c #5c3098 #8c50d0 #bc88f8 #ecd4ff'), lit('#d07c1c #f4ac34 #ffd868 #fff4b8'), lit('#c43074 #f45ca0 #ff9cc4 #ffe8f4')];
-/** What each make is made of: its body, its darker parts, and something soft at the edges. */
-const STUFF: readonly { main: Skin; dark: Skin; soft: Skin }[] = [
-  { main: mat('#16163c #2a2c64 #40468c #5c66b0 #8c9ad8 #c4d2f8'), dark: mat('#101030 #20204c #343470 #505098 #7474c0'), soft: mat('#5058a0 #8088c8 #b0bcec #dce4fc #ffffff') },
-  { main: { ...mat('#241414 #452a20 #6c4630 #96643f #c0905c #e6bc84'), gloss: 0.15 }, dark: { ...mat('#180f10 #2c1e1c #46322c #664a3a #8a6650'), gloss: 0.2 }, soft: mat('#4c3c38 #7c685c #a89484 #d4c4ac #f4ead4') },
-  { main: met('#20243c #3e4868 #68789c #9aaac8 #cddaec #ffffff', 1), dark: met('#161a30 #2a3250 #465274 #66749a #909cbc', 0.8), soft: mat('#4c2c34 #7c4040 #b06454 #dc9878') },
-  { main: mat('#24181a #46302a #6a4c38 #927050 #bc9c70 #e0c898'), dark: mat('#101f18 #1e3828 #305834 #487c40 #6ca050'), soft: mat('#16301e #28552e #428040 #68a850 #9cd070 #d4f0a0') },
-  { main: met('#0e0b16 #221d2e #3c3648 #5c546a #8a8096 #ccc0cc', 0.9), dark: met('#0c0912 #1a1624 #2c2638 #443c50 #645a6e', 0.6), soft: met('#3c1f14 #6c3a1c #a8642a #dc9c3c #ffd884 #fff2c0', 0.9) },
-];
-const GLOW = lit('#8cc8ff #d0ecff #ffffff'), BLOOM = mat('#a83c64 #d85c84 #ff98b4 #ffe0e8'), EMBER = lit('#ff7a28 #ffb850 #fff0b0'), BONE = mat('#5c4840 #8c7468 #c4ac94 #ecdcc0 #fff6e4');
-const of = (make: number, r: number) => ({ ...STUFF[make], trim: TRIM[r], fine: r >= 2, rich: r >= 4 });
-const edge = (v: number, at: number, w: number) => Math.abs(v - at) < w, rag = (a: number) => Math.sin(a * 43) * 0.09 + Math.sin(a * 97 + 1) * 0.08;
+// Stuffs and shapes for things worn on the body: fur, leaves, and all that sits on a head. Heroes and villagers share them.
+import { mat, type V3 } from '../sculpt.ts'; import { HEAD } from './body.ts'; import { add, cross, lerp, sub, unit, type Ring, type Skin } from './easel.ts'; import { trim, type Fit } from './wear.ts';
+type RGB = [number, number, number]; export const flat = (m: Skin, i = 3) => m.ramp[Math.min(i, m.ramp.length - 1)] as RGB, lit = (c: string): Skin => ({ ...mat(c), glow: true });
+const rag = (a: number) => Math.sin(a * 43) * 0.09 + Math.sin(a * 97 + 1) * 0.08;
 /** Fur: ragged tones and no shine. */
 export const fur = (m: Skin): Skin => ({ ...m, paint: (a, t) => ({ tone: rag(a * 3 + t * 0.7) + Math.sin(t * 21 + a * 60) * 0.06 }) });
-/** Leaves or scales in rows: each row is shifted by half, darker where the next one covers it. */
-const scales = (n: number, rows: number, deep = 1) => (a: number, t: number): Dab => { const v = t * rows, r = Math.floor(v), u = (a * n + (r & 1) * 0.5) % 1, x = Math.abs((u + 1) % 1 - 0.5) * 2, k = v - r; return { tone: (k > 1 - x * x * 0.75 ? -0.26 : x < 0.12 ? 0.1 : (0.12 - k * 0.14)) * deep }; };
-/** A closed ring standing in the plane of x and y. */
-const hoop = ({ g }: Fit, c: V3, x: V3, y: V3, r: number, m: Skin, w: number, n = 18) => { const pts: V3[] = []; for (let i = 0; i <= n; i++) { const a = i / n * 6.2832; pts.push(add(add(c, x, Math.cos(a) * r), y, Math.sin(a) * r)); } trim(g, pts, m, w); };
 /** A leaf from its stem to its tip. up: which way its face looks. */
 export const leaf = ({ g }: Fit, a: V3, b: V3, up: V3, w: number, m: Skin) => { const d = unit(sub(b, a)), x = unit(cross(d, up)), y = cross(x, d), at = (k: number, q: number): Ring => ({ c: add(add(a, sub(b, a), k), y, Math.sin(k * 3.1) * w * 0.3), x, y, rx: w * q, rf: 0.22, rb: 0.22 }); g.next().loft([at(0, 0.25), at(0.35, 1), at(0.7, 0.75), at(1, 0.06)], { ...m, paint: q => { const c = Math.abs(Math.cos(q * 6.2832)); return { tone: c < 0.16 ? -0.14 : 0 }; } }, 2, 8); };
-/** Round plates over the shoulder. */
-function pauldron({ g, b, s }: Fit, l: Limb, side: number, m: Skin, rim: Skin, sizes: number[], step = 1.05) {
-  const u = unit(sub(l.j, l.a)), up = unit(add(s.way([side * 0.55, 0, 1], b.shZ), u, -0.35)), y = unit(cross(up, s.way([side, 0, 0], b.shZ))), x = cross(y, up), at = add(l.a, up, 0.2), k = b.hand * 0.35 + 0.65; for (const [j, r] of sizes.entries()) { const rows: V3[][] = []; for (let i = 0; i <= 6; i++) { const a = i / 6 * 1.35; rows.push(Array.from({ length: 20 }, (_, c) => { const w = c / 20 * 6.2832; return add(add(add(at, up, Math.cos(a) * r * k * 0.86 - j * step), x, Math.cos(w) * Math.sin(a) * r * k), y, Math.sin(w) * Math.sin(a) * r * k * 1.05); })); } g.next().mesh(rows, m, true); trim(g, [...rows[6], rows[6][0]], rim, 0.24); } return { at, up, x, y, k };
-}
-/** Room a chest piece takes behind the back, so a cloak can pass over it. */
-const BULK = [1.7, 1.45, 1.6, 1.45, 1.6], FLARE = [2.6, 0.8, 0.8, 1.7, 0.9];
-
-/** The chest piece. It takes the place of the clothes' upper half; trousers still show. */
-export function chest(f: Fit, make: number, r: number) {
-  const { g, b, s, d, worn } = f, { main, dark, soft, trim: rim, fine, rich } = of(make, r), front = (z: number, o: number) => onTrunk(b, s, 1, z, o), X = s.way([1, 0, 0], 8), Y = s.way([0, 1, 0], 8), Z = s.way([0, 0, 1], 8), gem = rich ? rim : make === 4 ? EMBER : fine ? rim : BONE, end = worn[3] ? 1.2 : 1.7; g.layer = LAYER.chest;
-  if (make === 0) { // robes the colour of the hour after sunset
-    const robe = cloth(main, 1.4, 5, 2), stars: Skin = { ...robe, paint: (a, t) => { const c = Math.sin(a * 91 + 1) * Math.sin(t * 57 + a * 23); return c > 0.93 ? { color: [214, 226, 255] } : folds(1.4, 5, 2)(a, t); } }, V = (z: number) => 0.3 + Math.max(0, z - 5) * 0.32; trunk(g.next(), b, s, cloth(soft, 0.8), 0, b.shZ + 1.7, 0.35);
-    skirt(g, b, s, cloth(soft, 1, 4, 3), 2.6, -13.6, 1.9, 0.6); skirt(g, b, s, stars, 2.8, -12.4, 2.6, 0.95, 1.2, rim, a => Math.sin(a) > 0.2 ? Math.sin(a) * 2 : 0);
-    g.next(); trunk(g, b, s, { ...robe, hole: (a, z) => Math.sin(a * 6.2832) > 0 && Math.abs(Math.cos(a * 6.2832) * 4) < V(z), paint: (a, z) => Math.sin(a * 6.2832) > 0 && Math.abs(Math.cos(a * 6.2832) * 4) < V(z) + 0.5 ? { color: flat(rim, 3) } : folds(1)(a, z * 0.25) }, 2.4, b.shZ + 0.6, 0.8); g.next(); trunk(g, b, s, cloth(d.main, 0.9, 1, 12), 1.8, 4.6, 1.15); panel(f, cloth(d.main, 1, 1, 6), 0.9, 9, 1.75, 2.4);
-    for (const [l, side] of arms(f)) { g.next(); limb(g, b.arm, l, soft, 0.6, Math.min(1.9, end + 0.2), 0.35); g.next(); limb(g, b.arm, l, robe, 0, end, t => (t < 0.5 ? 0.15 + t * 0.7 : 0.5) + Math.max(0, t - 0.8) * 1.15); g.next(); limb(g, b.arm, l, rim, end - 0.1, end + 0.02, t => 0.68 + Math.max(0, t - 0.8) * 1.15); shoulder(f, l, side, robe, 0.5); }
-    { const rows: V3[][] = [], C = 30; for (let i = 0; i <= 6; i++) { const k = i / 6; rows.push(Array.from({ length: C + 1 }, (_, c) => { const a = c / C * 6.2832, x = Math.cos(a), y = Math.sin(a), R = lerp(b.neck + 0.9, b.sh + 2.7, Math.sin(k * 1.57)), F = lerp(b.neck + 0.8, torsoCut(b, 9)[y > 0 ? 2 : 3] + 1.35, Math.sin(k * 1.5)); return s.up(x * R, y * F, b.shZ + 2 - k * k * k * 4.2 - k * 0.5 - Math.abs(x) * k * 0.4); })); } g.next().mesh(rows, { ...cloth(main, 1), paint: (a, t) => t > 0.6 && t < 0.88 && Math.hypot((a * 14 % 1) - 0.5, (t - 0.74) * 3.4) < 0.36 && Math.hypot((a * 14 % 1) - 0.68, (t - 0.74) * 3.4) > 0.32 ? { color: [208, 224, 255] } : folds(1, 5, 3)(a, t) }, false, (q, c) => [c / C, q / 6, 0], true); trim(g, rows[6], rim, 0.34); }
-    g.next().egg(s.up(0, torsoCut(b, 10)[2] + 1.6, b.shZ - 1), [0.75, 0.5, 0.95], fine ? gem : GLOW, X, Y, Z); return;
-  }
-  if (make === 1) { // hide, straps and a ruff of fur
-    trunk(g.next(), b, s, cloth(d.main, 0.8), 2, b.shZ + 1.6, 0.35); for (const [l, side] of arms(f)) { sleeve(f, l, cloth(d.main, 1), 1.22); g.next(); limb(g, b.arm, l, dark, 0.02, 0.44, t => 0.95 - t * 0.35); g.next(); limb(g, b.arm, l, rim, 0.38, 0.45, 0.98); shoulder(f, l, side, dark); }
-    g.next(); trunk(g, b, s, { ...main, paint: (a, z) => { const x = Math.cos(a * 6.2832) * 4, y = Math.sin(a * 6.2832); if (y > 0.4 && Math.abs(x - (z - 6) * 0.22) < 0.18) return { tone: -0.3 }; for (const q of [4.2, 6.6, 9]) if (y > 0.2 && edge(z - x * 0.16, q, 0.3) && Math.abs(x) < 1.9) return { color: flat(q === 6.6 ? rim : dark, 3), tone: 0.05 }; return { tone: Math.sin(a * 37 + z) * 0.03 + (edge(z, 3, 0.25) ? -0.1 : 0) }; } }, 2, b.shZ + 0.6, 0.9);
-    skirt(g, b, s, main, 2.4, -4.6, 1.3, 0.9, 0.5, rim, a => Math.sin(a * 6) * 1.1); skirt(g, b, s, dark, 2.6, -1.6, 1, 1.15, 0.9); belt(g, b, s, dark, 2.7, 1.15); if (!s.tuck) { pouch(g, b, s, dark, 0.3, 1.3, 1.05); pouch(g, b, s, main, 2.7, 1.3, 0.85); } strap(g, b, s, dark, 1.25); collar(f, fur(soft), 1.5, 0.9, 1.25, 0.16); if (fine) g.next().egg(front(2.7, 1.9), [0.95, 0.5, 0.95], gem, X, Y, Z); return;
-  }
-  if (make === 2) { // plate over mail
-    const mail: Skin = { ...mat('#1c2034 #343c56 #56627e #7c8aa6 #a4b2c8 #d4deea'), paint: (a, t) => ({ tone: (Math.sin(a * 6.2832 * 13) * Math.sin(t * 34)) > 0 ? 0.07 : -0.09 }) }, line = flat(rim, 3);
-    trunk(g.next(), b, s, mail, -2.4, b.shZ + 1.6, 0.4); skirt(g, b, s, mail, 3, -4.4, 0.9, 0.6); panel(f, { ...d.main, paint: (a, t) => Math.abs(a - 0.5) > 0.42 || t > 0.93 ? { color: line } : folds(1, 1, 3)(a, t) }, 1.9, 12, 2, 1.3);
-    for (const l of legs(f)) { g.next(); limb(g, b.legs, l, { ...main, paint: (_, t) => edge(t, 0.8, 0.03) ? { color: line } : null }, 0.28, 0.84, 0.62); }
-    const top = (a: number) => b.shZ - 0.55 - Math.max(0, Math.sin(a * 6.2832)) * (1 - Math.abs(Math.cos(a * 6.2832))) * 1.2; g.next(); trunk(g, b, s, { ...main, hole: (a, z) => z > top(a), paint: (a, z) => { const x = Math.cos(a * 6.2832), y = Math.sin(a * 6.2832); if (edge(z, top(a) - 0.25, 0.26)) return { color: line }; if (y > 0.5 && Math.abs(x) < 0.05) return { tone: 0.22 }; if (y > 0 && edge(z, 5 + Math.abs(x) * 2.4, 0.16)) return { tone: -0.24 }; return null; } }, 3.1, b.shZ + 0.2, z => 0.95 + (z > 6 ? 0.25 : 0)); g.next().egg(front(b.shZ - 3.3, 1.5), [0.85, 0.5, 1.05], gem, X, Y, Z);
-    for (const [i, z] of [1.9, 0.3].entries()) skirt(g, b, s, main, z + 1, z - 1.3, 0.75 + i * 0.6, 1 + i * 0.15, 0.9); belt(g, b, s, dark, 2.8, 1.25);
-    for (const [l, side] of arms(f)) { g.next(); limb(g, b.arm, l, mail, 0.05, 1.3, 0.35); pauldron(f, l, side, main, rim, [2.7, 3, 3.15]); }
-    const R = b.neck + 1.1, rows: V3[][] = []; for (let i = 0; i <= 3; i++) rows.push(Array.from({ length: 21 }, (_, c) => { const a = c / 20 * 6.2832, y = Math.sin(a), k = i / 3; return s.up(Math.cos(a) * (R + 1.5 - k * 1.1), y * (R + 1 - k * 0.7), b.shZ + 0.7 + k * (1.7 - y * 0.8)); })); g.next().mesh(rows, main, false, undefined, true); trim(g, rows[3], rim, 0.26); return;
-  }
-  if (make === 3) { // bark, living leaves and one flower
-    trunk(g.next(), b, s, cloth(d.main, 0.9), 2, b.shZ + 1.6, 0.35); for (const [l, side] of arms(f)) { sleeve(f, l, cloth(d.main, 1), 1.22); shoulder(f, l, side, dark, 0.8); const out = s.way([side, 0, 0], b.shZ), up = s.way([0, 0, 1], b.shZ), fw = s.way([0, 1, 0], b.shZ); for (const [q, w] of [[-1.9, 0.9], [0, 1.15], [1.9, 0.9]] as const) leaf(f, add(add(l.a, up, 2.1), fw, q * 0.6), add(add(add(l.a, out, 3), fw, q * 1.4), up, -0.9), add(up, out, 0.6), w, soft); }
-    g.next(); trunk(g, b, s, { ...main, paint: (a, z) => ({ tone: Math.sin(a * 6.2832 * 9 + Math.sin(z * 1.1 + a * 9) * 1.4) * 0.11 + (edge(z, 3, 0.25) ? -0.1 : 0) }) }, 2, b.shZ - 0.6, 0.9);
-    g.next(); trunk(g, b, s, { ...soft, hole: (a, z) => z < 6.2 + Math.abs((a * 7) % 1 - 0.5) * 2.4 || z > b.shZ + 0.4, paint: (a, z) => scales(7, 2.2)(a, 1 - (z - 5) / 8) }, 5, b.shZ + 0.7, 1.2); skirt(g, b, s, dark, 3.4, -3.8, 1.5, 0.75, 0, undefined, a => Math.sin(a * 9) * 0.8);
-    if (!s.tuck) for (let i = 0; i < 13; i++) { const a = i / 13 * 6.2832 + 0.2, x = Math.cos(a), y = Math.sin(a), [, w, F, h] = torsoCut(b, 1.6), q = y > 0 ? F : h, low = 4.4 + (i & 1) * 1.5; let o = 2.3; for (const l of legs(f)) for (const t of [0.2, 0.4, 0.55]) { const p = sub(along(l, t).c, s.hip), u = p[0] * x + p[1] * y; if (u > 0) o = Math.max(o, u + reach(b.legs, t) + 1 - Math.hypot(x * w, y * q)); } leaf(f, s.up(x * (w + 1.1), y * (q + 1.1), 2.4), add(s.hip, [x * (w + o), y * (q + o), 1.8 - low]), [x, y, 0.4], 1.35, i % 3 ? soft : dark); }
-    belt(g, b, s, main, 2.8, 1.35, 0.6); const p = onTrunk(b, s, 1.5, b.shZ - 1.8, 1.6); for (let i = 0; i < 5; i++) { const a = i * 1.2566; g.next().egg(add(add(p, X, Math.cos(a) * 0.85), Z, Math.sin(a) * 0.85), [0.72, 0.4, 0.72], BLOOM, X, Y, Z); } g.next().egg(add(p, Y, 0.4), [0.5, 0.45, 0.5], fine ? gem : TRIM[0], X, Y, Z); if (r) trim(g, Array.from({ length: 25 }, (_, i) => onTrunk(b, s, i / 6, 6, 1.35)), rim, 0.24); return;
-  }
-  // black iron in hoops, and three rings over the heart
-  const mail: Skin = { ...dark, paint: (a, t) => ({ tone: (Math.sin(a * 6.2832 * 11) * Math.sin(t * 30)) > 0 ? 0.08 : -0.08 }) }; trunk(g.next(), b, s, mail, -2.4, b.shZ + 1.6, 0.4); skirt(g, b, s, mail, 3.2, -5.4, 1, 0.6, 0, soft); panel(f, { ...d.main, paint: (a, t) => Math.abs(a - 0.5) > 0.42 || t > 0.93 ? { color: flat(soft, 3) } : folds(1, 1, 3)(a, t) }, 1.7, 10.5, 1.6, 1.3);
-  g.next(); trunk(g, b, s, { ...main, paint: (_, z) => ({ tone: edge((z + 0.4) % 2.6, 0.2, 0.2) ? -0.25 : 0 }) }, 2.6, b.shZ - 0.4, 0.95); for (const [z, m, w] of [[3, rim, 0.42], [5.6, soft, 0.34], [8.2, soft, 0.34], [b.shZ - 0.5, rim, 0.42]] as const) trim(g, Array.from({ length: 29 }, (_, i) => onTrunk(b, s, i / 7, z, 1.1)), m, w);
-  for (const [x, z] of [[-1.15, 6.1], [1.15, 6.1], [0, 8]]) hoop(f, add(front(z, 1.6), X, x), X, Z, 1.25, soft, 0.27, 14); g.next().egg(front(6.9, 1.7), [0.62, 0.5, 0.62], gem, X, Y, Z); belt(g, b, s, dark, 2.4, 1.2, 0.6);
-  for (const [l, side] of arms(f)) { g.next(); limb(g, b.arm, l, mail, 0.05, 1.3, 0.35); const p = pauldron(f, l, side, main, soft, [2.75, 3.2], 1.3); hoop(f, add(p.at, p.up, 2.1 * p.k), p.x, p.y, 1.5 * p.k, rim, 0.32); } collar(f, main, 1.3, 1.1, 0.7);
-}
-/** The sign of the Bastion: a tower with three teeth and a door. */
-const keep = (x: number, t: number) => { x = Math.abs(x); return t > 0.24 && t < 0.32 ? x < 0.045 || x > 0.1 && x < 0.17 : t < 0.42 ? t >= 0.32 && x < 0.17 : t < 0.72 ? x < 0.12 && !(t > 0.58 && x < 0.04) : t < 0.78 && x < 0.17; };
-/** The cloak. Its length is the same for everyone; the make decides cut, pattern and hem. */
-export function mantle(f: Fit, make: number, r: number, under: number) {
-  const { g, b, s, d } = f, { main, dark, soft, trim: rim, rich } = of(make, r), o = (under < 0 ? 1.45 : BULK[under]) + (make === 3 ? 0.25 : 0.1), line = flat(rim, 3), base = folds(1.5, 4, 2), flare = under < 0 ? 1.2 : FLARE[under], back = (m: Skin, low: number, wide: number, hem?: Skin) => cloak(g, b, s, m, low, wide, hem, o, flare); g.layer = LAYER.cloak; if (s.tuck) return;
-  if (make === 0) back({ ...main, paint: (a, t) => { const c = Math.sin(a * 71 + 2) * Math.sin(t * 47 + a * 19); return t > 0.93 ? { color: flat(soft, 3) } : c > 0.9 ? { color: [224, 234, 255] } : t > 0.8 && Math.hypot(a - 0.5, (t - 0.68) * 0.8) < 0.13 ? null : Math.hypot((a - 0.5) * 1.5, t - 0.42) < 0.17 && Math.hypot((a - 0.56) * 1.5, t - 0.4) > 0.14 ? { color: [206, 222, 255] } : base(a, t); } }, -13.4, 0.42, rim);
-  else if (make === 1) { back({ ...main, paint: (a, t) => edge(t, 0.79 + Math.sin(a * 40) * 0.012, 0.022) && (a * 26) % 1 < 0.72 ? { color: line } : ({ tone: base(a, t).tone! + (t > 0.86 + Math.sin(a * 40) * 0.05 ? -0.14 : 0) + Math.sin(t * 60 + a * 9) * 0.02 }) }, -9.6, 0.34, fur(soft)); collar(f, fur(soft), 1.9, 0.9, 1.7, 0.2); }
-  else if (make === 2) back({ ...d.main, paint: (a, t) => Math.abs(a - 0.5) > 0.46 || (t > 0.9 && t < 0.95) ? { color: line } : keep(a - 0.5, t) ? { color: flat(d.second, 3) } : base(a, t) }, -13.4, 0.48, rim);
-  else if (make === 3) back({ ...soft, paint: (a, t) => { const q = scales(6, 7)(a, t); return t > 0.95 ? { color: line } : Math.sin(a * 6 + t * 9) > 0.86 ? { color: flat(dark, 3), tone: q.tone } : q; } }, -12, 0.4, dark);
-  else back({ ...dark, paint: (a, t) => { const u = (a * 5) % 1 - 0.5, v = (t * 5.2 + (Math.floor(a * 5) & 1) * 0.5) % 1 - 0.5, q = Math.hypot(u, v * 1.1); return t < 0.82 && edge(q, 0.3, 0.075) ? { color: flat(soft, 3) } : t > 0.92 ? { color: [255, 150, 64] } : Math.abs(a - 0.5) > 0.455 ? { color: line } : base(a, t); } }, -13.2, 0.42, rich ? rim : EMBER);
-  if (make !== 1) { collar(f, make === 2 ? d.main : make === 4 ? dark : make === 3 ? soft : main, 1.45, 1.1, 0.9); if (make === 3) for (let i = 0; i < 9; i++) { const a = i / 9 * 6.2832 + 0.3; leaf(f, s.up(Math.cos(a) * 2.6, Math.sin(a) * 2.4, b.shZ + 1.6), s.up(Math.cos(a) * 5, Math.sin(a) * 4.4, b.shZ + 0.9), s.way([0, 0, 1], b.shZ), 1, i & 1 ? soft : dark); } }
-  g.next().egg(s.up(0, b.neck + 2.2 + (under < 0 ? 0 : 0.25), b.shZ + 0.5), [0.9, 0.55, 0.9], make === 0 ? (rich ? rim : GLOW) : rim, s.way([1, 0, 0], b.shZ), s.way([0, 1, 0], b.shZ), s.way([0, 0, 1], b.shZ));
-}
-/** Gloves, from the middle of the forearm to the finger tips. */
-export function gloves(f: Fit, make: number, r: number) {
-  const { g, b } = f, { main, dark, soft, trim: rim, fine, rich } = of(make, r); for (const [l, side, grip] of arms(f)) {
-    g.layer = LAYER.hands; const band = (t: number, w: number, o: number, m: Skin) => { g.next(); limb(g, b.arm, l, m, t - w, t + w, o); }, mitt = [cloth(main, 0.8), dark, main, main, main][make]; hand(g, b, l, [soft, dark, main, main, main][make], side, grip); g.next(); limb(g, b.arm, l, mitt, 1.2, 1.97, make === 2 ? t => 0.6 + Math.max(0, 1.5 - t) * 1.2 : 0.62);
-    if (make === 0) { band(1.24, 0.05, 0.95, rim); band(1.62, 0.04, 0.85, soft); } else if (make === 1) { band(1.3, 0.13, 1.05, fur(soft)); band(1.66, 0.045, 0.82, rim); } else if (make === 2) { band(1.24, 0.045, 1.1, rim); band(1.8, 0.07, 0.95, main); } else if (make === 3) { band(1.7, 0.045, 0.85, rim); const { c, d } = along(l, 1.34), out = unit(sub(cross(d, [0, 1, 0]), d.map(v => v * dot3(cross(d, [0, 1, 0]), d)) as unknown as V3)); for (const q of [-1, 1]) leaf(f, add(c, d, 1), add(add(c, d, -2.4), out, q * 2.1), out.map(v => v * q) as unknown as V3, 0.95, soft); } else for (const [t, m] of [[1.28, soft], [1.52, soft], [1.76, rim]] as const) band(t, 0.045, 0.98, m);
-    if (fine) { const d = unit(sub(l.b, l.j)); g.next().egg(add(add(l.b, l.pole, 0.95 * b.hand), d, 0.2), [0.42, 0.42, 0.42], make === 4 && !rich ? EMBER : rim); }
-  }
-}
-/** Boots to the knee. */
-export function boot(f: Fit, make: number, r: number) {
-  const { g, b, s } = f, { main, dark, soft, trim: rim, fine, rich } = of(make, r), band = (l: Limb, t: number, w: number, o: number, m: Skin) => { g.next(); limb(g, b.legs, l, m, t - w, t + w, o); }; g.layer = LAYER.feet; const knee = (l: Limb, m: Skin, k = 1) => { const { c, d: way } = along(l, 1), y = unit(sub(l.pole, [way[0] * dot3(l.pole, way), way[1] * dot3(l.pole, way), way[2] * dot3(l.pole, way)])), x = cross(way, y); g.next().egg(add(c, y, reach(b.legs, 1) - 0.6), [1.75 * k, 1.35, 1.7 * k], m, x, y, way); };
-  boots(g, b, s, make === 0 ? cloth(main, 0.5) : main, make === 0 ? 1.12 : make === 2 || make === 4 ? 1.16 : 1.22, null, make === 2 || make === 4);
-  for (const l of legs(f)) {
-    if (make === 0) { band(l, 1.14, 0.05, 0.95, rim); band(l, 1.72, 0.05, 0.8, soft); } else if (make === 1) { band(l, 1.24, 0.15, 1.15, fur(soft)); band(l, 1.56, 0.05, 0.85, rim); band(l, 1.72, 0.035, 0.75, dark); } else if (make === 2) { knee(l, rim); band(l, 1.66, 0.04, 0.75, rim); } else if (make === 3) { band(l, 1.68, 0.05, 0.9, rim); const { c, d } = along(l, 1.4); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832, o: V3 = unit([Math.cos(a), Math.sin(a), 0]); leaf(f, add(add(c, o, 1.5), d, 1.2), add(add(c, o, 3), d, -2.4), o, 1, i & 1 ? soft : dark); } } else { for (const [t, m] of [[1.24, soft], [1.48, soft], [1.72, rim]] as const) band(l, t, 0.045, 0.95, m); knee(l, main, 0.85); if (fine) { const { c } = along(l, 1); g.next().egg(add(c, l.pole, 2.2), [0.5, 0.5, 0.5], rich ? rim : EMBER); } }
-  } void foot; void SOLE;
-}
-/** How much of the hair a piece of headgear leaves: 0 all of it, 1 what falls below a hat, 2 what a hood lets out, 3 what falls behind a helm. */
-export const HIDES = [1, 2, 3, 0, 0] as const;
 /** Everything needed to put something on a head. */
 export function atop({ g, s }: Fit) {
   const H = HEAD, h = (x: number, y: number, z: number): V3 => s.head(x * H, y * H, z * H), O = h(0, 0, 0), ax = unit(sub(h(1, 0, 0), O)), ay = unit(sub(h(0, 1, 0), O)), az = unit(sub(h(0, 0, 1), O)), T = Math.min(0, s.trail);
@@ -116,26 +21,4 @@ export function atop({ g, s }: Fit) {
     g.next().loft([[-2, 1.9, 2.6], [-2 - 1.6 * point, 1.5, 1.5], [-2 - 3.2 * point, 0.4, 0.4]].map(([y, z, R]): Ring => ({ c: add(h(0, y, z), s.way([0, T * 0.15 * -Math.min(0, y + 2), 0], 12)), x: ax, y: az, rx: R * H, rf: R * H, rb: R * H })), m, 3, 14); const C = 26, cowl: V3[][] = []; for (let i = 0; i <= 5; i++) { const k = i / 5; cowl.push(Array.from({ length: C }, (_, c) => { const a = c / C * 6.2832, x = Math.cos(a), y = Math.sin(a), p = h(x * 2.75, y > 0 ? y * 1.6 : y * 3.1, -2.6 - Math.max(0, y) * 1.4), q = s.up(x * (b.neck + 3.1), y * (b.neck + 2.3) - 0.2, b.shZ + 1.3 - Math.abs(x) * 0.7); return add(add(p, sub(q, p), k), s.way([x, y, 0], b.shZ), Math.sin(k * 3.14) * 0.4); })); } g.next().mesh(cowl, m, true, (i, c) => [c / C, i / 5, 0], true); trim(g, [...cowl[5], cowl[5][0]], hem, 0.35);
   };
   return { h, ax, ay, az, T, shell, around, brim, stack, hood };
-}
-/** Headgear, over the hair and inside its own outline. */
-export function helm(f: Fit, make: number, r: number) {
-  const { g, b, s, d } = f, { main, dark, soft, trim: rim, fine, rich } = of(make, r), H = HEAD, { h, ax, ay, az, T, shell, around, brim, stack, hood } = atop(f); g.layer = LAYER.head;
-  if (make === 0) { // a tall hat with a bent tip and a crescent
-    brim(cloth(main, 0.8, 4, 3), 5.75, 2.05, a => Math.abs(Math.cos(a)) * 0.9 + Math.max(0, Math.sin(a)) * 0.7 - Math.max(0, -Math.sin(a)) * 0.5, rim, 0.12);
-    stack(cloth(main, 1.2, 2, 9), [[1.8, 0, -0.25, 3.05], [3, 0, -0.3, 2.85], [4.6, 0, -0.6, 2.2], [6.3, 0.2, -1.3, 1.5], [7.7, 0.9, -2.4, 0.9], [8.1, 1.8, -3.6, 0.3]]); stack(d.main, [[2.1, 0, -0.27, 3.17], [2.7, 0, -0.29, 3.08], [3.2, 0, -0.3, 2.95]]); trim(g, Array.from({ length: 13 }, (_, i) => { const a = -2.3 + i / 12 * 4.6; return h(Math.sin(a) * 1.05, 3 - Math.abs(Math.cos(a)) * 0.1, 3.9 - Math.cos(a) * 1.05); }), rich ? rim : GLOW, 0.3); return;
-  }
-  if (make === 1) { // a deep hood edged with fur
-    hood(b, cloth(main, 0.8, 3, 5), fur(soft), 0.62, rim);
-    g.next().egg(h(0, 3.45, 2.5), [0.7, 0.4, 0.7], rim, ax, ay, az); return;
-  }
-  if (make === 2) { // an open helm with cheek guards, a ridge and a plume
-    const line = (y: number) => y > 0.72 ? 1.72 : y > 0.55 ? lerp(-2.6, 1.72, (y - 0.55) / 0.17) : y > 0.05 ? -2.6 - (0.55 - y) * 0.4 : y > -0.2 ? -1.2 : -2.5, rows = shell({ ...main, paint: (a, t) => { const y = Math.sin(a * 6.2832); return edge(t, 0.96, 0.05) ? { color: flat(rim, 3) } : y > 0.3 && y < 0.7 && t > 0.75 && (t * 22) % 1 < 0.25 ? { tone: -0.2 } : null; } }, 0.5, line); void rows; around(2, 0.62, rim, 0.3, 0.1);
-    const ridge = (k: number, o: number): V3 => { const a = lerp(0.35, 2.75, k); return h(0, Math.cos(a) * (Math.cos(a) > 0 ? 3.2 + o : 3.8 + o), 0.6 + Math.sin(a) * (3.9 + o)); }; trim(g, Array.from({ length: 13 }, (_, i) => ridge(i / 12, 0)), rim, 0.34); const plume: Ring[] = []; for (let i = 0; i <= 8; i++) { const k = i / 8, c = add(ridge(0.18 + k * 0.86, 0.5 + Math.sin(k * 2.6) * 1.1), s.way([0, T * k * k * 0.5, -T * k * k * 0.15], 12)), t = unit(sub(ridge(Math.min(1.1, 0.26 + k * 0.86), 1), ridge(0.18 + k * 0.86, 1))); plume.push({ c, x: ax, y: unit(cross(ax, t)), rx: (0.5 + Math.sin(k * 2.8) * 0.3) * H, rf: (0.5 + Math.sin(k * 2.7) * 1.1) * H, rb: 0.6 * H }); } g.next().loft(plume, { ...d.main, paint: (a, t) => ({ tone: Math.sin(t * 60) * 0.08 + Math.sin(a * 30) * 0.03 }) }, 2, 10); if (fine) g.next().egg(h(0, 3.42, 2.35), [0.62, 0.45, 0.72], rim, ax, ay, az); return;
-  }
-  if (make === 3) { // a crown of leaves with two small antlers
-    around(2.05, 0.62, main, 0.42); around(2.35, 0.55, rim, 0.34); for (let i = 0; i < 15; i++) { const a = i / 15 * 6.2832 + 0.1, x = Math.cos(a), y = Math.sin(a), R = y > 0 ? 3.3 : 3.95; if (y > 0.85) continue; leaf(f, h(x * 3.25, y * R, 1.9), h(x * 4.5, y * (R + 1.1), 3.3 + (i & 1) * 0.8), s.way([x * 0.6, y * 0.6, 0.7], 12), 0.95, i % 3 ? soft : dark); }
-    for (const q of [1, -1]) { const p: V3[] = [h(q * 2.2, -0.2, 2.9), h(q * 3.3, -0.4, 4.6), h(q * 4.2, -0.7, 6.2), h(q * 3.9, -0.8, 7.8)], bar = (l: V3[], r0: number) => g.next().loft(l.map((c, i): Ring => ({ c, x: ax, y: ay, rx: r0 * (1 - i / l.length * 0.7), rf: r0 * (1 - i / l.length * 0.7), rb: r0 * (1 - i / l.length * 0.7) })), BONE, 3, 8); bar(p, 0.52); bar([p[1], h(q * 4.6, 0.3, 5.2), h(q * 5.2, 0.6, 6.3)], 0.36); bar([p[2], h(q * 5.3, -0.9, 7.1)], 0.32); } for (let i = 0; i < 5; i++) { const a = i * 1.2566; g.next().egg(h(-1.9 + Math.cos(a) * 0.62, 3.3, 2.4 + Math.sin(a) * 0.62), [0.52, 0.35, 0.52], BLOOM, ax, ay, az); } g.next().egg(h(-1.9, 3.65, 2.4), [0.38, 0.35, 0.38], rim, ax, ay, az); return;
-  }
-  // an iron band with a coal in it, and a ring of iron standing behind the head
-  around(1.95, 0.5, main, 0.5, 0.15); around(2.42, 0.45, rim, 0.24, 0.15); g.next().egg(h(0, 3.35, 2.25), [0.85, 0.5, 0.95], soft, ax, ay, az); g.next().egg(h(0, 3.7, 2.25), [0.48, 0.36, 0.56], rich ? rim : EMBER, ax, ay, az); const c = h(0, -4.15, 1.5), R = 5.1 * H; hoop(f, c, ax, az, R, main, 0.62, 30); hoop(f, add(c, ay, 0.35), ax, az, R - 0.75, soft, 0.22, 30); for (let i = 0; i < 6; i++) { const a = i / 6 * 6.2832 + 0.52; g.next().egg(add(add(add(c, ay, 0.4), ax, Math.cos(a) * R), az, Math.sin(a) * R), [0.72, 0.6, 0.72], i % 2 ? rim : EMBER, ax, ay, az); } for (const q of [1, -1]) trim(g, [h(q * 3, -1.6, 2.1), h(q * 3.4, -3.2, 2.3), h(q * 4.7, -4.15, 2.6)], main, 0.34);
 }
