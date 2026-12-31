@@ -1,5 +1,5 @@
 // What the people of the island say. Only words live here: who they are and where they stand is in sim/folk.ts.
-// Same order as FOLK. cls: a remark for the style a hero uses, in the order of STYLES. The first is what every adventurer starts with.
+// Same order as FOLK. cls: a remark for the old school a hero's defensive move comes from, in the order of STYLES. The first is for those who roll.
 export interface Topic { ask: string; says: string[]; /** Needs this many regions healed or chapters finished. */ from?: number }
 export interface Lines { first: string[]; hello: string[]; night: string; cls?: string[]; topics: Topic[]; bye: string; /** Opens their stall, forge or stable. */ door?: string }
 export const LINES: readonly Lines[] = [

@@ -1,6 +1,7 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
+import { MOVES, rolls, schoolOf } from '../sim/styles.ts';
 import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0, BASES, FOUND_MAKES, MAKES, SETS_AT, wornOf } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
-import { awake, fitOf, growing, placeFor, points, practice, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, keysFull, knows, canTake, nodeText, pathTo, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { openOf, awake, fitOf, growing, placeFor, points, practice, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, keysFull, canTake, nodeText, pathTo, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -33,10 +34,10 @@ export const helpFrom = (b: Build, w: number) => { const s = statsOf(b); return 
 /** What a node offers now. route: what would have to be taken, this node last. */
 export interface Offer { state: 'taken' | 'free' | 'full' | 'open' | 'far'; route: number[]; /** Enough points for the whole way. */ can: boolean; /** Taken, and nothing beyond depends on it. */ loose: boolean }
 export function offer(b: Build, id: number): Offer {
-  const n = TREE[id], taken = b.n.includes(id); if (!taken && n.kind === 'gate' && knows(b.o, b.n, n.style!)) return { state: 'free', route: [], can: false, loose: false }; if (keysFull(b.n, id)) return { state: 'full', route: [], can: false, loose: false };
-  const route = taken ? [] : pathTo(b.o, b.n, id); return { state: taken ? 'taken' : canTake(b.o, b.n, id) ? 'open' : 'far', route, can: route.length > 0 && (b.x[2] === 1 || route.length <= growing(b)), loose: taken && (b.x[2] === 1 || whole(b.o, b.n.filter(q => q !== id))) };
+  const taken = b.n.includes(id); if (!taken && openOf(b).includes(id)) return { state: 'free', route: [], can: false, loose: false }; if (keysFull(b.n, id)) return { state: 'full', route: [], can: false, loose: false };
+  const route = taken ? [] : pathTo(openOf(b), b.n, id); return { state: taken ? 'taken' : canTake(openOf(b), b.n, id) ? 'open' : 'far', route, can: route.length > 0 && (b.x[2] === 1 || route.length <= growing(b)), loose: taken && (b.x[2] === 1 || whole(openOf(b), b.n.filter(q => q !== id))) };
 }
-/** May the style of a gate be used? Only once it is learned. */
+/** May what a gate teaches be used? Only once it is learned. */
 export const usable = (o: Offer) => o.state === 'taken' || o.state === 'free';
 /** Nodes that do something for one weapon: its own corner, links to its way of fighting, its elements, and what helps every weapon of its kind. */
 export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === fightOf(w) || n.link?.to === fightOf(w) || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
@@ -88,8 +89,8 @@ export function goalOf(s: Story, mats: readonly number[], x: number, y: number, 
   return { id, name: taleOf(id).name, text: taleOf(id).goals[l[1]], n: t.k === 'bring' ? Math.min(t.n, mats[t.at]) : l[2], need, ...(at ? { x: at.x, y: at.y } : {}), far, way: at ? far < 4 ? 'Right here' : `${Math.round(far)} paces ${bearing(at.x - x, at.y - y)}` : '', wait: 'night' in t && Boolean(t.night) && !isNight(hourAt(clock)) };
 }
 /** What someone opens with: an introduction the first time, then a greeting that changes with the day. */
-export function greeting(who: number, s: Story, /** The style in use, or -1 to leave it unsaid. */ cls: number, day: number, hour: number): string[] {
-  const L = LINES[who], own = cls >= 0 && L.cls ? [L.cls[cls]] : []; if (!(s.met >> who & 1)) return [...L.first, ...own]; if (hour >= 21 || hour < 5) return [L.night];
+export function greeting(who: number, s: Story, /** The move in use, or -1 to leave it unsaid. They speak of the old school it comes from. */ move: number, day: number, hour: number): string[] {
+  const L = LINES[who], own = move >= 0 && L.cls ? [L.cls[schoolOf(move)]] : []; if (!(s.met >> who & 1)) return [...L.first, ...own]; if (hour >= 21 || hour < 5) return [L.night];
   const all = [...(afterOf(who, s).hello ?? L.hello), ...own]; return [all[(day * 2 + (hour >= 13 ? 1 : 0) + who) % all.length]];
 }
 
@@ -101,8 +102,8 @@ import type { Line, Scene } from '../tale/quests.ts'; import { mattersOf, type M
 /** The words that belong to something a villager has to say about a quest. */
 export const sceneOf = (m: Matter): Scene => (m.step < 0 ? taleOf(m.id).offer : taleOf(m.id).scenes[m.step]) ?? { says: [] };
 /** How a talk begins: a quest that has come to this person goes first, after an introduction if we never met. */
-export function opening(who: number, s: Story, lv: number, cls: number, knows: readonly number[], mats: readonly number[], day: number, hour: number): { says: readonly Line[]; now: Matter | null } {
-  const now = mattersOf(s, who, lv, knows, mats).find(m => m.step >= 0) ?? null, hello = s.met >> who & 1 && now ? [] : greeting(who, s, now ? -1 : cls, day, hour); return { says: now ? [...hello, ...sceneOf(now).says] : hello, now };
+export function opening(who: number, s: Story, lv: number, move: number, mats: readonly number[], day: number, hour: number): { says: readonly Line[]; now: Matter | null } {
+  const now = mattersOf(s, who, lv, mats).find(m => m.step >= 0) ?? null, hello = s.met >> who & 1 && now ? [] : greeting(who, s, now ? -1 : move, day, hour); return { says: now ? [...hello, ...sceneOf(now).says] : hello, now };
 }
 
 import { AFTER } from '../tale/after.ts'; import type { Topic } from '../tale/folk.ts'; import { endingOf, worthOf } from '../sim/story.ts'; import type { Quest } from '../sim/quests.ts'; import { STUFF as THINGS } from '../sim/items.ts'; import { PER_MINUTE, killXp } from '../sim/progress.ts';
@@ -112,15 +113,15 @@ export function afterOf(who: number, s: Story): { hello?: readonly string[]; top
   for (const a of seen) for (const t of a.topics ?? []) topics = topics.map(q => q.ask === t.ask ? t : q); return { ...(hello ? { hello } : {}), topics };
 }
 /** What a job pays, in words. */
-export const payText = (q: Quest, lv: number) => [...(q.gain.stuff ?? []).map(([at, n]) => `${n} ${THINGS[at].toLowerCase()}`), `${Math.round(q.gain.min * PER_MINUTE * killXp(worthOf(q, lv)))} experience`].join(', ');
+export const payText = (q: Quest, lv: number) => [...(q.art === undefined ? [] : [`the move ${MOVES[q.art].name}`]), ...(q.gain.stuff ?? []).map(([at, n]) => `${n} ${THINGS[at].toLowerCase()}`), `${Math.round(q.gain.min * PER_MINUTE * killXp(worthOf(q, lv)))} experience`].join(', ');
 /** What wearing more of a found set gives: one line for each step, with whether it counts now. */
-export function setOf(it: Item, cls: number, worn: readonly (Item | null)[]) { const make = BASES[it.b].make; if (make < MAKES.length) return []; const n = wornOf(worn, make); return SETS_AT.map((need, i) => { const node = TREE.find(t => t.style === Math.max(0, cls) && t.rule === (i ? 'deep' : 'deft')); return { need, on: n >= need, text: `${need} of ${FOUND_MAKES[make - MAKES.length]} (${Math.min(n, need)} worn): ${node?.text ?? ''}` }; }); }
+export function setOf(it: Item, b: Pick<Build, 'k' | 'c'>, worn: readonly (Item | null)[]) { const make = BASES[it.b].make; if (make < MAKES.length) return []; const n = wornOf(worn, make); return SETS_AT.map((need, i) => { const node = TREE.find(t => i ? t.rule === 'deep' && t.of === b.c : t.rule === 'deft' && (t.of === b.k || rolls(t.of!) && rolls(b.k))); return { need, on: n >= need, text: `${need} of ${FOUND_MAKES[make - MAKES.length]} (${Math.min(n, need)} worn): ${node?.text ?? ''}` }; }); }
 
 import { HALLS, hallAt, under as below } from '../sim/ringworks.ts';
 /** Is this a secret place that only some ways of moving lead out of? Someone can still land here beside a friend. */
 export function sealed(x: number, y: number, cls: number): boolean {
   if (!below(x)) return cls !== 2 && cls !== 4 && LANDMARKS.some(l => l.kind === 'hollow' && Math.hypot(l.x - x, l.y - y) < 3.4);
-  const way = HALLS[hallAt(x, y)]?.secret; return way !== undefined && way % 2 === 0 && way !== cls;
+  const way = HALLS[hallAt(x, y)]?.secret; return way !== undefined && (way === 0 ? cls === 2 || cls === 3 || cls === 4 : way % 2 === 0 && way !== cls);
 }
 /** Notices someone who keeps pushing and gets nowhere: four seconds of it without leaving a small area. */
 export class Lost {
@@ -137,3 +138,14 @@ export type Hold = '' | 'visit' | 'unsaved' | 'delve' | 'fight';
 export const updateHold = (s: { fleeting: boolean; saved: boolean; under: boolean; fight: boolean; act: string }): Hold => s.fleeting ? 'visit' : !s.saved ? 'unsaved' : s.under ? 'delve' : s.fight || s.act === 'down' ? 'fight' : '';
 /** Whether two looks are the same in every choice. */
 export const sameLook = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((n, i) => n === b[i]);
+
+/** Nodes with a name on the tree, and how far each reaches. */
+export const NODE_R = { gate: 27, step: 9, small: 13, notable: 22, key: 23 } as const; const NAMED = TREE.filter(n => n.kind === 'gate' || n.kind === 'notable' || n.kind === 'key');
+type Box = [x0: number, y0: number, x1: number, y1: number]; const boxAt = (n: TreeNode, over: boolean): Box => { const w = n.name.length * 3.9 + 3, y = n.y + (over ? -NODE_R[n.kind] - 7 : NODE_R[n.kind] + 15); return [n.x - w, y - 12, n.x + w, y + 4]; };
+const shared = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
+/** How much of a name would be covered by, or cover, nodes and other names. */
+const crowd = (n: TreeNode, over: boolean, all: ReadonlySet<number>) => { const me = boxAt(n, over); return TREE.reduce((s, m) => { if (m === n || Math.abs(m.x - n.x) > 200 || Math.abs(m.y - n.y) > 90) return s; const r = NODE_R[m.kind] * 0.85; return s + shared(me, [m.x - r, m.y - r, m.x + r, m.y + r]) + (NAMED.includes(m) ? shared(me, boxAt(m, all.has(m.id))) : 0); }, 0); };
+/** The nodes whose name reads better above than below, because a neighbour is in the way. */
+export const namesOver: ReadonlySet<number> = (() => { const over = new Set<number>(); for (let k = 0; k < 4; k++) for (const n of NAMED) if (crowd(n, true, over) < crowd(n, false, over) - 1) over.add(n.id); else over.delete(n.id); return over; })();
+/** What is still in the way of each name, for checking the drawing. */
+export const crowded = () => NAMED.map(n => [n.name, Math.round(crowd(n, namesOver.has(n.id), namesOver))] as const).filter(q => q[1] > 0);

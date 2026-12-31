@@ -12,5 +12,5 @@ import { STYLES } from '../src/sim/styles.ts';
 export async function playing(p: any, cls = '') {
   await p.waitForFunction(() => { const g = (window as any).__game; return document.querySelector('.create') || (g?.frames > 5 && g.hud?.b.k >= 0); }, null, { timeout: 40000 }); if (!(await p.isVisible('.create'))) return;
   if (await p.isVisible('.at-look')) await p.click('.create footer .primary'); await p.click('.create footer .primary'); await p.waitForSelector('.create', { state: 'detached' }); await p.waitForFunction(() => (window as any).__game.frames > 5); await p.waitForTimeout(100);
-  if (cls) { const k = STYLES.findIndex(s => s.name === cls); await p.evaluate(([k, w]: any[]) => { const me = (window as any).__game.host.room.sim.players.get(0); me.b = { ...me.b, k, o: k, w }; }, [k, [...STYLES[k].weapons]]); await p.waitForFunction((k: number) => (window as any).__game.hud?.b.k === k, k); }
+  if (cls) { const k = STYLES.findIndex(s => s.name === cls); await p.evaluate(([k, w]: any[]) => { const me = (window as any).__game.host.room.sim.players.get(0); me.b = { ...me.b, k, c: k, o: k, w }; }, [k, [...STYLES[k].weapons]]); await p.waitForFunction((k: number) => (window as any).__game.hud?.b.k === k, k); }
 }

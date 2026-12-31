@@ -148,3 +148,31 @@ A harder version (12% and 60% slower) was tried and dropped: with careless trees
 **Protocol 16 to 17**, because dodging and stamina are predicted on the player's own device. No new save version: heroes from 0.23.0 load as they are.
 
 **Tests.** `tests/weapons.test.ts`; pictures with `scripts/shots-weapons.ts`, which also counts the golden strikes at mastery 29 (none) and 30.
+
+## Phase 6, class moves become abilities: built, 0.25.0
+
+On the branch only, not deployed. A fighting style used to be a move, a combo and a gift in one. Now each is learned and used on its own, in any mix. A hero uses one defensive move and one combo at a time, and changes them on the You page outside a fight.
+
+| Branch | Defensive move | Combo | Gift (always works once taken) |
+|---|---|---|---|
+| Everyone | Turnabout (roll) | Weaving | weapons are learned a quarter faster |
+| Magic | | Rising Verse | Deep Cup |
+| Might | Ice Wall (brace) | Stoking | Heavy Hand |
+| Agility | Windborne (glide), Underneath (slide) | Rise and Fall | Light Feet |
+| Finesse | False Note (back step) | Patter | Long Eye |
+| Survival | Wide Berth (long roll), **new** | improves Weaving | |
+| Defense | Iron Answer (parry) | Held Breath | Bulwark |
+
+Moves are two points from the middle, combos three. Each has a node behind it that makes it better. Rise and Fall counts trips between ground and air, so it only builds with Windborne, and the page says so. Wide Berth goes about half as far again as the plain roll and is out of reach for longer, for the same stamina.
+
+**The second way: lessons.** The six quests that were each for one class are now lessons for everybody, from level 5: Sister Quill (Wide Berth), Oda (Iron Answer, Ice Wall), Brannoc (Windborne), Hettie (False Note), Juno (Underneath). The move is lent and put in use when the lesson begins, and stays for good without a tree point. Which moves were taught is counted from the journal every time (`taught` in `src/sim/story.ts`), never trusted from a save.
+
+**Nothing in the story needs a build.** No main quest asks for a move (tested). Hidden places outside combat need a glide or a slide, and the Ringworks' six secret rooms each need one move; every one of these can be learned from a person. The steam lets through any roll or dodge.
+
+**Code.** `MOVES`, `COMBOS` and `STYLES` (now only the names of six old schools) in `src/sim/styles.ts`; `Build.k` move, `Build.c` combo, `Build.o` old class, `Build.j` moves taught; `openNodes` in `src/sim/tree.ts` lists every node a hero has without a point. The tree has more nodes near the middle, and picks the clearer side for each name by itself (`namesOver` in `src/ui/logic.ts`).
+
+**Heroes from before (save 13 to 14, protocol 17 to 18).** The style in use keeps its move, combo and gift without a point, all tree points come back, and the free fresh start is kept. A second style learned with points is learned again. The last old save stays aside.
+
+**Bots.** Ringworks boss: 51 of 54 won (52 in 0.24.0). Four elders: 500 of 576 (481 in 0.24.0). A plain adventurer with each of the seven moves does about as well, except that the bots glide straight into the first elder and lose (3 of 32; 12 of 32 with the whole Thornstrider style in 0.24.0). Look at this in phase 8 with people, not bots.
+
+**Tests.** `tests/moves.test.ts` (Wide Berth, every move with every combo), `tests/characters.test.ts` (learned one by one, gifts, taught moves, old heroes), `tests/story.test.ts` (lessons), `tests/ringworks.test.ts` (all moves in the steam), `tests/logic.test.ts` (names on the tree), browser parts `hero` and `admin`.

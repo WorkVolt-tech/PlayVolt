@@ -1,12 +1,12 @@
 // Player rules: movement, stamina and action timing. stepPlayer() is pure apart from mutating p,
 // so solo play, the co-op server and client prediction all call exactly this function.
 import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, WEIGHTS, weightOf, type Move, type Weapon } from './weapons.ts';
-import { PASS, arrivalAt } from './world.ts'; import { under, wakeAt } from './ringworks.ts'; import { STYLES, specialOf } from './styles.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { newStory, type Story } from './story.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
+import { PASS, arrivalAt } from './world.ts'; import { under, wakeAt } from './ringworks.ts'; import { COMBOS, rolls, specialOf } from './styles.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { newStory, type Story } from './story.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
 export const HZ = 60, DT = 1 / HZ;
 /** s1, s2 and s3 cast the spell in that quick slot. */
 export const BTN = { attack: 1, block: 2, dodge: 4, use: 8, swap: 16, s1: 32, s2: 64, s3: 128, ride: 256 } as const, BTN_MAX = 511;
 export interface Input { seq: number; mx: number; my: number; btn: number }   // mx, my in -100..100
-export type Act = 'idle' | 'swing' | 'charge' | 'spin' | 'block' | 'cast' | 'dodge' | 'slide' | 'step' | 'glide' | 'bash' | 'hop' | 'hurt' | 'down' | 'mount';
+export type Act = 'idle' | 'swing' | 'charge' | 'spin' | 'block' | 'cast' | 'dodge' | 'slide' | 'step' | 'glide' | 'bash' | 'hop' | 'hurt' | 'down' | 'mount' | 'tumble';
 export interface Player {
   id: number; name: string; x: number; y: number; fx: number; fy: number;
   gait: 0 | 1 | 2;                        // still, walking, sprinting
@@ -24,8 +24,8 @@ export interface Player {
   /** Ticks left in the air, and the last spot where it could land with the level it left from. Replaced, never changed in place. */ air: number; land: [x: number, y: number, level: number] | null;
   /** Which way a back step goes. Replaced too. */ way: [x: number, y: number];
   /** Ticks until a back step leaves an image again. */ mirror: number;
-  /** Ticks left of the lift that follows the style's own move. */ after: number;
-  /** How far the style's combo has built, and for how long it is remembered. */ flow: number; flowT: number;
+  /** Ticks left of the lift that follows the defensive move. */ after: number;
+  /** How far the combo has built, and for how long it is remembered. */ flow: number; flowT: number;
   /** Step the next combo starts from after changing weapons in the middle of one, and for how long. */ next: number; nextT: number;
   /** Where the last blow was struck from: 0 nowhere yet, 1 the ground, 2 the air. */ foot: 0 | 1 | 2;
   /** The way of fighting whose finishing blow has prepared the next weapon, or -1, and for how long. */ relay: number; relayT: number;
@@ -48,10 +48,10 @@ export const FIELD = { mana: 105, through: 0.15, bare: 0.6 };
 export const COUNTER = { loads: 3, reload: 150, heavy: 2, chip: 0.05, primed: 180 };
 export { CHARGE } from './weapons.ts';
 export const WAKE = { alone: 180, party: 1200, giveUp: 45 }, AID = 100, CALM = 360;
-export const DODGE = { end: 17, i0: 1, i1: 12, speed: 11.5, cost: 24 };
+export const DODGE = { end: 17, i0: 1, i1: 12, speed: 11.5, cost: 24 }, LONG = { end: 23, i1: 17, speed: 13 };
 /** The moves that stand in for a dodge or a block. i1: last tick in which nothing can hit. */
 export const SLIDE = { end: 24, i1: 16, speed: 11.5, most: 70 }, BACK = { end: 18, i1: 13, speed: 12.5, mirror: 300 }, GLIDE = { rise: 16, air: 28, most: 110, speed: 6.4, leap: 9, drain: 30, swing: 9 }, BASH = { a: 5, b: 9, end: 26, cost: 16, speed: 9 };
-/** How long the lift from a style's own move lasts, and one from a link in the tree. */
+/** How long the lift from a defensive move lasts, and one from a link in the tree. */
 export const AFTER = 120, RELAY = 240;
 /** Riding. up: ticks to get on. calm: ticks without a fight before that is possible. walk: speed without holding dodge. */
 export const RIDE = { up: 22, calm: 120, walk: 6.2, lean: 4 };
@@ -75,17 +75,17 @@ export function moveOf(p: Player): Move { const m = weaponOf(p).steps[p.combo] ?
 export function become(p: Player, b: Build) { const s = statsOf(b); p.b = b; p.maxHp = s.hp; p.maxMp = s.mp; p.atk = s.atk; p.def = s.def; p.hp = Math.min(p.hp, s.hp); p.mp = Math.min(p.mp, s.mp); }
 /** The echo crown makes every fourth spell free. */
 export const echoes = (p: Player) => rank(p.b, 'echo') > 0 && p.casts % 4 === 3;
-export const costOf = (p: Player, i: number) => echoes(p) ? 0 : Math.round(SKILLS[i].spell!.mp * statsOf(p.b).cost * (rules(p.b).has('twin') && p.last >= 0 && p.last !== SKILLS[i].el ? 0.5 : 1) * (p.b.k === 3 && p.flow >= STYLES[3].flow[0] && rules(p.b).has('deep') ? 0.5 : 1));
+export const costOf = (p: Player, i: number) => echoes(p) ? 0 : Math.round(SKILLS[i].spell!.mp * statsOf(p.b).cost * (rules(p.b).has('twin') && p.last >= 0 && p.last !== SKILLS[i].el ? 0.5 : 1) * (p.b.c === 3 && p.flow >= COMBOS[3].flow[0] && rules(p.b).has('deep') ? 0.5 : 1));
 /** With Blood Price a point of mana is worth this share of full health. */
 const BLOOD = 0.0035;
 const pays = (p: Player, i: number) => rules(p.b).has('blood') ? p.hp > costOf(p, i) * BLOOD * p.maxHp + 1 : p.mp >= costOf(p, i);
 /** Ticks an attack is held before it is charged, and before it can be the ultimate. */
 export const chargeOf = (p: Player): [charged: number, ultimate: number] => { const k = statsOf(p.b).charge, a = weaponOf(p).auto; return [Math.round((a ? AUTO.charge : CHARGE) * k), Math.round((a ? AUTO.ult : ULT_HOLD) * k)]; };
 export const canCast = (p: Player, i: number) => i >= 0 && Boolean(SKILLS[i]?.spell) && p.b.t[i] > 0 && !p.cds[i] && pays(p, i);
-const EVADE: Partial<Record<Act, [number, number]>> = { dodge: [DODGE.i0, DODGE.i1], slide: [1, SLIDE.i1], step: [1, BACK.i1], glide: [1, GLIDE.rise] };
+const EVADE: Partial<Record<Act, [number, number]>> = { dodge: [DODGE.i0, DODGE.i1], tumble: [DODGE.i0, LONG.i1], slide: [1, SLIDE.i1], step: [1, BACK.i1], glide: [1, GLIDE.rise] };
 export const evading = (p: Player) => p.act in EVADE;
-/** Builds the style's combo by one. */
-export function stir(p: Player, n = 1) { const k = STYLES[p.b.k]; if (!k) return; p.flow = Math.min(k.flow[0], p.flow + n); p.flowT = k.flow[1]; }
+/** Builds the combo by one. */
+export function stir(p: Player, n = 1) { const k = COMBOS[p.b.c]; if (p.b.k < 0) return; p.flow = Math.min(k.flow[0], p.flow + n); p.flowT = k.flow[1]; }
 /** Ground attacks pass beneath someone in the air. */
 export const aloft = (p: Player) => p.air > 0;
 /** Nothing reaches a swimmer either: there is no way to fight back there. */
@@ -113,7 +113,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   const go = (a: Act) => { p.act = a; p.t = 0; p.lean = 0; };
   const special = specialOf(p.b.k), swing = (n: number) => {
     if (len > 0.2) face(p, mx, my); p.combo = n; p.queued = false; p.nextT = 0; go('swing');
-    if (special === 'glide') { const foot = p.air ? 2 : 1; if (p.foot && p.foot !== foot) stir(p); p.foot = foot; }
+    if (p.b.c === 2) { const foot = p.air ? 2 : 1; if (p.foot && p.foot !== foot) stir(p); p.foot = foot; }
     if (p.air) { p.air = Math.max(p.air, moveOf(p).end + 2); p.sta = Math.max(0, p.sta - GLIDE.swing); }
   };
   if (p.air) {
@@ -132,18 +132,18 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     if (p.dry) { btn &= BTN.dodge | BTN.use; press &= btn; p.held = 0; }
     else if (press & BTN.ride && p.act === 'idle') { p.ride = 0; press &= ~BTN.ride; } else if (on(BTN.attack | BTN.block) || [0, 1, 2].some(k => press & BTN.s1 << k && canCast(p, p.b.s[k]))) p.ride = 0;
   } else if (press & BTN.ride && canRide(p)) go('mount');
-  if (press & BTN.attack && (p.act === 'swing' || p.act === 'dodge' || p.act === 'slide' || p.act === 'step' || p.act === 'bash')) p.queued = true;   // buffered press
+  if (press & BTN.attack && (p.act === 'swing' || p.act === 'dodge' || p.act === 'tumble' || p.act === 'slide' || p.act === 'step' || p.act === 'bash')) p.queued = true;   // buffered press
   // A dodge cancels everything except being hurt: that is what makes the character feel responsive.
   if (press & BTN.dodge && !p.ride && p.act !== 'hurt' && !evading(p) && !p.air && p.sta >= cost) {
     if (special === 'step') { p.way = len > 0.2 ? [mx / len, my / len] : [-p.fx, -p.fy]; p.after = AFTER; if (!p.mirror) p.mirror = BACK.mirror; } else if (len > 0.2) face(p, mx, my);
     if (special === 'slide') { p.after = AFTER; p.land = [p.x, p.y, 0]; } if (special === 'glide') { p.air = GLIDE.air; p.land = [p.x, p.y, w.level(p.x, p.y)]; }
-    p.sta -= cost; p.queued = false; go(special === 'step' || special === 'slide' || special === 'glide' ? special : 'dodge');
+    p.sta -= cost; p.queued = false; go(special === 'step' || special === 'slide' || special === 'glide' ? special : special === 'long' ? 'tumble' : 'dodge');
   }
 
   for (const k of [0, 1, 2]) if (press & BTN.s1 << k) { p.want = p.b.s[k]; p.wantT = 14; }
   if (p.wantT && !p.air && canCast(p, p.want) && (p.act === 'idle' || p.act === 'block' || p.act === 'charge' || (p.act === 'swing' && p.t >= moveOf(p).b))) { if (len > 0.2) face(p, mx, my); p.spell = p.want; p.wantT = 0; p.queued = false; go('cast'); }
   if (press & BTN.swap && (p.act === 'idle' || p.act === 'block' || p.act === 'charge' || p.act === 'swing')) {
-    if (special === 'roll' && p.act === 'swing') { p.next = (p.combo + 1) % 3; p.nextT = 60; stir(p); if (st.rules.has('deep')) p.mp = Math.min(p.maxMp, p.mp + 6); }
+    if (p.b.c === 0 && p.act === 'swing') { p.next = (p.combo + 1) % 3; p.nextT = 60; stir(p); if (st.rules.has('deep')) p.mp = Math.min(p.maxMp, p.mp + 6); }
     p.arm = (p.arm + 1) % 3 as Player['arm']; p.queued = false; p.held = 0; if (st.rules.has('fresh')) p.fresh = 120; go(p.air ? 'glide' : 'idle'); if (p.air) p.t = GLIDE.most; }
 
   let vx = 0, vy = 0, sprint = false;
@@ -169,7 +169,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
         break;
       }
       if (p.t < s.b) { vx = p.fx * s.push * 0.6; vy = p.fy * s.push * 0.6; }
-      if (p.queued && (p.combo < 2 || (special === 'slide' && !p.air)) && p.t >= Math.max(s.b, s.end - 7)) swing((p.combo + 1) % 3);
+      if (p.queued && (p.combo < 2 || (p.b.c === 4 && !p.air)) && p.t >= Math.max(s.b, s.end - 7)) swing((p.combo + 1) % 3);
       else if (p.t >= s.end && p.air) { go('glide'); p.t = GLIDE.rise + 1; }
       else if (p.t >= s.end) go(p.held > Math.min(14, s.end - 3) ? 'charge' : 'idle');
       break; }
@@ -202,7 +202,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
       if (len > 0.12) { face(p, mx, my); vx = mx * GLIDE.speed; vy = my * GLIDE.speed; } else { vx = p.fx * 2.2; vy = p.fy * 2.2; }
       if (on(BTN.dodge) && p.t < GLIDE.most && p.sta > 0) { p.air = Math.max(p.air, 9); p.sta = Math.max(0, p.sta - GLIDE.drain * (st.rules.has('deft') ? 0.5 : 1) * DT); } else p.air = Math.min(p.air, 10);
       break;
-    case 'dodge': { const k = DODGE.speed * (1 - 0.6 * p.t / DODGE.end); vx = p.fx * k; vy = p.fy * k; if (p.t >= DODGE.end) { if (knows(p, 'sword', 20)) p.answer = 90; if (special === 'roll') { p.after = AFTER; if (p.queued && st.rules.has('deft')) p.sta = Math.min(100, p.sta + cost); } if (p.queued) swing(special === 'roll' ? 2 : 0); else go('idle'); } break; }
+    case 'dodge': case 'tumble': { const D = p.act === 'tumble' ? LONG : DODGE, turn = rolls(p.b.k), k = D.speed * (1 - 0.6 * p.t / D.end); vx = p.fx * k; vy = p.fy * k; if (p.t >= D.end) { if (knows(p, 'sword', 20)) p.answer = 90; if (turn) { p.after = AFTER; if (p.queued && st.rules.has('deft')) p.sta = Math.min(100, p.sta + cost); } if (p.queued) swing(turn ? 2 : 0); else go('idle'); } break; }
     case 'hurt': if (p.t < 6) { vx = -p.fx * 4; vy = -p.fy * 4; } if (p.t >= 16) go('idle'); break;
   }
   if (sprint) { p.sta = Math.max(0, p.sta - MOVE.drain * DT); if (p.sta <= 0) p.winded = true; }
@@ -210,7 +210,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   if (p.winded && p.sta >= MOVE.recover) p.winded = false;
 
   if (!vx && !vy) { p.lean = 0; return; }
-  const x = p.x, y = p.y, parts = Math.ceil(Math.hypot(vx, vy) * DT / 0.21); for (let k = 0; k < parts; k++) if (p.air) w.soar(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.land![2]); else w.move(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.act === 'slide' ? PASS.slide : under(p.x) && (p.act === 'dodge' || w.steamy(p.x, p.y)) ? PASS.roll : PASS.walk, p.ride === TOAD + 1);
+  const x = p.x, y = p.y, parts = Math.ceil(Math.hypot(vx, vy) * DT / 0.21); for (let k = 0; k < parts; k++) if (p.air) w.soar(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.land![2]); else w.move(p, vx * DT / parts, vy * DT / parts, MOVE.radius, p.act === 'slide' ? PASS.slide : under(p.x) && (p.act === 'dodge' || p.act === 'tumble' || w.steamy(p.x, p.y)) ? PASS.roll : PASS.walk, p.ride === TOAD + 1);
   if (p.ride === TOAD + 1) { const wet = !w.open(p.x, p.y, MOVE.radius, w.level(p.x, p.y)); if (wet && !p.dry) p.dry = [x, y]; else if (!wet) p.dry = null; }
   // Pushing into a ledge for a moment hops down it. The short wait stops accidental falls.
   if (p.act === 'idle' && Math.hypot(p.x - x, p.y - y) < Math.hypot(vx, vy) * DT * 0.35) {

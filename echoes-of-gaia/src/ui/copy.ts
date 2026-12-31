@@ -1,5 +1,5 @@
 // Every rule and control is worded once, here.
-import type { Act, Kind } from '../client/binds.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { STYLES, specialOf, type Special } from '../sim/styles.ts'; import type { Family, Way } from '../sim/weapons.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
+import type { Act, Kind } from '../client/binds.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { specialOf, type Special } from '../sim/styles.ts'; import type { Family, Way } from '../sim/weapons.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
 export const PITCH_LINE = 'Walk an island with no loading screens, alone or with three friends.';
 /** Touch controls are where they are. Keys and buttons are up to the player. */
 export const TOUCH: readonly [action: string, how: string][] = [['Move', 'Drag anywhere on the left side'], ['Attack', 'Attack button'], ['Charged attack', 'Hold Attack, then let go'], ['Block', 'Button left of Attack, higher up'], ['Dodge', 'Button left of Attack'], ['Sprint or gallop', 'Keep holding the dodge button'], ['Ride and get off', 'Your animal, under your health'], ['Next weapon', 'Button with your weapon'], ['Cast spells', 'Round buttons above Block'], ['Use waystone, forge or chest, or help a friend', 'Button appears when close'], ['Map and menu', 'Buttons at the top right']];
@@ -16,8 +16,8 @@ export const BINDS = {
   no: { reserved: 'That key is needed by the browser or the menu. Choose another one.', last: (who: string) => `That is the only one ${who} has. Give ${who} another first.`, shift: 'That button is held to reach the second buttons. Change it in its own row.' },
   reset: { keys: 'Reset keyboard', pad: 'Reset controller' }, sure: 'All of your own choices here will be replaced.', keep: 'Keep mine', done: 'Back to the original controls.', saved: 'Saved on this device.', unsaved: 'This browser is blocking storage, so your choices last until you close the page.',
 };
-/** What the dodge and block buttons are called for each style, on touch screens and in the list of controls. */
-const LABELS: Record<Special, [dodge: string, block: string]> = { roll: ['Roll', 'Block'], parry: ['Dodge', 'Parry'], glide: ['Glide', 'Block'], step: ['Step', 'Block'], slide: ['Slide', 'Block'], brace: ['Dodge', 'Brace'] };
+/** What the dodge and block buttons are called for each defensive move, on touch screens and in the list of controls. */
+const LABELS: Record<Special, [dodge: string, block: string]> = { roll: ['Roll', 'Block'], parry: ['Dodge', 'Parry'], glide: ['Glide', 'Block'], step: ['Step', 'Block'], slide: ['Slide', 'Block'], brace: ['Dodge', 'Brace'], long: ['Roll', 'Block'] };
 /** On touch screens the block button says what blocking does with the weapon in hand. */
 export const guardLabel = (cls: number, way: Way) => way === 'magic' ? 'Field' : way === 'shot' ? 'Counter' : labelsOf(cls)[1];
 /** How each kind of weapon blocks. */
@@ -28,7 +28,7 @@ export const GUARD: Record<Way, string> = {
 };
 export const loadsText = (n: number) => `${n} of 3 counter shots ready`;
 export const labelsOf = (cls: number) => { const s = specialOf(cls); return s ? LABELS[s] : ['Dodge', 'Block'] as const; };
-/** Controls with the words this style uses. With the Thornstrider style you keep holding to glide first, and sprints after landing. */
+/** Controls with the words for the move in use. With Windborne you keep holding to glide first, and sprint after landing. */
 export const controlsFor = (cls: number) => { const [d, b] = labelsOf(cls); return TOUCH.map(([a, how]) => [a === 'Dodge' ? d : a === 'Block' ? b : a, how] as const); };
 export const HIT = { immune: 'Immune', resisted: 'Resisted', weak: 'Weak' };
 /** What the journal says once the last verse is over, for each ending. */
@@ -50,7 +50,8 @@ export const RULES = [
   'Every hero can use every weapon. You carry three, in any mix you like. A weapon gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
   'A weapon that lags behind your best one is learned up to three times as fast, and faster still if you know another of its family.',
   'Attacks never cost stamina. A light weapon makes dodging cheaper. A heavy one guards better, but gives stamina back more slowly while you attack.',
-  'A fighting style is a defensive move, a way to build a combo and a gift. You begin with one, learn others in the tree, and change between them on the You page, any time you are not in a fight.',
+  'You use one defensive move and one combo at a time, in any mix. You begin with a roll and Weaving. Change them on the You page, any time you are not in a fight.',
+  'Every other move can be learned in two ways: with a point in the tree, or from somebody in Hearthhome who asks to see it once you are level 5. Combos are learned in the tree.',
   'Every level gives one skill point for magic and one point for the tree. The end of each chapter gives another tree point. Defeat three creatures of a region to wake its magic.',
   'The tree is one web for every hero. Six branches lead out from the middle: Magic, Might, Agility, Finesse, Survival and Defense. Between them lie mixed paths, such as Spellblade or Druid. Nobody has points for more than a quarter of it, or for more than two keystones.',
   'In the tree, everything you take must touch something you already have. Points can be taken back at any waystone. Below level 10 that is free, and once more after that. Later it costs scraps.',
@@ -72,7 +73,7 @@ export const RULES = [
   'A creature with a glowing heart can be tamed. Beat it, then use a charm while it kneels. You start with one charm and can make more at the forge.',
   'A companion fights beside you and grows with you. If it falls you have a minute to help it up, and then it is gone forever.',
   'Wild animals can be tamed and ridden once you have a charm and a saddle. Each is faster than sprinting and has a trick of its own. Fights are always on foot.',
-  'Five secrets are ringed with stone. You can slide under the log or glide over it. Nothing you need is inside.',
+  'Five secrets are ringed with stone. Slide under the log with Underneath, or glide over it with Windborne. Anyone can learn either. Nothing you need is inside.',
   'Creatures never enter towns, camps, shrines, ruins or towers.',
 ];
 /** Found in the world. */
@@ -135,17 +136,19 @@ export const TRIP_STATUS: Partial<Record<Status, [title: string, detail: string]
 };
 /** Why a skill cannot be raised yet. short: points still missing in that element. */
 export const refusalText = (why: Refusal, s: Skill, short: number) => ({ full: 'Highest rank', asleep: 'Asleep', depth: `${short} more ${short === 1 ? 'point' : 'points'} here first`, first: s.req ? `Learn ${SKILLS[skillAt(s.req)].name} first` : '', points: 'No points left' })[why];
-// ---- styles, attributes and the tree
+// ---- moves, combos, attributes and the tree
 export const ATTR_TEXT = ['Heavier blows. Creatures are dazed sooner.', 'A surer hand. More critical hits.', 'Stronger spells and more mana.', 'Critical hits do more. Spells are ready sooner.', 'More health, and less damage taken.'];
-export const CREATE = { looks: 'Who are you?', lead: 'Looks only. None of these choices makes a hero stronger or weaker, and all can be changed at any waystone.', title: 'Choose your first weapon', what: 'You set out as an adventurer. How you fight is yours to find out: every weapon, every style and the whole tree are open to every hero.', old: 'You keep your level, magic and weapon mastery.', first: 'This one comes to hand first. You carry the other two as well, and find, buy or forge the rest.', then: 'As you grow', grows: ['Learn new fighting styles in the tree: parry, glide, slide, step back or brace.', 'Get better with a weapon by using it.', 'Wake a new kind of magic in each region.'], ready: 'Verdant magic is awake from the start.', move: 'Move', combo: 'Combo', turn: 'Turn around', next: 'Next: your weapon', back: 'Back to looks', doing: { stand: 'Stand', run: 'Run', strike: 'Strike' } } as const;
+export const CREATE = { looks: 'Who are you?', lead: 'Looks only. None of these choices makes a hero stronger or weaker, and all can be changed at any waystone.', title: 'Choose your first weapon', what: 'You set out as an adventurer. How you fight is yours to find out: every weapon, every move and the whole tree are open to every hero.', old: 'You keep your level, magic and weapon mastery.', first: 'This one comes to hand first. You carry the other two as well, and find, buy or forge the rest.', then: 'As you grow', grows: ['Learn new moves and combos, from the tree or from people: parry, glide, slide, step back, brace or roll further.', 'Get better with a weapon by using it.', 'Wake a new kind of magic in each region.'], ready: 'Verdant magic is awake from the start.', turn: 'Turn around', next: 'Next: your weapon', back: 'Back to looks', doing: { stand: 'Stand', run: 'Run', strike: 'Strike' } } as const;
 /** Everything about how a hero looks. */
 export const LOOKS = { label: 'Looks', parts: ['Body', 'Hair', 'Face', 'Clothes'], rows: { sex: 'Body', build: 'Build', skin: 'Skin', hair: 'Hairstyle', tint: 'Hair colour', eyes: 'Eyes', mark: 'Marks', beard: 'Beard', outfit: 'Clothes', dye: 'Colours', extra: 'Something of your own' },
   skins: ['Porcelain', 'Fair', 'Golden', 'Tan', 'Brown', 'Deep'], tints: ['Black', 'Brown', 'Chestnut', 'Gold', 'Pale blond', 'Red', 'Silver', 'Blue', 'Violet'], eyes: ['Blue', 'Green', 'Brown', 'Amber', 'Violet'],
   any: 'Surprise me', undo: 'Undo', keep: 'Keep this look', once: 'Heroes have been redrawn, and yours was matched as closely as we could. You can change everything here once, wherever you are.', away: 'Looks can be changed at any waystone.', news: ['Your hero has a new look', 'Change it once for free: Hero menu, You'], under: 'Clothes show wherever you wear no gear.' } as const;
-/** Fighting styles. */
-export const STYLE = { title: 'Fighting style', hero: 'Adventurer', use: 'Use this style', now: 'In use', fight: 'You cannot change style during a fight.', more: 'Learn more styles in the tree. Each is two points from the middle.', of: (name: string) => `${name} style`, known: 'You know this style.' } as const;
+/** Defensive moves and combos. */
+export const ART = { title: { move: 'Defensive move', combo: 'Combo' }, start: 'Where everyone begins', gift: 'Gift', hero: 'Adventurer', use: 'Use it', now: 'In use', fight: 'You cannot change this during a fight.', needs: (move: string) => `It only builds while you use ${move}.`, teaches: (name: string, text: string) => `You learn ${name}: ${text[0].toLowerCase()}${text.slice(1)}. No tree point needed.`, taught: 'Learned, and in use. Change it under Hero, You',
+  learn: (branch: string, far: number, have: number, by: string | undefined, lv: number) => `Learn it in the ${branch} branch of the tree, ${far} ${far === 1 ? 'point' : 'points'} away. You have ${have}.${by ? ` Or let ${by} teach you, from level ${lv}.` : ''}`,
+  better: (name: string, on: boolean) => on ? `Makes ${name} better, which you are using.` : `Works while you use ${name}.` } as const;
 export const BEGIN = 'Begin the adventure';
-export const NODE_KIND = { gate: 'Fighting style', step: 'Step', small: 'Node', notable: 'Notable', key: 'Keystone' };
+export const NODE_KIND = { gate: 'Move', step: 'Step', small: 'Node', notable: 'Notable', key: 'Keystone' };
 export const TREE_TEXT = {
   none: 'You earn a tree point with every level after the first, and one at the end of each chapter.', whole: ['Whole tree', 'Show all of it'],
   back: { sure: (n: number) => n ? `All your tree points come back, for ${n} scraps. You can spend them again at once.` : 'All your tree points come back, and this time it is free. You can spend them again at once.', all: (n: number) => n ? `Take all points back for ${n} scraps` : 'Take all points back', one: (n: number) => n ? `Give back for ${n} scraps` : 'Give back', poor: (n: number) => `You have ${n} scraps.`, at: (n: number) => n ? 'Stand at a waystone to do this.' : 'Stand at a waystone to do this. It is free.', once: 'Below level 10 it is always free. After that the first time is free.' }, pick: 'Choose any node to see what it does. You can plan a way to one far off.', pruneAt: 'Stand at a waystone to give it back.', pruneHeld: 'Others beyond it depend on this one.',
@@ -165,7 +168,7 @@ export const HERO_LIMIT = 'You have six heroes here. Erase one to make room for 
 export const TALK = { next: 'Next', skip: 'Skip', bye: 'Goodbye', to: (n: string) => 'Talk to ' + n, short: 'Talk', listen: 'Listen to the echo', hear: 'Listen', on: 'Go on', yes: "I'll help", no: 'Not now' };
 /** Those who speak without standing there. */
 export const VOICE = { gaia: ['Gaia', 'The voice of the island'], tell: ['An echo', ''], past: 'Long ago' } as const;
-export const JOURNAL = { chapter: (n: number) => `Chapter ${n}`, kind: (ch: number, style = 0) => ch > 0 ? 'Main story' : ch < 0 ? `For the ${STYLES[style].name} style` : 'Side quest', follow: 'Follow', following: 'Following', none: 'Nothing is waiting for you. People around the island may know something.', past: (n: number) => n ? `Behind you (${n})` : 'Behind you', start: 'What you finish is written down here.', night: 'Wait for nightfall', rest: 'The island, for now', wait: 'The story has come as far as it goes for now.', practice: 'Practice has no story. Your own hero has a journal.' };
+export const JOURNAL = { chapter: (n: number) => `Chapter ${n}`, kind: (ch: number) => ch > 0 ? 'Main story' : ch < 0 ? 'Lesson' : 'Side quest', follow: 'Follow', following: 'Following', none: 'Nothing is waiting for you. People around the island may know something.', past: (n: number) => n ? `Behind you (${n})` : 'Behind you', start: 'What you finish is written down here.', night: 'Wait for nightfall', rest: 'The island, for now', wait: 'The story has come as far as it goes for now.', practice: 'Practice has no story. Your own hero has a journal.' };
 export const SHOP = { of: (n: string) => n.split(' ')[0] + "'s stall", today: 'Only today', always: 'Always here', sold: 'Sold', same: 'No change in your numbers', empty: 'If you wear it', against: (n: string) => `Instead of ${n}`, have: (n: number) => `You have ${n}.`, charm: (lv: number) => `For wild creatures up to level ${lv}.`, stuff: ['For forging and trade.', 'For better forging.', 'For the best pieces.'] };
 // ---- the PlayVolt login and the editor
 export const ACCOUNT = { open: 'Sign in with PlayVolt', title: 'PlayVolt login', why: 'The same login as your other PlayVolt games. You can play without one.', in: 'You are signed in. Heroes are still kept on this device only.', admin: 'You are signed in as an admin. Open the menu while playing and choose Admin.', sent: 'We sent you a link. Open it to confirm your account, then sign in here.', notHere: 'This private preview cannot reach the PlayVolt login. It will work once the game has its own web address.' } as const;
@@ -174,5 +177,5 @@ export function accountError(e: unknown): string {
   const x = (e && typeof e === 'object' ? e : {}) as { code?: string; status?: number }; const known: Record<string, string> = { invalid_credentials: 'That email and password do not match. Try again.', email_not_confirmed: 'Confirm your account first, with the link in the email we sent.', user_already_exists: 'There is already an account with this email. Sign in instead.', weak_password: 'Choose a longer password.', email_address_invalid: 'Check the email address.', over_email_send_rate_limit: 'Too many emails were sent just now. Try again in an hour.' };
   return known[x.code ?? ''] ?? (x.status === 429 ? 'Too many tries. Wait a minute and try again.' : 'The login did not answer. Check your connection and try again.');
 }
-export const ADMIN = { kept: 'Changes apply at once and are saved with this hero.', fleeting: 'Changes apply at once. Nothing from this visit is saved.', styles: 'Learns the style if needed, without a tree point.', free: 'Without limits, any skill or node can be taken in any order, with no points.', limited: 'Limits are back. Anything without enough points was removed.', full: 'The bag is full. Remove something first.', beasts: 'Set a companion free on the Hero page, under Gear.', story: 'Finishing a quest also finishes the ones before it. Rewards are not given.' } as const;
+export const ADMIN = { kept: 'Changes apply at once and are saved with this hero.', fleeting: 'Changes apply at once. Nothing from this visit is saved.', arts: 'Learned if needed, without a tree point.', free: 'Without limits, any skill or node can be taken in any order, with no points.', limited: 'Limits are back. Anything without enough points was removed.', full: 'The bag is full. Remove something first.', beasts: 'Set a companion free on the Hero page, under Gear.', story: 'Finishing a quest also finishes the ones before it. Rewards are not given.' } as const;
 

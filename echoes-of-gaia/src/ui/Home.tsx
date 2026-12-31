@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BRAND } from '../config/brand.ts'; import { LANDMARKS, ROADS, WORLD_SEED } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { DAY } from '../net/protocol.ts';
 import { View } from '../client/view.ts'; import { portrait } from '../client/art/portrait.ts'; import { STYLES } from '../sim/styles.ts'; import { lookNow, readLook } from '../sim/looks.ts'; import { lookOf } from '../sim/progress.ts'; import { HEROES, store, type Active } from '../client/storage.ts'; import { createRoom, isVisit } from '../net/hosts.ts';
-import { trialSave } from '../sim/trial.ts'; import { PLACES_TOTAL, cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, DELVE, HERO_LIMIT, PITCH_LINE, placeHeld, STYLE } from './copy.ts'; import { AccountPane, Who, useAccount } from './Account.tsx'; import { TitleUpdate, Version } from './Update.tsx'; import { usePadMenu } from './usePadMenu.ts';
+import { trialSave } from '../sim/trial.ts'; import { PLACES_TOTAL, cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, DELVE, HERO_LIMIT, PITCH_LINE, placeHeld, ART } from './copy.ts'; import { AccountPane, Who, useAccount } from './Account.tsx'; import { TitleUpdate, Version } from './Update.tsx'; import { usePadMenu } from './usePadMenu.ts';
 export const SERVER: string = import.meta.env.VITE_WILDREACH_SERVER ?? '';
 /** The ready-made heroes are offered in previews and tests only. */
 const TRIAL = Boolean(import.meta.env.VITE_WILDREACH_TRIAL);
@@ -19,7 +19,7 @@ function Backdrop() {
 }
 type Tab = 'solo' | 'create' | 'join';
 interface Card { i: number; look: string; name: string; lv: number; where: string }
-const classOf = (look: string) => { const k = readLook(look).cls; return k < 0 ? 'Traveller' : k ? STYLE.of(STYLES[k].name) : STYLE.hero; }, place = (i: number) => (LANDMARKS[i] ?? LANDMARKS[0]).name;
+const classOf = (look: string) => { const k = readLook(look).cls; return k < 0 ? 'Traveller' : ART.hero; }, place = (i: number) => (LANDMARKS[i] ?? LANDMARKS[0]).name;
 /** Everyone kept on this device, and a place for someone new. at: -1 when starting someone new. */
 function Heroes({ cards, at, set, label }: { cards: Card[]; at: number; set: (i: number) => void; label: string }) {
   if (!cards.length) return null; const one = cards.find(c => c.i === at);

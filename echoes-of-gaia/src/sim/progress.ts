@@ -1,16 +1,16 @@
 // What a character has become: level, weapon mastery, magic, and the numbers that follow from them.
 // A Build is never changed in place. Every change makes a new one, so it can be shared, sent and compared.
-import { ECHOES, KINDS, SKILLS, skillAt } from './skills.ts'; import { WEAPONS } from './weapons.ts'; import { HANDS, WORN, baseOfWeapon, make, fxOf, packWorn, readItem, slotOf, weaponIn, POWERS, SETS_AT, wornOf, type Item } from './items.ts'; import { ATTRS, BASE, EVEN, GROW, STARTERS, STYLES } from './styles.ts'; import { PLAIN, oldLook, packLook, sentLook, storedLook } from './looks.ts'; import { TREE, canTake, knows, treePoints, whole, type Fx, type Link, type Rule } from './tree.ts';
+import { ECHOES, KINDS, SKILLS, skillAt } from './skills.ts'; import { WEAPONS } from './weapons.ts'; import { HANDS, WORN, baseOfWeapon, make, fxOf, packWorn, readItem, slotOf, weaponIn, POWERS, SETS_AT, wornOf, type Item } from './items.ts'; import { ATTRS, BASE, COMBOS, EVEN, GROW, MOVES, STARTERS, STYLES, rolls } from './styles.ts'; import { PLAIN, oldLook, packLook, sentLook, storedLook } from './looks.ts'; import { COMBO_NODES, MOVE_NODES, TREE, canTake, openNodes, treePoints, whole, type Fx, type Link, type Rule } from './tree.ts';
 export interface Build {
   lv: number; xp: number; /** The three weapons carried, in the order they come to hand. */ w: [number, number, number]; /** Mastery rank and progress for each weapon. */ m: number[]; mx: number[];
   /** Rank of each skill, in SKILLS order. */ t: number[]; /** Skill in each quick slot, or -1. */ s: [number, number, number]; /** Echoes gathered for each element, up to what it needs. */ e: number[];
-  /** The style in use, or -1 for a hero who has not been made yet. */ k: number; /** A style known without a tree point: the class of a hero from before there were styles, otherwise the first. */ o: number; /** How they look, in the order of KEYS in looks.ts. */ l: readonly number[]; /** 1 when an older look was translated and the owner has not been to the mirror yet: that visit is free anywhere. */ y: 0 | 1; /** Nodes taken in the tree, in order. */ n: number[];
+  /** The defensive move in use, or -1 for a hero who has not been made yet. */ k: number; /** The combo in use. */ c: number; /** The class of a hero from before, whose move, combo and gift need no point. 0 for everyone else. */ o: number; /** Moves somebody has taught us, one bit each. Always counted again from the journal, never trusted from a save. */ j: number; /** How they look, in the order of KEYS in looks.ts. */ l: readonly number[]; /** 1 when an older look was translated and the owner has not been to the mirror yet: that visit is free anywhere. */ y: 0 | 1; /** Nodes taken in the tree, in order. */ n: number[];
   /** Gear worn: head, chest, cloak, hands, feet, then one for each weapon in w. A weapon without an item is a plain starter. */ g: (Item | null)[]; /** 1 when the headgear is worn but not shown. */ h: 0 | 1;
   /** Given by an admin: extra skill points, extra tree points, and 1 when skills and nodes need no points or order. */ x: [number, number, 0 | 1];
   /** Tree points the story has given. Always counted again from the journal, never trusted from a save. */ p: number; /** 1 once the free fresh start in the tree has been used. */ r: 0 | 1;
 }
 export const EXTRA_MOST = 300, MAX_LEVEL = 50, MAX_RANK = 30, SLOTS = 3;
-export const newBuild = (): Build => ({ lv: 1, xp: 0, w: [...STARTERS], m: WEAPONS.map(() => 1), mx: WEAPONS.map(() => 0), t: SKILLS.map(() => 0), s: [-1, -1, -1], e: [ECHOES, 0, 0, 0], k: -1, o: 0, l: PLAIN, y: 0, n: [], g: Array(WORN).fill(null), h: 0, x: [0, 0, 0], p: 0, r: 0 });
+export const newBuild = (): Build => ({ lv: 1, xp: 0, w: [...STARTERS], m: WEAPONS.map(() => 1), mx: WEAPONS.map(() => 0), t: SKILLS.map(() => 0), s: [-1, -1, -1], e: [ECHOES, 0, 0, 0], k: -1, c: 0, o: 0, j: 0, l: PLAIN, y: 0, n: [], g: Array(WORN).fill(null), h: 0, x: [0, 0, 0], p: 0, r: 0 });
 export const lookOf = (b: Build) => packLook(b.k, b.l, packWorn(b.g, b.h === 1));
 /** The weapon in a hand as others see it: which one, and hundreds for its rarity. */
 export const armOf = (b: Build, arm: number) => b.w[arm] + 100 * (b.g[HANDS + arm]?.r ?? 0);
@@ -42,21 +42,24 @@ export function learn(b: Build, i: number): Build | null {
   if (SKILLS[i].spell && !s.includes(i)) { const free = s.indexOf(-1); if (free >= 0) s[free] = i; } return { ...b, t, s };
 }
 export const respec = (b: Build): Build => ({ ...b, t: b.t.map(() => 0), s: [-1, -1, -1] });
-// ---- styles and tree
+// ---- moves, combos and tree
 const whole01 = (v: unknown, n: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n;
 const isStarter = (w: number) => (STARTERS as readonly number[]).includes(w);
 /** Makes the adventurer: a look, and the weapon that comes to hand first. Someone who has already travelled keeps everything they learned. */
 export function born(b: Build, first: number, look: unknown = PLAIN): Build | null {
   const l = sentLook(look); if (b.k >= 0 || !isStarter(first) || !l) return null;
-  return { ...b, k: 0, o: 0, l, y: 0, e: b.e.map((n, i) => i ? n : ECHOES), w: [first, ...STARTERS.filter(w => w !== first)] as Build['w'], g: b.g.map((it, i) => i < HANDS ? it : null) };
+  return { ...b, k: 0, c: 0, o: 0, l, y: 0, e: b.e.map((n, i) => i ? n : ECHOES), w: [first, ...STARTERS.filter(w => w !== first)] as Build['w'], g: b.g.map((it, i) => i < HANDS ? it : null) };
 }
 export const dress = (b: Build, look: unknown): Build | null => { const l = sentLook(look); return b.k < 0 || !l ? null : { ...b, l, y: 0 }; };
-/** The styles a hero can choose from. */
-export const stylesOf = (b: Build): number[] => STYLES.flatMap((_, i) => b.k >= 0 && knows(b.o, b.n, i) ? [i] : []);
-/** Fights in another style from now on. */
-export const useStyle = (b: Build, k: unknown): Build | null => whole01(k, STYLES.length) && k !== b.k && stylesOf(b).includes(k) ? { ...b, k } : null;
-/** Whoever gives back the style they are using goes on with the first. */
-const steady = (b: Build): Build => b.k > 0 && !knows(b.o, b.n, b.k) ? { ...b, k: 0 } : b;
+/** Nodes that are ours without a point. */
+export const openOf = (b: Build) => openNodes(b.o, b.j);
+const arts = (b: Build, nodes: readonly number[]) => b.k < 0 ? [] : nodes.flatMap((n, i) => openOf(b).includes(n) || b.n.includes(n) ? [i] : []);
+/** The moves and the combos a hero knows. */
+export const movesOf = (b: Build): number[] => arts(b, MOVE_NODES), combosOf = (b: Build): number[] => arts(b, COMBO_NODES);
+export const useMove = (b: Build, k: unknown): Build | null => whole01(k, MOVES.length) && k !== b.k && movesOf(b).includes(k) ? { ...b, k } : null;
+export const useCombo = (b: Build, c: unknown): Build | null => whole01(c, COMBOS.length) && c !== b.c && combosOf(b).includes(c) ? { ...b, c } : null;
+/** Whoever no longer knows what they are using goes on with the first. */
+export const steady = (b: Build): Build => { const k = b.k > 0 && !movesOf(b).includes(b.k) ? 0 : b.k, c = b.c > 0 && !combosOf(b).includes(b.c) ? 0 : b.c; return k === b.k && c === b.c ? b : { ...b, k, c }; };
 /** Tree points from the story: the end of each chapter, and the first dungeon. */
 export const POINTS_MOST = 6;
 const treeLevel = (b: Build) => b.lv + b.x[1] + b.p;
@@ -65,10 +68,10 @@ export const growing = (b: Build) => b.k < 0 ? 0 : b.x[2] ? Math.max(0, treePoin
 export const FREE_BELOW = 10, resetCost = (b: Build) => b.x[2] || b.lv < FREE_BELOW || !b.r ? 0 : b.lv * 5, pruneCost = (b: Build) => b.x[2] || b.lv < FREE_BELOW ? 0 : Math.ceil(b.lv / 5);
 /** Takes nodes one after another. All of them, or nothing. */
 export function grow(b: Build, path: unknown): Build | null {
-  if (b.k < 0 || !Array.isArray(path) || !path.length || path.length > 30) return null; const n = [...b.n]; for (const id of path) { if (!Number.isInteger(id) || !b.x[2] && treePoints(treeLevel(b), n) < 1 || !canTake(b.o, n, id)) return null; n.push(id); } return { ...b, n };
+  if (b.k < 0 || !Array.isArray(path) || !path.length || path.length > 30) return null; const n = [...b.n]; for (const id of path) { if (!Number.isInteger(id) || !b.x[2] && treePoints(treeLevel(b), n) < 1 || !canTake(openOf(b), n, id)) return null; n.push(id); } return { ...b, n };
 }
 /** Gives one node back, if nothing beyond it hangs in the air. */
-export function prune(b: Build, id: unknown): Build | null { const n = b.n.filter(q => q !== id); return n.length < b.n.length && (b.x[2] || whole(b.o, n)) ? steady({ ...b, n }) : null; }
+export function prune(b: Build, id: unknown): Build | null { const n = b.n.filter(q => q !== id); return n.length < b.n.length && (b.x[2] || whole(openOf(b), n)) ? steady({ ...b, n }) : null; }
 export const uproot = (b: Build): Build => steady({ ...b, n: [], r: b.lv < FREE_BELOW || b.x[2] ? b.r : 1 });
 /** Puts a learned spell in a quick slot, or empties it. A spell that is already in another slot changes places. */
 export function setSlot(b: Build, slot: number, i: number): Build | null {
@@ -103,25 +106,27 @@ export interface Stats {
   /** Multipliers. */ spell: number; el: number[]; cd: number; cost: number; sta: number; block: number; dodge: number; run: number; heal: number; poise: number; area: number; charge: number; hurt: number; mastery: number; fly: number; /** How much more often good things turn up. */ luck: number;
   /** For the companion: damage done and taken. For animals: chance when taming, and riding speed. And how much creatures leave behind. */ pet: number; petHurt: number; tame: number; ride: number; find: number;
   rules: ReadonlySet<Rule>; /** Element each weapon's finishing blows carry, or -1. */ imbue: number[];
-  /** After the style's own move: extra damage with each weapon, and the element its hits carry, or -1. */ after: number[]; wake: number[]; /** What a finishing blow of one weapon does for the next hit of another. */ links: readonly Link[];
+  /** After the defensive move: extra damage with each weapon, and the element its hits carry, or -1. */ after: number[]; wake: number[]; /** What a finishing blow of one weapon does for the next hit of another. */ links: readonly Link[];
 }
 const memo = new WeakMap<Build, Stats>();
 export const rank = (b: Build, id: string) => b.t[skillAt(id)];
 export const rules = (b: Build) => statsOf(b).rules;
 /** Attributes from level, tree and gear. */
 export function attributes(b: Build): number[] { const at = ATTRS.map(() => BASE + GROW * (b.lv - 1)); for (const id of b.n) for (const i of [0, 1, 2, 3, 4]) at[i] += TREE[id].fx['a' + i] ?? 0; for (const it of b.g) if (it) { const f = fxOf(it); for (const i of [0, 1, 2, 3, 4]) at[i] += f['a' + i] ?? 0; } return at.map(n => Math.floor(n + 1e-6)); }
+/** How a hero has grown: 0 for evenly, else the strongest attribute plus one. */
+export const leaning = (b: Build) => { const at = attributes(b), top = Math.max(...at); return top - Math.min(...at) < 10 ? 0 : 1 + at.indexOf(top); };
 /** Share of extra damage a weapon gets from attributes. */
 export const FIT = 0.004;
 export const fitOf = (at: number[], w: number, thinking = false) => { const [p, s] = WEAPONS[w].fit; return thinking ? (at[2] - EVEN) * FIT * 1.5 : (at[p] - EVEN) * FIT + (at[s] - EVEN) * FIT / 2; };
 export function statsOf(b: Build): Stats {
-  let s = memo.get(b); if (s) return s; const g = growth(b.lv), at = attributes(b), up = at.map(n => n - EVEN), sum: Fx = {}, rules = new Set<Rule>(), imbue = WEAPONS.map(() => -1), wake = WEAPONS.map(() => -1), links: Link[] = [], cls = b.k;
-  for (const id of b.n) { const n = TREE[id]; for (const k in n.fx) sum[k] = (sum[k] ?? 0) + n.fx[k]; if (n.rule && (n.rule !== 'deft' && n.rule !== 'deep' || n.style === cls)) rules.add(n.rule); if (n.imbue) imbue[n.imbue[0]] = n.imbue[1]; if (n.wake) wake[n.wake[0]] = n.wake[1]; if (n.link) links.push(n.link); } for (const it of b.g) if (it) { const fx = fxOf(it); for (const k in fx) sum[k] = (sum[k] ?? 0) + fx[k]; if (it.p >= 0) rules.add(POWERS[it.p].rule); } const set = wornOf(b.g, 4); if (set >= SETS_AT[0]) rules.add('deft'); if (set >= SETS_AT[1]) rules.add('deep'); const f = (k: string) => sum[k] ?? 0, has = (r: Rule) => rules.has(r);
+  let s = memo.get(b); if (s) return s; const g = growth(b.lv), at = attributes(b), up = at.map(n => n - EVEN), sum: Fx = {}, rules = new Set<Rule>(), imbue = WEAPONS.map(() => -1), wake = WEAPONS.map(() => -1), links: Link[] = [], taken = new Set([...b.n, ...(b.k < 0 ? [] : openOf(b))]);
+  for (const id of taken) { const n = TREE[id]; for (const k in n.fx) sum[k] = (sum[k] ?? 0) + n.fx[k]; if (n.rule && (n.rule === 'deft' ? n.of === b.k || rolls(n.of!) && rolls(b.k) : n.rule !== 'deep' || n.of === b.c)) rules.add(n.rule); if (n.imbue) imbue[n.imbue[0]] = n.imbue[1]; if (n.wake) wake[n.wake[0]] = n.wake[1]; if (n.link) links.push(n.link); } for (const it of b.g) if (it) { const fx = fxOf(it); for (const k in fx) sum[k] = (sum[k] ?? 0) + fx[k]; if (it.p >= 0) rules.add(POWERS[it.p].rule); } const set = wornOf(b.g, 4); if (set >= SETS_AT[0]) rules.add('deft'); if (set >= SETS_AT[1]) rules.add('deep'); const f = (k: string) => sum[k] ?? 0, has = (r: Rule) => rules.has(r);
   s = {
-    at, rules, imbue, wake, links, after: WEAPONS.map((_, i) => f('x' + i)), hp: Math.round(100 * g * (1 + 0.04 * rank(b, 'roots') + 0.003 * up[4] + f('hp'))), mp: Math.round(100 + 8 * rank(b, 'mind') + 0.6 * Math.max(0, up[2]) + f('mp')), atk: 12 * g, def: (10 + armour(b.lv)) * (1 + 0.003 * up[4] + f('def')), regen: 4 * Math.max(0.3, 1 + 0.15 * rank(b, 'dusk') + (cls === 3 ? 0.25 : 0) + f('reg') - (has('keeper') ? 0.2 : 0)),
+    at, rules, imbue, wake, links, after: WEAPONS.map((_, i) => f('x' + i)), hp: Math.round(100 * g * (1 + 0.04 * rank(b, 'roots') + 0.003 * up[4] + f('hp'))), mp: Math.round(100 + 8 * rank(b, 'mind') + 0.6 * Math.max(0, up[2]) + f('mp')), atk: 12 * g, def: (10 + armour(b.lv)) * (1 + 0.003 * up[4] + f('def')), regen: 4 * Math.max(0.3, 1 + 0.15 * rank(b, 'dusk') + f('reg') - (has('keeper') ? 0.2 : 0)),
     dmg: b.m.map((r, i) => Math.max(0.3, 1 + 0.01 * (r - 1) + (r >= 25 ? 0.1 : 0) + 0.03 * rank(b, 'kindling') + fitOf(at, i, has('thinking')) + f('dmg') + f('w' + i) + (WEAPONS[i].way === 'shot' ? f('shot') : 0)) * (has('sure') ? 1.22 : 1)),
     crit: b.m.map((r, i) => has('sure') ? 0 : Math.min(0.75, 0.08 + (r >= 25 ? 0.05 : 0) + 0.0008 * up[1] + f('crit') + f('c' + i))), critMul: b.m.map(r => (r >= 10 ? 1.75 : 1.6) + 0.004 * up[3] + f('cdm')), pace: b.m.map((r, i) => Math.max(0.68, 1 - (r >= 5 ? 0.08 : 0) - f('pace') - f('p' + i))),
-    spell: Math.max(0.5, 1 + 0.004 * up[2] + f('spl')), el: [0, 1, 2, 3].map(i => 1 + f('e' + i)), cd: Math.max(0.5, 1 + f('cd') - 0.001 * Math.max(0, up[3])), cost: Math.max(0.4, 1 + f('cost')), sta: 1 + f('sta'), block: Math.max(0.3, (1 + f('block')) * (cls === 5 ? 0.7 : 1) * (has('ghost') ? 2 : 1)), dodge: Math.max(0.4, 1 + f('dodge') - (cls === 4 ? 0.25 : 0)), run: 1 + f('run'),
-    heal: 1 + f('heal'), poise: 1 + 0.003 * Math.max(0, up[0]) + (cls === 1 ? 0.25 : 0) + f('poi'), area: 1 + f('area'), charge: Math.max(0.6, 1 + f('chg')), hurt: cls === 5 ? 0.95 : 1, mastery: cls === 0 ? 1.25 : 1, fly: cls === 2 ? 1.2 : 1, luck: f('luck'), pet: Math.max(0.3, 1 + f('pet')), petHurt: Math.max(0.3, 1 + f('pdf')), tame: f('tame'), ride: 1 + f('ride'), find: f('find'),
+    spell: Math.max(0.5, 1 + 0.004 * up[2] + f('spl')), el: [0, 1, 2, 3].map(i => 1 + f('e' + i)), cd: Math.max(0.5, 1 + f('cd') - 0.001 * Math.max(0, up[3])), cost: Math.max(0.4, 1 + f('cost')), sta: 1 + f('sta'), block: Math.max(0.3, (1 + f('block')) * (has('ghost') ? 2 : 1)), dodge: Math.max(0.4, 1 + f('dodge')), run: 1 + f('run'),
+    heal: 1 + f('heal'), poise: 1 + 0.003 * Math.max(0, up[0]) + f('poi'), area: 1 + f('area'), charge: Math.max(0.6, 1 + f('chg')), hurt: 1 + f('hurt'), mastery: 1 + f('mas'), fly: 1 + f('fly'), luck: f('luck'), pet: Math.max(0.3, 1 + f('pet')), petHurt: Math.max(0.3, 1 + f('pdf')), tame: f('tame'), ride: 1 + f('ride'), find: f('find'),
   };
   memo.set(b, s); return s;
 }
@@ -135,7 +140,9 @@ export const TIERS: readonly [rank: number, name: (w: number) => string, text: (
 export function readBuild(raw: unknown): Build {
   const b = newBuild(), r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, int = (v: unknown, lo: number, hi: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : or, list = (v: unknown, i: number) => Array.isArray(v) ? v[i] : undefined;
   b.lv = int(r.lv, 1, MAX_LEVEL, 1); b.xp = b.lv >= MAX_LEVEL ? 0 : int(r.xp, 0, xpNext(b.lv) - 1, 0); b.m = b.m.map((_, i) => int(list(r.m, i), 1, MAX_RANK, 1)); b.mx = b.mx.map((_, i) => b.m[i] >= MAX_RANK ? 0 : int(list(r.mx, i), 0, masteryNext(b.m[i]) - 1, 0));
-  /* Before styles, k was a class for good and no o was written: that hero keeps the class as a style they already know. */ const past = r.o === undefined; b.k = int(r.k, -1, STYLES.length - 1, -1); b.o = b.k < 0 ? 0 : past ? b.k : int(r.o, 0, STYLES.length - 1, 0); if (b.k >= 0 && Array.isArray(r.l) && r.l.length === 2) { b.l = oldLook(b.k, int(r.l[0], 0, 2, 0), int(r.l[1], 0, 3, 0)); b.y = 1; } else { b.l = storedLook(r.l); b.y = b.k >= 0 && r.y === 1 ? 1 : 0; } if (b.k >= 0) b.e = [0, 1, 2, 3].map(i => i === 0 || past && i === STYLES[b.k].el ? ECHOES : 0);
+  /* At first k was a class for good and no o was written. Then it was a style: move, combo and gift in one, and no c was written. Whoever comes from then keeps all three of the class they had, or else of the style they were using. */
+  const past = r.o === undefined, one = r.c === undefined; b.k = int(r.k, -1, (one ? STYLES : MOVES).length - 1, -1); b.c = b.k < 0 ? 0 : one ? b.k : int(r.c, 0, COMBOS.length - 1, 0); b.o = b.k < 0 ? 0 : past ? b.k : int(r.o, 0, STYLES.length - 1, 0) || (one ? b.k : 0); b.j = int(r.j, 0, 2 ** MOVES.length - 1, 0);
+   if (b.k >= 0 && Array.isArray(r.l) && r.l.length === 2) { b.l = oldLook(b.k, int(r.l[0], 0, 2, 0), int(r.l[1], 0, 3, 0)); b.y = 1; } else { b.l = storedLook(r.l); b.y = b.k >= 0 && r.y === 1 ? 1 : 0; } if (b.k >= 0) b.e = [0, 1, 2, 3].map(i => i === 0 || past && i === STYLES[b.k].el ? ECHOES : 0);
   b.h = r.h === 1 ? 1 : 0; for (let i = 0; i < HANDS; i++) { const it = readItem(list(r.g, i)); if (it && slotOf(it) === i) b.g[i] = it; }
   // A weapon counts when its item is of that kind, or when it is a plain starter. The plain weapons of a class become real ones, so nobody loses theirs.
   const held: number[] = [], arms: (Item | null)[] = [], old: readonly number[] = past && b.k >= 0 ? STYLES[b.k].weapons : [];

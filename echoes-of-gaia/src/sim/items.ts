@@ -44,7 +44,7 @@ export const POWERS: readonly Power[] = [
   { of: 'the Open Hand', rule: 'open', text: 'Dazed creatures take 20% more damage from you' }, { of: 'First Frost', rule: 'snap', text: 'Weapon hits on frozen creatures are always critical' }, { of: 'Deep Roots', rule: 'green', text: 'Weapon hits on creatures held by roots return 1% of your health' },
   { of: 'the Standing Stone', rule: 'stone', text: 'You take 15% less damage while attacking or charging' }, { of: 'the Second Breath', rule: 'breath', text: 'After casting a spell, weapons do 15% more damage for 4 seconds' }, { of: 'the Winter Gate', rule: 'cold', text: 'Parrying gives you a ward worth 12% of your health' },
   { of: 'the Warm Hearth', rule: 'hearth', text: 'Out of a fight, health returns twice as fast and starts sooner' }, { of: 'Changing Hands', rule: 'fresh', text: 'After changing weapons, your next hit within 2 seconds does 40% more damage' }, { of: 'Two Voices', rule: 'twin', text: 'A spell costs half as much if your last one was of another element' },
-  { of: 'the Long Road', rule: 'deft', text: 'Makes your style\'s own move stronger, as the tree does' }, { of: 'the Old Song', rule: 'deep', text: 'Makes your style\'s combo stronger, as the tree does' },
+  { of: 'the Long Road', rule: 'deft', text: 'Makes your defensive move stronger, as the tree does' }, { of: 'the Old Song', rule: 'deep', text: 'Makes your combo stronger, as the tree does' },
 ];
 /** Gems come in three grades. Three of one grade make one of the next. */
 export const GEMS: readonly { name: string; key: string; by: [number, number, number] }[] = [
@@ -89,9 +89,9 @@ export function find(carried: readonly number[], lv: number, d: Dice, luck = 0, 
 }
 /** How many of the weapons found are of a kind the hero does not carry. */
 export const OTHERS = 0.25;
-/** What suits each style best, by the keys of BONUSES. */
+/** What suits each way of growing, by the keys of BONUSES: an even hero first, then one for each attribute. */
 const SUITS: readonly (readonly string[])[] = [['a0', 'a1', 'a2', 'dmg', 'spl', 'hp', 'cd'], ['a0', 'a4', 'poi', 'dmg', 'hp', 'cdm', 'e1'], ['a1', 'crit', 'pace', 'shot', 'dmg', 'dodge', 'sta', 'e0'], ['a2', 'spl', 'cd', 'cost', 'reg', 'mp', 'heal', 'e2'], ['a3', 'crit', 'cdm', 'pace', 'dodge', 'a1', 'e3'], ['a4', 'def', 'hp', 'block', 'a0', 'poi', 'heal']];
-/** A piece of the Ringwrought set, always epic or better, with only bonuses that suit the style in use. */
+/** A piece of the Ringwrought set, always epic or better, with only bonuses that suit how the hero has grown. k: 0 for evenly, else the strongest attribute plus one. */
 export function piece(k: number, slot: number, lv: number, d: Dice): Item {
   const it = make(ringwrought(slot), d() < 0.12 ? 4 : 3, lv, d), like = SUITS[Math.max(0, k)], open = BONUSES.map((_, i) => i).filter(i => BONUSES[i].slots.includes(SLOT_LETTER[slot]) && like.includes(BONUSES[i].key)), a: Item['a'] = [];
   while (a.length < it.a.length && open.length) a.push([open.splice(Math.floor(d() * open.length), 1)[0], roll(d)]); return { ...it, a: [...a, ...it.a.filter(q => !a.some(o => o[0] === q[0]))].slice(0, it.a.length) };
