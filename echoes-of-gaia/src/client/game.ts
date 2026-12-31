@@ -46,7 +46,7 @@ export class Game {
   command(c: Command) { this.host.command(c); if (this.solo) { this.host.step(); this.host.step(); this.host.step(); const { net } = this.host; net.events = net.events.filter(e => e.k !== 'stuff' && e.k !== 'made' && e.k !== 'step'); this.publish(); } }
   /** Same test the server applies before it allows a return to the last waystone. */
   inFight() { const s = this.host.net.snaps.at(-1); return Boolean(s?.es.some(e => e[5] !== 'idle' && Math.hypot(e[1] - s.me.x, e[2] - s.me.y) < 10)); }
-  save() { const s = this.host.save(); if (s && s.b.k < 0) return; if (s) this.saved = store.saveSolo(s, this.slot); if (this.explored.changed && !this.host.fleeting) { store.saveMap(this.mapKey, this.explored.encode()); this.explored.changed = false; } }
+  /** False when this browser would not keep it. */ save(): boolean { const s = this.host.save(); if (s && s.b.k < 0) return true; if (s) this.saved = store.saveSolo(s, this.slot); if (this.explored.changed && !this.host.fleeting) { store.saveMap(this.mapKey, this.explored.encode()); this.explored.changed = false; } return this.saved; }
   private lost = new Lost(); private astray = false;
   private closed = false; private used = false;
   close(leave: boolean) { if (this.closed) return; this.closed = true; this.save(); cancelAnimationFrame(this.raf); this.off.abort(); this.input.dispose(); this.host.close(leave); this.view.dispose(); this.layer.replaceChildren(); this.listeners.clear(); }

@@ -126,3 +126,6 @@ export class Lost {
     if (this.pushed >= 4) { this.pushed = 0; this.left = 20; } return this.left > 0;
   }
 }
+/** Why an update has to wait, or nothing. Loading the page again must never cost anyone something. */
+export type Hold = '' | 'visit' | 'unsaved' | 'delve' | 'fight';
+export const updateHold = (s: { fleeting: boolean; saved: boolean; under: boolean; fight: boolean; act: string }): Hold => s.fleeting ? 'visit' : !s.saved ? 'unsaved' : s.under ? 'delve' : s.fight || s.act === 'down' ? 'fight' : '';

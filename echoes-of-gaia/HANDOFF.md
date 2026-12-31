@@ -244,6 +244,13 @@ Approved by the owner on 30 December 2026.
 - Tapping any class portrait on the first screen, the same one included, silently put the first colours back. Now the skin picked by hand stays: `toneLike` finds the closest of the new class's four colour sets, exact on the way back. Opening the choice again starts from the hero's own look. Saving, reloading, the You page and co-op were checked and kept the colour before this change too.
 - Skin, hair and clothes still come together as four sets per class.
 
+## Update notice and version number (0.19.0, approved by the owner on 31 December 2026)
+
+- `src/client/update.ts` asks the website for its page every five minutes and when the player returns to the tab. Built files carry their content in their names, so a page naming other files means a newer version; a push that changes no game file offers nothing. A single-file preview never asks.
+- **Offered** on the title screen, in play (Later, Update) and on the Info page. It never reloads by itself. `updateHold` in `src/ui/logic.ts` says when it waits: in a fight or fallen, in the Ringworks, in practice and visits, and when the browser keeps no saves. Update saves first and does not reload if saving fails. With a controller, the notice points to Info.
+- **Version** from `package.json`, on the title screen and the Info page. Raise it with every change players can see.
+- Tabs opened before 0.19.0 cannot show the notice; they need one reload by hand. Browser part: `update`.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
 - Rules, world, netcode, screen logic and art: 225 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
@@ -280,6 +287,7 @@ Approved by the owner on 30 December 2026.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
 - 0.16.1: every part passes in one run, `hole` included.
+- 0.19.0: every part passes in one run, `update` included (264 tests in the rules, world, netcode and screen logic).
 - 0.18.1: 262 tests pass. In the full run `net`, `mounts`, `quests` and `hole` failed and then passed alone. `revive` failed twice (once alone) because nobody fell within its minute, then its fight ended as expected 12 times out of 12; it depends on a chance fight and deserves a certain one.
 - 0.18.0: 261 tests and every browser part pass, `rebind` included, but not in one go: `quests` and `revive` failed in the full run and passed alone (`quests` three times). Run three at a time, `quests` fails in the same places on 0.17.0, so it is sensitive to load; `revive` waits for a chance fight and steers past the input layer. Not tried: a physical controller, other keyboard layouts, Safari and Firefox.
 - 0.17.0: every part passes in one run, `guard` included (251 tests in the rules, world, netcode and screen logic). Not tried: three ways to block in a real fight with people, on a real phone, or with a gamepad in hand.
