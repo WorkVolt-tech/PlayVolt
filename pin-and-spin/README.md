@@ -403,8 +403,7 @@ stage list on screen comes from `STAGES` in `src/game/constants.js`.
 From the home screen, open Duel and search for an existing PlayVolt friend by username.
 They can accept later in their Duel inbox. Both players independently get eight guesses
 at one shared four-ball code. Both boards become visible when both players finish.
-A solver beats a player who runs out of guesses. Among solvers, fewest guesses wins;
-equal solves tie. If nobody cracks the code, there is no winner.
+The first correct guess the server records wins. If nobody cracks the code, there is no winner.
 
 Migration 024 adds private Duel records. The Pin & Spin Edge Function routes signed-in
 Duel actions through the existing PlayVolt account verification.
