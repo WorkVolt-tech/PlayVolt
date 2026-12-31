@@ -120,3 +120,31 @@ On the branch only, not deployed. Moving the parry, glide, slide, back step and 
 **The page.** The whole web in one view: drag, pinch, wheel, arrow keys, gamepad. Arrows step from region to region, one tap on the name shows everything, a tap from there goes closer. Search and "show what helps this weapon" cover the whole tree.
 
 **Tests.** `tests/characters.test.ts` (one web, no crossing lines, no node twice, every weapon and style, hybrids in reach, points from the story, prices, heroes from versions 11 and 12), `tests/moves.test.ts` (links), browser parts `hero`, `skills`, `admin`.
+
+## Phase 5, weapon freedom and mastery: built, 0.24.0
+
+On the branch only, not deployed. Every weapon was already open to everybody since phase 3; this phase makes changing to another one worthwhile and shows what a weapon's strength is made of. Weapons, combos, charged attacks, techniques, ultimates, guards and save format are unchanged.
+
+**What was there before.** Damage already followed attributes, mastery, tree and gear. With a tree grown for one weapon at level 50, the tree gives about half, mastery about a fifth. An ordinary weapon adds about 9% and the best one 24%. These numbers were left alone.
+
+**Weight.** `weightOf` in `src/sim/weapons.ts`: light, even or heavy. Attacks still never cost stamina and never wait for it.
+
+| | Weapons | A dodge costs | Stamina back while attacking | A blocked blow costs (striking weapons) |
+|---|---|---|---|---|
+| Light | knives, gauntlets, whip, pistol, wand, cards | 15% less | as before | 10% more |
+| Even | sword, spear, bow, scythe, revolver, rifle, staff, lantern | as before | as before | as before |
+| Heavy | hammer, greatsword, axe, crossbow, repeater, cannon, bell | 5% more | a quarter slower | 20% less |
+
+A harder version (12% and 60% slower) was tried and dropped: with careless trees and no gear, heavy weapons won 21 of 48 bot fights with the first elder instead of 43. As built they win 102 of 120, and 106 without weight.
+
+**Learning a new weapon.** `practice` in `src/sim/progress.ts`. A weapon that lags behind the best one is learned up to three times as fast (ten ranks behind), and up to four times if the hero is good with another of its family. It fades as the weapon catches up, and the best weapon is learned at the same speed as before.
+
+**The three hands** stay as they are: three weapons, any mix, changed outside a fight, one button to go through them. A found weapon without a place of its own used to push out the first hand when none fought the same way. Now a plain weapon makes room first, then the least mastered.
+
+**A mark of mastery.** At mastery 30, finishing blows and charged attacks leave an edge of gold. Friends in co-op see it too (one more bit in the player row). Looks only.
+
+**The Weapons page** groups what is carried, what is in the bag and the rest, the strongest first. For each weapon it shows weight, pace, reach and family, and how much attributes, mastery, tree and gear add. On phones, choosing a weapon goes to its details.
+
+**Protocol 16 to 17**, because dodging and stamina are predicted on the player's own device. No new save version: heroes from 0.23.0 load as they are.
+
+**Tests.** `tests/weapons.test.ts`; pictures with `scripts/shots-weapons.ts`, which also counts the golden strikes at mastery 29 (none) and 30.

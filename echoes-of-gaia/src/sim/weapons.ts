@@ -1,4 +1,4 @@
-// Every weapon. Each style has three of its own (styles.ts) and changes between them in a fight. All timings are in ticks, 60 a second.
+// Every weapon. Every hero can use them all, and carries three. All timings are in ticks, 60 a second.
 // Each is learned by using it: see mastery in progress.ts. A weapon is saved by its place in this list: only append.
 export interface Move { /** Dangerous from tick a to tick b, over at end. */ a: number; b: number; end: number; reach: number; /** Cosine of the half-angle that is hit. */ arc: number; mul: number; /** Step forward. */ push: number; knock: number; poise: number }
 /** What letting go of a held attack does. speed: tiles a second while a..b lasts. */
@@ -9,6 +9,12 @@ export interface Shot { kind: 'arrow' | 'quarrel' | 'bullet' | 'shell' | 'mote' 
 export type Family = 'Blades' | 'Heavy' | 'Reach' | 'Bows' | 'Firearms' | 'Channels';
 /** strike and shot are physical. magic carries the element of the last spell cast. */
 export type Way = 'strike' | 'magic' | 'shot';
+/** How heavy a weapon is in the hand. No attack ever costs stamina or is refused for lack of it. */
+export type Weight = 0 | 1 | 2;
+/** roll: what a dodge costs. breath: how fast stamina returns while attacking. guard: what a blocked blow costs a striking weapon. All multiply. Bots fell to the first elder twice as often when heavy weapons paid more than this. */
+export const WEIGHTS: readonly { name: string; roll: number; breath: number; guard: number }[] = [{ name: 'Light', roll: 0.85, breath: 1, guard: 1.1 }, { name: 'Even', roll: 1, breath: 1, guard: 1 }, { name: 'Heavy', roll: 1.05, breath: 0.75, guard: 0.8 }];
+const LIGHT: readonly WeaponId[] = ['knives', 'gauntlets', 'whip', 'pistol', 'wand', 'cards'], HEAVY: readonly WeaponId[] = ['hammer', 'greatsword', 'axe', 'crossbow', 'repeater', 'cannon', 'bell'];
+export const weightOf = (w: number): Weight => LIGHT.includes(WEAPONS[w].id) ? 0 : HEAVY.includes(WEAPONS[w].id) ? 2 : 1;
 export interface Weapon { id: WeaponId; name: string; family: Family; way: Way; blurb: string; /** Attributes that make it stronger: the first counts double. Index in ATTRS. */ fit: [number, number]; /** Fires instead of striking. */ shot: Shot | null; /** Keeps firing while attack is held, and can move meanwhile. */ auto?: boolean; steps: [Move, Move, Move]; charged: Charged; /** Mastery 15, 20 and 30. */ tech: [string, string]; trait: [string, string]; ult: [string, string] }
 const m = (a: number, b: number, end: number, reach: number, arc: number, mul: number, push: number, knock: number, poise: number): Move => ({ a, b, end, reach, arc, mul, push, knock, poise });
 const twice = (x: Move, y: Move): [Move, Move, Move] => [x, x, y];

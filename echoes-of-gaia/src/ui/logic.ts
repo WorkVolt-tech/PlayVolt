@@ -1,6 +1,6 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
 import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0, BASES, FOUND_MAKES, MAKES, SETS_AT, wornOf } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
-import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, keysFull, knows, canTake, nodeText, pathTo, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { awake, fitOf, growing, placeFor, points, practice, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, keysFull, knows, canTake, nodeText, pathTo, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -63,6 +63,10 @@ export const inOrder = (items: readonly Item[]) => [...items].sort((a, b) => slo
 const taken = (b: Build) => { const s = statsOf(b); return damage(1000, s.def, 0.5) / 1000 * s.hurt; };
 /** What a weapon does over time: damage, speed and critical hits. */
 export const weaponWorth = (b: Build, w: number) => { const s = statsOf(b); return s.dmg[w] / s.pace[w] * (1 + s.crit[w] * (s.critMul[w] - 1)) * (WEAPONS[w].way === 'magic' ? s.spell ** 0.4 : 1); };
+/** Attacks in a second, with everything that speeds them up, and shots in a burst counted once. */
+export const paceOf = (b: Build, w: number) => 180 / (WEAPONS[w].steps.reduce((n, m) => n + m.end, 0) * statsOf(b).pace[w]);
+/** Which weapon makes learning this one faster, if any. */
+export function mentor(b: Build, w: number): number { if (practice(b, w) <= 1) return -1; const kin = WEAPONS.map((_, i) => i).filter(i => WEAPONS[i].family === WEAPONS[w].family && b.m[i] > b.m[w]), all = WEAPONS.map((_, i) => i), top = (l: number[]) => l.reduce((a, i) => b.m[i] > b.m[a] ? i : a); return top(kin.length && b.m[top(kin)] === Math.max(...b.m) ? kin : all); }
 export interface Diff { name: string; was: string; now: string; up: boolean; good: boolean }
 /** Every number that would change by wearing something, from the same rules a fight uses. */
 export function compare(b: Build, it: Item, hand?: number): Diff[] {

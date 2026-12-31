@@ -78,8 +78,9 @@ export function setSlot(b: Build, slot: number, i: number): Build | null {
 export function equip(b: Build, hand: number, weapon: number): Build | null {
   if (![0, 1, 2].includes(hand) || !Number.isInteger(weapon)) return null; const w = [...b.w] as Build['w'], g = [...b.g], was = w.indexOf(weapon); if (was < 0 || was === hand) return null; [w[was], w[hand]] = [w[hand], w[was]]; [g[HANDS + was], g[HANDS + hand]] = [g[HANDS + hand], g[HANDS + was]]; return { ...b, w, g };
 }
-/** Where a piece would go. A weapon takes the place of its own kind, else of the one that fights in the same way, unless a hand is named. */
-export function placeFor(b: Build, it: Item, hand?: number): number { const t = weaponIn(it); if (t < 0) return slotOf(it); const was = b.w.indexOf(t); if (was >= 0) return HANDS + was; return HANDS + (hand === 0 || hand === 1 || hand === 2 ? hand : Math.max(0, b.w.findIndex(w => WEAPONS[w].way === WEAPONS[t].way))); }
+/** Where a piece would go. A weapon takes the place of its own kind, else of one that fights in the same way, else of any, unless a hand is named. Where there is a choice, a plain weapon goes first, then the least mastered. */
+export function placeFor(b: Build, it: Item, hand?: number): number { const t = weaponIn(it); if (t < 0) return slotOf(it); const was = b.w.indexOf(t); if (was >= 0) return HANDS + was; if (hand === 0 || hand === 1 || hand === 2) return HANDS + hand;
+  const same = [0, 1, 2].filter(h => WEAPONS[b.w[h]].way === WEAPONS[t].way), worth = (h: number) => (b.g[HANDS + h] ? 100 : 0) + b.m[b.w[h]]; return HANDS + (same.length ? same : [0, 1, 2]).reduce((a, h) => worth(h) <= worth(a) ? h : a); }
 /** Puts a piece on. What was there before comes back in off. */
 export function wear(b: Build, it: Item, hand?: number): { b: Build; off: Item | null } {
   const at = placeFor(b, it, hand), g = [...b.g], w = [...b.w] as Build['w'], off = g[at]; g[at] = it; if (at >= HANDS) w[at - HANDS] = weaponIn(it); return { b: { ...b, g, w }, off };
@@ -90,6 +91,10 @@ export function strip(b: Build, at: unknown): { b: Build; off: Item } | null {
 }
 export function addXp(b: Build, n: number): Build { let { lv, xp } = b; if (lv >= MAX_LEVEL) return b; xp += n; while (lv < MAX_LEVEL && xp >= xpNext(lv)) xp -= xpNext(lv++); return { ...b, lv, xp: lv >= MAX_LEVEL ? 0 : xp }; }
 export function addMastery(b: Build, w: number, n: number): Build { let r = b.m[w], x = b.mx[w] + n; if (r >= MAX_RANK) return b; while (r < MAX_RANK && x >= masteryNext(r)) x -= masteryNext(r++); const m = [...b.m], mx = [...b.mx]; m[w] = r; mx[w] = r >= MAX_RANK ? 0 : x; return { ...b, m, mx }; }
+/** How much faster a weapon is learned while it lags behind: up to three times when it is ten ranks behind the best weapon, and once more behind the best of its own family. */
+export function practice(b: Build, w: number): number {
+  const r = b.m[w], kin = Math.max(...b.m.filter((_, i) => WEAPONS[i].family === WEAPONS[w].family)); return 1 + Math.min(2, Math.max(0, Math.max(...b.m) - r) * 0.2) + Math.min(1, Math.max(0, kin - r) * 0.1);
+}
 export function addEcho(b: Build, el: number): Build { if (b.e[el] >= ECHOES) return b; const e = [...b.e]; e[el]++; return { ...b, e }; }
 // ---- what it adds up to
 export interface Stats {
@@ -120,6 +125,8 @@ export function statsOf(b: Build): Stats {
   };
   memo.set(b, s); return s;
 }
+/** Where a weapon's damage comes from, as shares of its plain strength. What the tree and the magic skills add is the rest. */
+export function partsOf(b: Build, w: number) { const st = statsOf(b), r = b.m[w], mastery = 0.01 * (r - 1) + (r >= 25 ? 0.1 : 0), at = fitOf(st.at, w, st.rules.has('thinking')); let gear = 0; for (const it of b.g) if (it) { const f = fxOf(it); gear += (f.dmg ?? 0) + (f['w' + w] ?? 0) + (WEAPONS[w].way === 'shot' ? f.shot ?? 0 : 0); } return { mastery, at, gear, tree: st.dmg[w] - 1 - mastery - at - gear, all: st.dmg[w] }; }
 export const TIERS: readonly [rank: number, name: (w: number) => string, text: (w: number) => string][] = [
   [1, w => WEAPONS[w].charged.name, w => `${WEAPONS[w].auto ? '' : 'Hold attack, then let go. '}${WEAPONS[w].charged.text}.`], [5, () => 'Quick Hands', () => 'Swings finish 8% sooner.'], [10, () => 'Honed', () => 'Critical hits do more damage.'],
   [15, w => WEAPONS[w].tech[0], w => WEAPONS[w].tech[1] + '.'], [20, w => WEAPONS[w].trait[0], w => WEAPONS[w].trait[1] + '.'], [25, () => 'Mastery', () => '+10% damage and +5% critical chance.'], [30, w => WEAPONS[w].ult[0], w => `${WEAPONS[w].auto ? '' : 'Hold attack longer. '}${WEAPONS[w].ult[1]}. Ready again after 20 seconds.`],

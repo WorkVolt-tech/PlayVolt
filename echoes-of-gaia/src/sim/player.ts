@@ -1,6 +1,6 @@
 // Player rules: movement, stamina and action timing. stepPlayer() is pure apart from mutating p,
 // so solo play, the co-op server and client prediction all call exactly this function.
-import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, type Move, type Weapon } from './weapons.ts';
+import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, WEIGHTS, weightOf, type Move, type Weapon } from './weapons.ts';
 import { PASS, arrivalAt } from './world.ts'; import { under, wakeAt } from './ringworks.ts'; import { STYLES, specialOf } from './styles.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { newStory, type Story } from './story.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
 export const HZ = 60, DT = 1 / HZ;
 /** s1, s2 and s3 cast the spell in that quick slot. */
@@ -109,7 +109,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   // Alone you wake soon. With friends near you can wait for help, or hold attack to give up.
   if (p.act === 'down') { if (p.t >= p.wake || (p.t > 60 && p.held > WAKE.giveUp)) { if (under(p.x)) moveTo(p, wakeAt(w.gates, p.id)); else place(p, p.home); p.hp = p.maxHp; p.mp = p.maxMp; p.sta = 100; p.loads = COUNTER.loads; p.winded = false; } return; }
 
-  const hearth = st.rules.has('hearth'), cost = DODGE.cost * st.dodge; if (p.calm > (hearth ? CALM / 2 : CALM) && p.calm % 15 === 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp / (hearth ? 50 : 100)));
+  const hearth = st.rules.has('hearth'), load = WEIGHTS[weightOf(p.b.w[p.arm])], cost = DODGE.cost * st.dodge * load.roll; if (p.calm > (hearth ? CALM / 2 : CALM) && p.calm % 15 === 0 && p.hp < p.maxHp) p.hp = Math.min(p.maxHp, p.hp + Math.round(p.maxHp / (hearth ? 50 : 100)));
   const go = (a: Act) => { p.act = a; p.t = 0; p.lean = 0; };
   const special = specialOf(p.b.k), swing = (n: number) => {
     if (len > 0.2) face(p, mx, my); p.combo = n; p.queued = false; p.nextT = 0; go('swing');
@@ -206,7 +206,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     case 'hurt': if (p.t < 6) { vx = -p.fx * 4; vy = -p.fy * 4; } if (p.t >= 16) go('idle'); break;
   }
   if (sprint) { p.sta = Math.max(0, p.sta - MOVE.drain * DT); if (p.sta <= 0) p.winded = true; }
-  else if ((p.act !== 'block' || weaponOf(p).way !== 'strike') && !evading(p) && !p.air) p.sta = Math.min(100, p.sta + MOVE.regen * st.sta * DT);
+  else if ((p.act !== 'block' || weaponOf(p).way !== 'strike') && !evading(p) && !p.air) p.sta = Math.min(100, p.sta + MOVE.regen * st.sta * (p.act === 'swing' || p.act === 'charge' || p.act === 'spin' ? load.breath : 1) * DT);
   if (p.winded && p.sta >= MOVE.recover) p.winded = false;
 
   if (!vx && !vy) { p.lean = 0; return; }

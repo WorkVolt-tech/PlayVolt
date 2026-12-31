@@ -1,5 +1,5 @@
 // Every rule and control is worded once, here.
-import type { Act, Kind } from '../client/binds.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { STYLES, specialOf, type Special } from '../sim/styles.ts'; import type { Way } from '../sim/weapons.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
+import type { Act, Kind } from '../client/binds.ts'; import { SKILLS, skillAt, type Skill } from '../sim/skills.ts'; import { STYLES, specialOf, type Special } from '../sim/styles.ts'; import type { Family, Way } from '../sim/weapons.ts'; import type { Refusal } from '../sim/progress.ts'; import type { Status } from '../net/hosts.ts';
 export const PITCH_LINE = 'Walk an island with no loading screens, alone or with three friends.';
 /** Touch controls are where they are. Keys and buttons are up to the player. */
 export const TOUCH: readonly [action: string, how: string][] = [['Move', 'Drag anywhere on the left side'], ['Attack', 'Attack button'], ['Charged attack', 'Hold Attack, then let go'], ['Block', 'Button left of Attack, higher up'], ['Dodge', 'Button left of Attack'], ['Sprint or gallop', 'Keep holding the dodge button'], ['Ride and get off', 'Your animal, under your health'], ['Next weapon', 'Button with your weapon'], ['Cast spells', 'Round buttons above Block'], ['Use waystone, forge or chest, or help a friend', 'Button appears when close'], ['Map and menu', 'Buttons at the top right']];
@@ -48,6 +48,8 @@ export const RULES = [
   'Tap attack three times for a combo, or hold it and let go for a charged attack. Block just before a hit to parry.',
   'Each kind of weapon blocks in its own way: striking weapons guard, magic raises a force field and shooting weapons shoot back. Swap weapons to change how you block.',
   'Every hero can use every weapon. You carry three, in any mix you like. A weapon gets better the more you use it, and learns a new technique at mastery 15, 20 and 30.',
+  'A weapon that lags behind your best one is learned up to three times as fast, and faster still if you know another of its family.',
+  'Attacks never cost stamina. A light weapon makes dodging cheaper. A heavy one guards better, but gives stamina back more slowly while you attack.',
   'A fighting style is a defensive move, a way to build a combo and a gift. You begin with one, learn others in the tree, and change between them on the You page, any time you are not in a fight.',
   'Every level gives one skill point for magic and one point for the tree. The end of each chapter gives another tree point. Defeat three creatures of a region to wake its magic.',
   'The tree is one web for every hero. Six branches lead out from the middle: Magic, Might, Agility, Finesse, Survival and Defense. Between them lie mixed paths, such as Spellblade or Druid. Nobody has points for more than a quarter of it, or for more than two keystones.',
@@ -151,6 +153,11 @@ export const TREE_TEXT = {
 };
 /** Order in which the swap button goes through the weapons. */
 export const CARRY = { have: 'Choose where to carry it.', none: 'You do not have one. Find, buy or forge it.', order: 'Your swap button goes through the three in this order.', where: 'Carry it as your' } as const;
+/** What the weight of a weapon means in a fight. The second line only for striking weapons, which guard with stamina. */
+export const WEIGHT_TEXT = [['Dodging costs 15% less stamina.', 'Blocked blows cost 10% more.'], ['Dodging and blocking cost the usual stamina.', ''], ['Dodging costs 5% more stamina, and it returns a quarter slower while you attack.', 'Blocked blows cost 20% less.']] as const;
+/** Families under the name players see: 'Heavy' would read like the weight. */
+export const FAMILY: Record<Family, string> = { Blades: 'Blades', Heavy: 'Great arms', Reach: 'Long arms', Bows: 'Bows', Firearms: 'Firearms', Channels: 'Channels' };
+export const ARMS = { from: 'Where its strength comes from', parts: ['Attributes', 'Mastery', 'Tree and magic skills', 'Gear'], held: 'Carried', bag: 'In your bag', rest: 'Others', gold: 'At mastery 30 your finishing blows also leave an edge of gold that others can see.' } as const;
 export const PLACES = ['First', 'Second', 'Third'] as const;
 export const SECRET = (n: number, of: number) => n ? ` ${n} of ${of} secrets found.` : '';
 export const HERO_LIMIT = 'You have six heroes here. Erase one to make room for another.';
