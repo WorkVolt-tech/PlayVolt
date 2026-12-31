@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { BRAND } from '../config/brand.ts'; import { LANDMARKS, ROADS, WORLD_SEED } from '../sim/atlas.ts'; import { World } from '../sim/world.ts'; import { DAY } from '../net/protocol.ts';
-import { View } from '../client/view.ts'; import { portrait } from '../client/art/portrait.ts'; import { CLASSES } from '../sim/classes.ts'; import { lookNow, readLook } from '../sim/looks.ts'; import { lookOf } from '../sim/progress.ts'; import { HEROES, store, type Active } from '../client/storage.ts'; import { createRoom, isVisit } from '../net/hosts.ts';
-import { trialSave } from '../sim/trial.ts'; import { PLACES_TOTAL, cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, DELVE, HERO_LIMIT, PITCH_LINE, placeHeld } from './copy.ts'; import { AccountPane, Who, useAccount } from './Account.tsx'; import { TitleUpdate, Version } from './Update.tsx'; import { usePadMenu } from './usePadMenu.ts';
+import { View } from '../client/view.ts'; import { portrait } from '../client/art/portrait.ts'; import { STYLES } from '../sim/styles.ts'; import { lookNow, readLook } from '../sim/looks.ts'; import { lookOf } from '../sim/progress.ts'; import { HEROES, store, type Active } from '../client/storage.ts'; import { createRoom, isVisit } from '../net/hosts.ts';
+import { trialSave } from '../sim/trial.ts'; import { PLACES_TOTAL, cleanCode, countFound } from './logic.ts'; import { COOP_ERROR, COOP_KEPT, DELVE, HERO_LIMIT, PITCH_LINE, placeHeld, STYLE } from './copy.ts'; import { AccountPane, Who, useAccount } from './Account.tsx'; import { TitleUpdate, Version } from './Update.tsx'; import { usePadMenu } from './usePadMenu.ts';
 export const SERVER: string = import.meta.env.VITE_WILDREACH_SERVER ?? '';
 /** The ready-made heroes are offered in previews and tests only. */
 const TRIAL = Boolean(import.meta.env.VITE_WILDREACH_TRIAL);
@@ -19,7 +19,7 @@ function Backdrop() {
 }
 type Tab = 'solo' | 'create' | 'join';
 interface Card { i: number; look: string; name: string; lv: number; where: string }
-const classOf = (look: string) => CLASSES[readLook(look).cls]?.name ?? 'Traveller', place = (i: number) => (LANDMARKS[i] ?? LANDMARKS[0]).name;
+const classOf = (look: string) => { const k = readLook(look).cls; return k < 0 ? 'Traveller' : k ? STYLE.of(STYLES[k].name) : STYLE.hero; }, place = (i: number) => (LANDMARKS[i] ?? LANDMARKS[0]).name;
 /** Everyone kept on this device, and a place for someone new. at: -1 when starting someone new. */
 function Heroes({ cards, at, set, label }: { cards: Card[]; at: number; set: (i: number) => void; label: string }) {
   if (!cards.length) return null; const one = cards.find(c => c.i === at);
@@ -27,7 +27,7 @@ function Heroes({ cards, at, set, label }: { cards: Card[]; at: number; set: (i:
     <p>{one ? <><b>{one.name}, level {one.lv}</b><small>{one.where}</small></> : <><b>Someone new</b><small>You choose who they are when they arrive.</small></>}</p></div>;
 }
 export function Home({ invite, play }: { invite: string; play: (a: Active) => void }) {
-  const [solos, setSolos] = useState(store.solos), [mates] = useState(store.heroes), pickFrom = (l: { i: number }[], n: number) => l.some(h => h.i === n) ? n : l[0]?.i ?? -1, [at, setAt] = useState(() => pickFrom(solos, store.last('solo'))), [mate, setMate] = useState(() => pickFrom(mates, store.last('coop'))), save = solos.find(h => h.i === at)?.save, [seat] = useState(store.seat), [moving, setMoving] = useState(false), [tab, setTab] = useState<Tab>(invite ? 'join' : 'solo'), [name, setName] = useState(store.name), [code, setCode] = useState(invite), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sure, setSure] = useState(false), /** Choosing a ready-made hero: for ourselves, for a new room, or for a friend's room. */ [visit, setVisit] = useState<null | 'solo' | 'new' | 'join'>(null), [trip] = useState(store.trip), [ready] = useState(() => CLASSES.map((c, k) => { const { b } = trialSave(k); return { k, name: c.name, look: lookOf(b) }; }));
+  const [solos, setSolos] = useState(store.solos), [mates] = useState(store.heroes), pickFrom = (l: { i: number }[], n: number) => l.some(h => h.i === n) ? n : l[0]?.i ?? -1, [at, setAt] = useState(() => pickFrom(solos, store.last('solo'))), [mate, setMate] = useState(() => pickFrom(mates, store.last('coop'))), save = solos.find(h => h.i === at)?.save, [seat] = useState(store.seat), [moving, setMoving] = useState(false), [tab, setTab] = useState<Tab>(invite ? 'join' : 'solo'), [name, setName] = useState(store.name), [code, setCode] = useState(invite), [busy, setBusy] = useState(false), [error, setError] = useState(''), [sure, setSure] = useState(false), /** Choosing a ready-made hero: for ourselves, for a new room, or for a friend's room. */ [visit, setVisit] = useState<null | 'solo' | 'new' | 'join'>(null), [trip] = useState(store.trip), [ready] = useState(() => STYLES.map((c, k) => { const { b } = trialSave(k); return { k, name: c.name, look: lookOf(b) }; }));
   const [login, setLogin] = useState(false), me = useAccount(); useEffect(() => { if (me.state === 'in' && !store.name()) setName(me.name.slice(0, 16)); }, [me]);
   usePadMenu(true); const online = Boolean(SERVER);
   const go = (i: number) => { store.setLast('solo', i); play({ kind: 'solo', hero: i }); }, erase = () => { store.clearSolo(at); const l = store.solos(); setSolos(l); setAt(pickFrom(l, -1)); setSure(false); };

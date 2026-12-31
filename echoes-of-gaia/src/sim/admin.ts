@@ -1,10 +1,10 @@
 // The editor for the game's admin: anything about one hero, changed at once. The rules engine runs it, so solo and co-op cannot differ,
 // and the Room only lets it through for a seat that was opened as an admin's.
-import { LANDMARKS } from './atlas.ts'; import { CLASSES } from './classes.ts'; import { COATS, KEEP, newPet } from './kin.ts'; import { BAG, BASES, HANDS, HIGHEST, RARITIES, STUFF, make, type Item } from './items.ts';
+import { LANDMARKS } from './atlas.ts'; import { STYLES } from './styles.ts'; import { COATS, KEEP, newPet } from './kin.ts'; import { BAG, BASES, HIGHEST, RARITIES, STUFF, make } from './items.ts';
 import { HERD, MOUNTS, newSteed } from './mounts.ts'; import { become, type Player } from './player.ts';
-import { EXTRA_MOST, MAX_LEVEL, MAX_RANK, born, readBuild, type Build } from './progress.ts'; import { QUESTS } from './quests.ts'; import { ECHOES, KINDS, SKILLS, natural } from './skills.ts'; import { settle, type Story } from './story.ts'; import { TREE } from './tree.ts'; import { WEAPONS } from './weapons.ts';
+import { EXTRA_MOST, MAX_LEVEL, MAX_RANK, readBuild, stylesOf, type Build } from './progress.ts'; import { QUESTS } from './quests.ts'; import { ECHOES, KINDS, SKILLS, natural } from './skills.ts'; import { settle, type Story } from './story.ts'; import { TREE, gateOf } from './tree.ts'; import { WEAPONS } from './weapons.ts';
 export type Edit =
-  | { do: 'class' | 'level' | 'skillpoints' | 'treepoints' | 'master'; n: number } | { do: 'free' | 'god'; on: boolean } | { do: 'skill'; i: number; n: number } | { do: 'skills'; all: boolean } | { do: 'node'; id: number } | { do: 'untree' }
+  | { do: 'style' | 'level' | 'skillpoints' | 'treepoints' | 'master'; n: number } | { do: 'free' | 'god'; on: boolean } | { do: 'skill'; i: number; n: number } | { do: 'skills'; all: boolean } | { do: 'node'; id: number } | { do: 'untree' }
   | { do: 'rank'; w: number; n: number } | { do: 'item'; base: number; rarity: number; lv: number } | { do: 'drop'; id: number } | { do: 'emptybag' } | { do: 'stuff'; i: number; n: number }
   | { do: 'pet' | 'steed'; k: number; coat: number } | { do: 'petlevel'; id: number; n: number } | { do: 'quest'; id: number; done: boolean } | { do: 'story'; done: boolean } | { do: 'places' } | { do: 'go'; to: number } | { do: 'heal' } | { do: 'hour'; n: number } | { do: 'undo' };
 export type AdminChange = { c: 'admin' } & Edit;
@@ -29,7 +29,7 @@ export interface Hands { random: () => number; /** Moves the hero to a landmark.
 export function edit(p: Player, c: Edit, h: Hands): boolean {
   const b = p.b, put = (n: Build) => { become(p, settled(n)); return true; }, full = () => { p.hp = p.maxHp; p.mp = p.maxMp; };
   switch (c.do) {
-    case 'class': { if (!whole(c.n, 0, CLASSES.length - 1) || c.n === b.k) return false; const off = b.g.filter((it, i): it is Item => it !== null && i >= HANDS); if (p.bag.length + off.length > BAG) return false; const n = born({ ...b, k: -1, n: [] }, c.n, b.l); if (!n) return false; p.bag = [...p.bag, ...off]; put(n); full(); return true; }
+    case 'style': { if (!whole(c.n, 0, STYLES.length - 1) || c.n === b.k || b.k < 0) return false; return put(stylesOf(b).includes(c.n) ? { ...b, k: c.n } : /* Learned like anyone would, with a point given for it, so nothing already taken hangs in the air. */ { ...b, k: c.n, n: [...b.n, gateOf(c.n)], x: [b.x[0], Math.min(EXTRA_MOST, b.x[1] + 1), b.x[2]] }); }
     case 'level': if (!whole(c.n, 1, MAX_LEVEL)) return false; put({ ...b, lv: c.n, xp: 0 }); full(); return true;
     case 'skillpoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [c.n, b.x[1], b.x[2]] });
     case 'treepoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [b.x[0], c.n, b.x[2]] });
@@ -37,7 +37,7 @@ export function edit(p: Player, c: Edit, h: Hands): boolean {
     case 'god': p.god = c.on === true; if (p.god) full(); return true;
     case 'skill': return whole(c.i, 0, SKILLS.length - 1) && whole(c.n, 0, SKILLS[c.i].max) && put(withSkill(b, c.i, c.n));
     case 'skills': return put(SKILLS.reduce((n, s, i) => withSkill(n, i, c.all === true ? s.max : 0), b));
-    case 'node': { const n = TREE[c.id]; if (b.k < 0 || !n || n.kind === 'gate') return false; return put({ ...b, n: b.n.includes(c.id) ? b.n.filter(q => q !== c.id) : [...b.n, c.id] }); }
+    case 'node': { const n = TREE[c.id]; if (b.k < 0 || !n) return false; return put({ ...b, n: b.n.includes(c.id) ? b.n.filter(q => q !== c.id) : [...b.n, c.id] }); }
     case 'untree': return put({ ...b, n: [] });
     case 'master': return whole(c.n, 1, MAX_RANK) && put({ ...b, m: b.m.map(() => c.n), mx: b.mx.map(() => 0) });
     case 'rank': return whole(c.w, 0, WEAPONS.length - 1) && whole(c.n, 1, MAX_RANK) && put({ ...b, m: b.m.map((r, i) => i === c.w ? c.n : r), mx: b.mx.map((r, i) => i === c.w ? 0 : r) });

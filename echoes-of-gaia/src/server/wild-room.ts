@@ -1,6 +1,6 @@
 // One co-op room: sockets, timing and storage around the shared `Room`, which holds all the rules.
 // The server may stop this object at any moment, so whatever must last is written to storage.
-import { Room, type Checkpoint } from '../net/room.ts'; import { readSave, type Save } from '../sim/save.ts'; import { CLASSES } from '../sim/classes.ts'; import { WORLD_SEED } from '../sim/atlas.ts'; import { HZ } from '../sim/player.ts'; import { PROTOCOL, type Down, type Gone } from '../net/protocol.ts';
+import { Room, type Checkpoint } from '../net/room.ts'; import { readSave, type Save } from '../sim/save.ts'; import { STYLES } from '../sim/styles.ts'; import { WORLD_SEED } from '../sim/atlas.ts'; import { HZ } from '../sim/player.ts'; import { PROTOCOL, type Down, type Gone } from '../net/protocol.ts';
 import type { Opened } from './hero.ts'; import { stub, type Env, type Socket, type State } from './runtime.ts';
 const mint = () => crypto.randomUUID(), KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** All in seconds. A test may shorten them. */
@@ -45,7 +45,7 @@ export class WildRoom {
       let m: { t?: unknown; b?: unknown; v?: unknown; cmd?: unknown; name?: unknown; token?: unknown; visit?: unknown }; try { m = JSON.parse(e.data); } catch { return; } if (!m || typeof m !== 'object') return;
       if (m.t === 'join' && id < 0 && !joining) {
         if (m.v !== PROTOCOL) return gone('old'); joining = true;
-        this.join(String(m.name ?? ''), typeof m.token === 'string' && KEY.test(m.token) ? m.token : '', typeof m.visit === 'number' && CLASSES[m.visit] ? m.visit : -1, send, () => open).then(r => { joining = false; settle(); if (typeof r === 'string') return gone(r); if (!r) return; id = r.id; this.sockets.set(id, ws); this.start(); send({ t: 'seat', ...r, seed: WORLD_SEED }); }, () => { settle(); close(1011, 'Try again'); });
+        this.join(String(m.name ?? ''), typeof m.token === 'string' && KEY.test(m.token) ? m.token : '', typeof m.visit === 'number' && STYLES[m.visit] ? m.visit : -1, send, () => open).then(r => { joining = false; settle(); if (typeof r === 'string') return gone(r); if (!r) return; id = r.id; this.sockets.set(id, ws); this.start(); send({ t: 'seat', ...r, seed: WORLD_SEED }); }, () => { settle(); close(1011, 'Try again'); });
         return;
       }
       if (id < 0 || !this.room || this.sockets.get(id) !== ws) return;

@@ -1,13 +1,13 @@
 // Gear, materials and crafting. An item is a few small numbers; everything it does follows from the tables here.
 // Items are never changed in place. Bases, bonuses, powers and gems are saved by their place in these lists: only append.
-import { WEAPONS } from './weapons.ts'; import { straysOf, CLASSES, canUse, ownerOf } from './classes.ts'; import type { Fx, Rule } from './tree.ts';
+import { WEAPONS } from './weapons.ts'; import type { Fx, Rule } from './tree.ts';
 export interface Item {
   /** Unique within one hero. */ i: number; /** Base: place in BASES. */ b: number; /** Rarity. */ r: number; lv: number;
   /** Bonuses, each with how well it rolled, 0 to 100. */ a: [id: number, roll: number][]; /** Sockets: a gem, or -1. */ g: number[]; /** How often it has been improved. */ u: number; /** Power, or -1. */ p: number; /** Kept safe from salvaging. */ k?: 1;
 }
 export const RARITIES = ['Common', 'Uncommon', 'Rare', 'Epic', 'Legendary', 'Mythic'] as const;
 export const WEARS = ['Head', 'Chest', 'Cloak', 'Hands', 'Feet'] as const, HANDS = 5, WORN = 8;
-/** Four makes of armour. Each class wears each of them in its own way. */
+/** Four makes of armour. Heroes wear each of them in its own way. */
 export const MAKES = ['Moonthread', 'Stalker', 'Bastion', 'Wildgrown'] as const;
 /** Makes that only come out of a dungeon, numbered on from there. They cannot be forged. */
 export const FOUND_MAKES = ['Ringwrought'] as const, SETS_AT = [3, 5] as const;
@@ -37,14 +37,14 @@ export const BONUSES: readonly Bonus[] = [
   { word: 'Mending', key: 'heal', top: 0.12, slots: 'hck' }, { word: 'Weighty', key: 'poi', top: 0.1, slots: 'gw' }, { word: 'Sweeping', key: 'area', top: 0.06, slots: 'w' }, { word: 'Eager', key: 'chg', top: -0.07, slots: 'gw' }, { word: 'Far-eyed', key: 'shot', top: 0.08, slots: 'hg' }, { word: 'Finder\'s', key: 'luck', top: 0.12, slots: 'hkf' },
   { word: 'Honed', key: 'own', top: 0.12, slots: 'w' }, { word: 'Piercing', key: 'edge', top: 0.05, slots: 'w' }, { word: 'Swift', key: 'tempo', top: 0.04, slots: 'w' },
 ];
-/** What makes a legendary piece one: a rule from the trees, open to every class. */
+/** What makes a legendary piece one: a rule from the trees, open to everyone. */
 export interface Power { of: string; rule: Rule; text: string }
 export const POWERS: readonly Power[] = [
   { of: 'the Last Ember', rule: 'kindled', text: 'Weapon hits on burning creatures do 15% more damage' }, { of: 'Ill Weather', rule: 'hex', text: 'Weapons do 18% more to creatures that burn, or are slowed, held or frozen' }, { of: 'the Hungry Edge', rule: 'hungry', text: 'Critical weapon hits bring your spells back 0.4 seconds sooner' },
   { of: 'the Open Hand', rule: 'open', text: 'Dazed creatures take 20% more damage from you' }, { of: 'First Frost', rule: 'snap', text: 'Weapon hits on frozen creatures are always critical' }, { of: 'Deep Roots', rule: 'green', text: 'Weapon hits on creatures held by roots return 1% of your health' },
   { of: 'the Standing Stone', rule: 'stone', text: 'You take 15% less damage while attacking or charging' }, { of: 'the Second Breath', rule: 'breath', text: 'After casting a spell, weapons do 15% more damage for 4 seconds' }, { of: 'the Winter Gate', rule: 'cold', text: 'Parrying gives you a ward worth 12% of your health' },
   { of: 'the Warm Hearth', rule: 'hearth', text: 'Out of a fight, health returns twice as fast and starts sooner' }, { of: 'Changing Hands', rule: 'fresh', text: 'After changing weapons, your next hit within 2 seconds does 40% more damage' }, { of: 'Two Voices', rule: 'twin', text: 'A spell costs half as much if your last one was of another element' },
-  { of: 'the Long Road', rule: 'deft', text: 'Makes your class\'s own move stronger, as the tree does' }, { of: 'the Old Song', rule: 'deep', text: 'Makes your class\'s combo stronger, as the tree does' },
+  { of: 'the Long Road', rule: 'deft', text: 'Makes your style\'s own move stronger, as the tree does' }, { of: 'the Old Song', rule: 'deep', text: 'Makes your style\'s combo stronger, as the tree does' },
 ];
 /** Gems come in three grades. Three of one grade make one of the next. */
 export const GEMS: readonly { name: string; key: string; by: [number, number, number] }[] = [
@@ -82,22 +82,22 @@ export function make(b: number, r: number, lv: number, d: Dice): Item {
 }
 /** Rarity of something found. luck lifts everything from rare upwards. The best finds wait until a hero has some road behind them. */
 export const rarity = (d: Dice, lv: number, luck = 0, least = 0) => pick(WEIGHTS.map((w, r) => r < least || (r === 4 && lv < 8) || (r === 5 && lv < 20) ? 0 : r >= 2 ? w * (1 + luck) : w), d);
-/** Weapons that belong to no class. Only the classes they suit find them. */
-export const STRAYS = WEAPONS.map((_, i) => i).filter(i => ownerOf(i) < 0);
-/** Something a hero of this class can use, and is meant to. Without a class there is no telling, so no weapons. */
-export function find(k: number, lv: number, d: Dice, luck = 0, least = 0): Item {
-  const r = rarity(d, lv, luck, least); if (d() < 0.68 || k < 0) return make(Math.floor(d() * ARMOUR), r, lv, d);
-  const own = CLASSES[k].weapons, odd = straysOf(k), w = r >= 2 && odd.length && d() < 0.22 ? odd[Math.floor(d() * odd.length)] : own[Math.floor(d() * own.length)]; return make(baseOfWeapon(w), r, lv, d);
+/** Something for a hero to use. A weapon is mostly of a kind they carry, and now and then of another, so there is always something new to try. */
+export function find(carried: readonly number[], lv: number, d: Dice, luck = 0, least = 0): Item {
+  const r = rarity(d, lv, luck, least); if (d() < 0.68) return make(Math.floor(d() * ARMOUR), r, lv, d);
+  const from = d() < OTHERS ? WEAPONS.map((_, i) => i).filter(w => !carried.includes(w)) : carried; return make(baseOfWeapon(from[Math.floor(d() * from.length)]), r, lv, d);
 }
-/** What suits each class best, by the keys of BONUSES. */
+/** How many of the weapons found are of a kind the hero does not carry. */
+export const OTHERS = 0.25;
+/** What suits each style best, by the keys of BONUSES. */
 const SUITS: readonly (readonly string[])[] = [['a0', 'a1', 'a2', 'dmg', 'spl', 'hp', 'cd'], ['a0', 'a4', 'poi', 'dmg', 'hp', 'cdm', 'e1'], ['a1', 'crit', 'pace', 'shot', 'dmg', 'dodge', 'sta', 'e0'], ['a2', 'spl', 'cd', 'cost', 'reg', 'mp', 'heal', 'e2'], ['a3', 'crit', 'cdm', 'pace', 'dodge', 'a1', 'e3'], ['a4', 'def', 'hp', 'block', 'a0', 'poi', 'heal']];
-/** A piece of the Ringwrought set, always epic or better, with only bonuses that suit the class. */
+/** A piece of the Ringwrought set, always epic or better, with only bonuses that suit the style in use. */
 export function piece(k: number, slot: number, lv: number, d: Dice): Item {
   const it = make(ringwrought(slot), d() < 0.12 ? 4 : 3, lv, d), like = SUITS[Math.max(0, k)], open = BONUSES.map((_, i) => i).filter(i => BONUSES[i].slots.includes(SLOT_LETTER[slot]) && like.includes(BONUSES[i].key)), a: Item['a'] = [];
   while (a.length < it.a.length && open.length) a.push([open.splice(Math.floor(d() * open.length), 1)[0], roll(d)]); return { ...it, a: [...a, ...it.a.filter(q => !a.some(o => o[0] === q[0]))].slice(0, it.a.length) };
 }
 /** Something good from a chest or a boss. */
-export const reward = (k: number, lv: number, d: Dice) => find(k, lv, d, 0.5, 2);
+export const reward = (carried: readonly number[], lv: number, d: Dice) => find(carried, lv, d, 0.5, 2);
 /** How many pieces of a found make someone wears. */
 export const wornOf = (g: readonly (Item | null)[], make: number) => g.reduce((n, it) => n + (it && BASES[it.b].make === make ? 1 : 0), 0);
 /** How often a defeated creature leaves something. rich: it was of the tougher kinds. */
@@ -120,9 +120,8 @@ export const forge = (b: number, grade: number, lv: number, d: Dice) => make(b, 
 export const reroll = (it: Item, d: Dice): Item => ({ ...it, a: bonuses(it.b, it.a.length, d) });
 /** What salvaging gives back: materials, and any gems that were set. */
 export const salvaged = (m: readonly number[], it: Item) => { const n = pay(m, SALVAGE[it.r], 1); for (const g of it.g) if (g >= 0) n[GEM0 + g] = Math.min(MOST, n[GEM0 + g] + 1); return n; };
-/** Which bases someone may forge: all armour, and the weapons of their class. */
-export const canForge = (k: number, b: unknown): b is number => Number.isInteger(b) && Boolean(BASES[b as number]) && (BASES[b as number].weapon < 0 ? BASES[b as number].make < MAKES.length : (k >= 0 && CLASSES[k].weapons.includes(BASES[b as number].weapon)));
-export const canWear = (k: number, it: Item) => slotOf(it) < HANDS || canUse(k, weaponIn(it));
+/** What can be forged: every weapon, and all armour but the found makes. */
+export const canForge = (b: unknown): b is number => Number.isInteger(b) && Boolean(BASES[b as number]) && (BASES[b as number].weapon >= 0 || BASES[b as number].make < MAKES.length);
 // ---- reading
 const whole = (v: unknown, lo: number, hi: number): v is number => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 /** Untrusted data becomes an item that the rules could have made, or null. */

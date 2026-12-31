@@ -36,11 +36,11 @@ export class Works {
   }
   private open(p: Player, c: number) {
     p.coffers |= 1 << c; const q = COFFERS[c], dice = () => this.s.random(), secret = q.secret >= 0; this.s.say('coffer', q, c, p.id); if (this.s.practice) return;
-    this.s.stuff(p, secret ? [[0, 40], [1, 6], [2, 2]] : [[0, 24], [1, 4]]); this.s.leave(p, secret ? piece(p.b.k, c % 5, 17, dice) : reward(p.b.k, 17, dice), q.x, q.y + 1.1);
+    this.s.stuff(p, secret ? [[0, 40], [1, 6], [2, 2]] : [[0, 24], [1, 4]]); this.s.leave(p, secret ? piece(p.b.k, c % 5, 17, dice) : reward(p.b.w, 17, dice), q.x, q.y + 1.1);
   }
   /** A creature of this place has been beaten. */
   fallen(e: Enemy) {
-    if (e.foe0 === MOTHER) { this.gates |= BIT.mother; this.gates &= ~(dryBit(0) * 15); this.s.say('open', LIFT, 0); for (const p of this.here()) if (inDen(p.x, p.y) && !this.s.practice) { const dice = () => this.s.random(), worn = p.b.g.map(g => g?.b), slots = [0, 1, 2, 3, 4].filter(k => !worn.includes(ringwrought(k)) && !p.bag.some(q => q.b === ringwrought(k))), slot = slots.length ? slots[Math.floor(dice() * slots.length)] : Math.floor(dice() * 5); this.s.leave(p, piece(p.b.k, slot, 18, dice), e.x, e.y + 0.8); this.s.leave(p, reward(p.b.k, 18, dice), e.x + 0.9, e.y); this.s.stuff(p, [[0, 60], [1, 10], [2, 4]]); } return; }
+    if (e.foe0 === MOTHER) { this.gates |= BIT.mother; this.gates &= ~(dryBit(0) * 15); this.s.say('open', LIFT, 0); for (const p of this.here()) if (inDen(p.x, p.y) && !this.s.practice) { const dice = () => this.s.random(), worn = p.b.g.map(g => g?.b), slots = [0, 1, 2, 3, 4].filter(k => !worn.includes(ringwrought(k)) && !p.bag.some(q => q.b === ringwrought(k))), slot = slots.length ? slots[Math.floor(dice() * slots.length)] : Math.floor(dice() * 5); this.s.leave(p, piece(p.b.k, slot, 18, dice), e.x, e.y + 0.8); this.s.leave(p, reward(p.b.w, 18, dice), e.x + 0.9, e.y); this.s.stuff(p, [[0, 60], [1, 10], [2, 4]]); } return; }
     if (Number(e.id.split(',')[2]) < KEEPER) return; this.killed.add(e.id); const k = Number(e.id.split(',')[1]), pack = PACKS[k];
     if (pack.who.some((_, n) => !this.killed.has(keeperId(k, n)))) return; this.beaten.add(k); if (!pack.bit) return;
     if (PACKS.every((q, i) => q.bit !== pack.bit || this.beaten.has(i))) { this.gates |= pack.bit; this.s.say('open', e, 1); }

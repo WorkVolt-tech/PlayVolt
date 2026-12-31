@@ -73,3 +73,25 @@ Heroes only. The prototype was approved on 31 December 2026 and is now what the 
 - Speed: 2 px 8.2 ms bare and 10.8 geared, 3 px 12.6 and 16.9 (before the redesign 7.9, 9.8, 12.1 and 15.1). The easel was made faster without changing a pixel. Not measured on phones.
 - Look at it: `node scripts/sheet-figure.ts <outfits|make0..make4|mixed|arms0..arms2|grips|hair|hoods|run|walk|swings|acts|folk>` and `scripts/shots-looks.ts`.
 - Known limit found on the way: the client keeps eight villagers' pictures at once. More than eight close together would not be drawn. That does not happen today.
+
+## Phase 3, no classes: built, 0.22.0
+
+On the branch only, not deployed. The one unified tree (phase 4), reset prices and the final balance (phase 8) are not part of it.
+
+**What a hero is now.** Everyone starts as an adventurer with the same attributes: 7 each, +0.75 a level. The tree and gear make the difference. Creation asks for a look and which of three plain weapons comes to hand first: sword, staff or bow.
+
+**The six classes are fighting styles.** `src/sim/styles.ts` keeps their names, order and numbers. A style is a defensive move, a combo and a gift. Nothing of the six was dropped.
+
+- `Build.k` is the style in use, `Build.o` a style known without a point: Waykeeper for new adventurers, the old class for heroes from before. Waykeeper (plain roll, Weaving) is always known.
+- The other five are learned by taking the middle node of their part of the tree, for one point. All six parts are open to everybody.
+- One style is used at a time. It changes on the You page or in the tree, not in a fight and not in the middle of a move (command `style`). Giving the point back falls back to Waykeeper.
+- No more than two keystones. "Better move" and "better combo" nodes count only while their own style is in use. The Ringwrought set counts for whichever style is in use.
+- A step on an attribute path gives 7 instead of 5, to make up for what classes gave. With a tree grown for one weapon, damage and health are within about 5% of 0.21.0 at levels 10, 25 and 50.
+
+**Weapons.** All 21 for everyone, any three at once, in any place. An empty hand goes back to a plain sword, staff or bow. Three in four weapons found are of a kind the hero carries, the rest are any other. The forge makes all of them. Stalls show the same weapons to everybody and come round to all 21 in time. A magic weapon carries its own element until a spell is cast.
+
+**Quests.** Each style's quest is offered to whoever knows that style, and its steps count only that style's move. Nothing in the main story needs one. The hidden hollows need a glide or a slide, one point for anyone.
+
+**Heroes from before (save 11 to 12, protocol 14 to 15).** The class becomes a style known without a point. Level, tree nodes, magic, mastery, gear, companions, mounts, quests and discoveries stay. The plain weapons of a class become real common items, so they are not lost when put away. Verdant magic is awake for everyone. The last save of the old version stays aside: `wildreach-solo-v11` (with `-1` to `-5` for further heroes) on the device, `hero-v11` in the co-op server's storage. An old page gets the reload notice in co-op.
+
+**Tests.** `tests/characters.test.ts` (equal attributes, styles, keystones, every weapon in every hand, version 11 heroes of all six classes at four levels), `tests/migrate.test.ts` (the save set aside, hollows for anyone), browser parts `skills`, `looks`, `trip`, `admin`.

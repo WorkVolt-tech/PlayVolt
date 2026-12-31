@@ -19,7 +19,7 @@ export class WildHero {
       if (h.room && h.room !== body.room) { const r = await stub(this.env.ROOMS, h.room).fetch('https://room/evict', { method: 'POST', body: req.headers.get('X-Hero') }); if (r.ok) h.save = await r.json() as Save; }
       h.room = body.room; await put(h); return Response.json({ save: h.save, name: h.name } satisfies Opened);
     }
-    if (path === '/store') { if (h.room !== body.room) return new Response(null, { status: 409 }); await put({ ...h, save: body.save!, name: body.name ?? h.name }); return new Response(null, { status: 204 }); }
+    if (path === '/store') { if (h.room !== body.room) return new Response(null, { status: 409 }); /* The last save of an older version stays beside the new one. */ if (h.save && h.save.v !== body.save!.v) await storage.put('hero-v' + h.save.v, h.save); await put({ ...h, save: body.save!, name: body.name ?? h.name }); return new Response(null, { status: 204 }); }
     return new Response(null, { status: 404 });
   }
   async alarm() { await this.state.storage.deleteAll(); }

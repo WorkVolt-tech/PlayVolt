@@ -1,4 +1,4 @@
-// Every weapon. Each class carries three (classes.ts) and changes between them in a fight. All timings are in ticks, 60 a second.
+// Every weapon. Each style has three of its own (styles.ts) and changes between them in a fight. All timings are in ticks, 60 a second.
 // Each is learned by using it: see mastery in progress.ts. A weapon is saved by its place in this list: only append.
 export interface Move { /** Dangerous from tick a to tick b, over at end. */ a: number; b: number; end: number; reach: number; /** Cosine of the half-angle that is hit. */ arc: number; mul: number; /** Step forward. */ push: number; knock: number; poise: number }
 /** What letting go of a held attack does. speed: tiles a second while a..b lasts. */

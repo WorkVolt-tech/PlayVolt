@@ -1,7 +1,7 @@
 // What there is to do, step by step. The words are in src/tale/quests.ts, in the same order.
 // Quests, their steps and the elders are saved by their place in these lists: only append.
 import { LANDMARKS, type Biome } from './atlas.ts'; import { hash } from './noise.ts'; import { BRANNOC, DOSS, HETTIE, ISMERE, JUNO, NETTIE, ODA, ORRIN, PELLAM, QUILL, TOBIAH, WREN, YRSA } from './folk.ts';
-/** Something done rather than fought or read. move: the class's own move, during a fight. */
+/** Something done rather than fought or read. move: the style's own move, during a fight. */
 export type Deed = 'way' | 'forge' | 'improve' | 'saddle' | 'steed' | 'pet' | 'hollow' | 'gallop' | 'move' | 'gem';
 export type Step =
   | { k: 'talk'; who: number; /** Answers to choose from. */ picks?: number }
@@ -13,7 +13,7 @@ export type Step =
   | { k: 'foe'; foe: number };
 /** min: worth this many minutes of ordinary play. find: a piece of gear, of this rarity at least. */
 export interface Gain { min: number; stuff?: readonly (readonly [at: number, n: number])[]; find?: number }
-export interface Quest { /** Chapter, or 0 for a side quest and -1 for a class's own. */ ch: number; lv: number; /** Quests that have to be finished first. */ needs: readonly number[]; /** Who offers it. Main quests begin by themselves. */ by?: number; cls?: number; steps: readonly Step[]; gain: Gain }
+export interface Quest { /** Chapter, or 0 for a side quest and -1 for a style's own. */ ch: number; lv: number; /** Quests that have to be finished first. */ needs: readonly number[]; /** Who offers it. Main quests begin by themselves. */ by?: number; /** The style it teaches, asked of anyone who knows it. */ cls?: number; steps: readonly Step[]; gain: Gain }
 const talk = (who: number, picks?: number): Step => ({ k: 'talk', who, ...(picks ? { picks } : {}) }), go = (at: number): Step => ({ k: 'go', at }), look = (at: number, x: number, y: number, more: { night?: boolean; picks?: number } = {}): Step => ({ k: 'look', at, x, y, ...more });
 const beat = (n: number, more: { kind?: Biome; night?: boolean; rare?: boolean; by?: number } = {}): Step => ({ k: 'beat', n, ...more }), act = (what: Deed, n = 1, by?: number): Step => ({ k: 'do', what, n, ...(by === undefined ? {} : { by }) }), foe = (n: number): Step => ({ k: 'foe', foe: n });
 export const QUESTS: readonly Quest[] = [
@@ -59,7 +59,7 @@ export const QUESTS: readonly Quest[] = [
   { ch: 0, lv: 9, by: WREN, needs: [], steps: [{ k: 'bring', who: WREN, at: 0, n: 40 }, talk(DOSS)], gain: { min: 7, stuff: [[2, 2]] } },
   { ch: 0, lv: 10, by: DOSS, needs: [], steps: [look(12, -6, 6, { night: true }), beat(5, { by: 12 }), talk(DOSS)], gain: { min: 9, stuff: [[1, 8], [2, 1]] } },
   { ch: 0, lv: 3, by: JUNO, needs: [22], steps: [act('gallop', 20), talk(JUNO)], gain: { min: 4, stuff: [[3, 1], [0, 8]] } },
-  // ---- one for each class
+  // ---- one for each style
   { ch: -1, lv: 5, cls: 0, by: QUILL, needs: [1], steps: [act('move', 6), beat(5), talk(QUILL)], gain: { min: 8, stuff: [[1, 4]], find: 3 } },
   { ch: -1, lv: 5, cls: 1, by: ODA, needs: [1], steps: [act('move', 4), beat(5), talk(ODA)], gain: { min: 8, stuff: [[1, 4]], find: 3 } },
   { ch: -1, lv: 5, cls: 2, by: BRANNOC, needs: [1], steps: [act('move', 6), beat(5), talk(BRANNOC)], gain: { min: 8, stuff: [[1, 4]], find: 3 } },

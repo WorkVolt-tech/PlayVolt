@@ -256,9 +256,11 @@ Approved by the owner on 30 December 2026.
 Read `docs/character-overhaul.md` first: analysis, what is built, and the approved progression plan. **Each phase needs the owner's approval before the next. Do not push this branch's work to `echoes-of-gaia/step-9-ringworks`: that would show it to the testers.**
 
 - Phase 1 (new man and woman, art pipeline): approved, with the progression plan.
-- Phase 2 (0.20.0: looks apart from class, gear on both bodies, shared looks, villagers): **built and waiting for approval. Not deployed.** Phase 3 (no classes) is next and not started.
-- Hero redesign (0.21.0; owner asked for it instead of phase 3 and approved the prototype): **built into the game on this branch, waiting for approval to go live. Not deployed.** See the last section of `docs/character-overhaul.md`. Private pages: playable preview https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy, prototypes https://claude.ai/artifact/A9tXZSUaUtPgPNpnMWQBDa.
-- When this is released, the room server and the website must go out together: protocol 14, save version 11.
+- Phase 2 (0.20.0: looks apart from class, gear on both bodies, shared looks, villagers): done. Not deployed.
+- Hero redesign (0.21.0; owner asked for it instead of phase 3 and approved the prototype): approved and built. Not deployed. Private pages: playable preview https://claude.ai/artifact/QGbqpw1CrSsHCj5VEXreRy, prototypes https://claude.ai/artifact/A9tXZSUaUtPgPNpnMWQBDa.
+- When this is released, the room server and the website must go out together: protocol 15, save version 12.
+- Phase 3 (0.22.0, no classes: fighting styles, every weapon for everyone, equal attributes, old heroes moved over): **built, waiting for the owner's approval. Not deployed.** See the last section of `docs/character-overhaul.md`. Phase 4 (one unified tree) is next and **not approved yet**.
+- Checked here for 0.22.0: 279 unit tests, server test, every browser part (practice with every style, a style changed in co-op and seen by the friend, admin, old heroes), screens at 360x640, 390x844, 844x390 and 1280x720. Bots with the heaviest weapons lose the Ringworks boss a little more often than before (51 of 54 won, 53 before): for phase 8.
 - Checked here for 0.21.0: 274 unit tests, server test, every browser part including `looks` (two browsers seeing each other's looks), screens at 360x640, 390x844, 844x390 and 1280x720, the crowded village by eye. Frame rate was not measured again; drawing times are in `docs/character-overhaul.md`.
 - **Not tested:** real phones and graphics hardware, Safari, Firefox, real people in co-op with the new look, screen readers. `mounts` and `hole` failed once each beside other parts and passed alone; they are sensitive to load.
 - Look at drawings with `scripts/sheet-figure.ts`, `scripts/shots-looks.ts` and `scripts/shots-folk.ts`.

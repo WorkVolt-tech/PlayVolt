@@ -1,5 +1,5 @@
 // Browser storage. Every read can fail (private mode, blocked storage, damaged data), and none of those may stop the game.
-import { readBinds, type Binds } from './binds.ts'; import { readSave, type Save } from '../sim/save.ts';
+import { readBinds, type Binds } from './binds.ts'; import { SAVE_VERSION, readSave, type Save } from '../sim/save.ts';
 const K = { save: 'wildreach-solo', backup: 'wildreach-solo-backup', map: 'wildreach-map-', seat: 'wildreach-last-room', trip: 'wildreach-last-visit', hero: 'wildreach-hero', active: 'wildreach-active', at: 'wildreach-hero-at-', opts: 'wildreach-options', name: 'wildreach-name' };
 const get = (s: () => Storage, k: string): unknown => { try { return JSON.parse(s().getItem(k) ?? 'null'); } catch { return null; } };
 const put = (s: () => Storage, k: string, v: unknown): boolean => { try { if (v === null) s().removeItem(k); else s().setItem(k, JSON.stringify(v)); return true; } catch { return false; } };
@@ -23,8 +23,8 @@ export const store = {
   free: (m: Mode) => SLOTS.findIndex(i => !(m === 'solo' ? get(L, nth(K.save, i)) : store.hero(i))),
   solos: () => SLOTS.flatMap(i => { const save = store.loadSolo(i); return save ? [{ i, save }] : []; }), heroes: () => SLOTS.flatMap(i => { const hero = store.hero(i); return hero ? [{ i, hero }] : []; }),
   loadSolo: (i = 0): Save | null => readSave(get(L, nth(K.save, i))),
-  /** Data we cannot read (for example from a newer version) is kept aside, never silently overwritten. */
-  saveSolo(s: Save, i = 0): boolean { const at = nth(K.save, i), raw = get(L, at); if (raw && !readSave(raw)) put(L, nth(K.backup, i), raw); return put(L, at, s); },
+  /** Data we cannot read (for example from a newer version) is kept aside, never silently overwritten. The last save of an older version stays beside the new one. */
+  saveSolo(s: Save, i = 0): boolean { const at = nth(K.save, i), raw = get(L, at); if (raw && !readSave(raw)) put(L, nth(K.backup, i), raw); const v = (raw as Save | null)?.v; if (v && v < SAVE_VERSION) put(L, nth(`${K.save}-v${v}`, i), raw); return put(L, at, s); },
   clearSolo(i = 0) { put(L, nth(K.save, i), null); put(L, K.map + nth('solo', i), null); },
   mapKey: (m: Mode, i = 0) => nth(m, i),
   loadMap: (id: string) => get(L, K.map + id), saveMap: (id: string, s: string | null) => put(L, K.map + id, s),

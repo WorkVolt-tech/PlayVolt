@@ -66,7 +66,7 @@ export interface Lever { bit: number; x: number; y: number; keepers: readonly nu
 export const LEVERS: readonly Lever[] = [
   { bit: BIT.bellows, ...at(18, 66), keepers: [2, 3, 14] }, { bit: BIT.trough, ...at(80, 66), keepers: [4, 5, 15] }, { bit: BIT.slag, ...at(12, 46), keepers: [6, 7, 16] }, { bit: BIT.loft, ...at(81, 32), keepers: [8, 9, 10] }, { bit: BIT.short, ...at(57, 46), keepers: [] },
 ];
-/** Chests, one opening each for every hero. secret: the class whose way of moving leads there, or -1. */
+/** Chests, one opening each for every hero. secret: the style whose way of moving leads there, or -1. */
 export interface Coffer { x: number; y: number; secret: number }
 export const COFFERS: readonly Coffer[] = [
   { ...at(16, 34), secret: 0 }, { ...at(74.5, 20), secret: 1 }, { ...at(4, 70), secret: 2 }, { ...at(31.5, 5), secret: 3 }, { ...at(21.5, 88), secret: 4 }, { ...at(73.5, 85), secret: 5 },

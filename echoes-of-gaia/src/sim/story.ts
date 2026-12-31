@@ -17,7 +17,7 @@ export function settle(s: Story): Story {
   if (s.track >= 0 && liveOf(s, s.track)) return s; const next = s.on.find(l => questOf(l[0]).ch > 0) ?? s.on[0]; return { ...s, track: next ? next[0] : -1 };
 }
 /** Would this person offer this quest now? */
-export const offered = (s: Story, id: number, lv: number, cls: number) => { const q = questOf(id); return q.by !== undefined && ready(s, id) && lv >= q.lv && (q.cls === undefined || q.cls === cls); };
+export const offered = (s: Story, id: number, lv: number, /** Styles they know: each has a quest of its own. */ knows: readonly number[]) => { const q = questOf(id); return q.by !== undefined && ready(s, id) && lv >= q.lv && (q.cls === undefined || knows.includes(q.cls)); };
 export const begin = (s: Story, id: number): Story => ({ ...s, on: [...s.on, [id, 0, 0]], track: s.track < 0 || questOf(s.track).ch <= 0 ? id : s.track });
 /** Goes on to the next step, or finishes the quest. */
 export function onward(s: Story, id: number, pick = -1): Story {
@@ -33,9 +33,9 @@ export const chaptersDone = (s: Story) => Array.from({ length: CHAPTERS }, (_, i
 export const isNight = (hour: number) => hour >= 20 || hour < 5;
 /** What a villager has to say about our quests. step -1: they offer it. Main quests first. */
 export interface Matter { id: number; step: number }
-export function mattersOf(s: Story, who: number, lv: number, cls: number, mats: readonly number[]): Matter[] {
+export function mattersOf(s: Story, who: number, lv: number, knows: readonly number[], mats: readonly number[]): Matter[] {
   const now = s.on.filter(l => { const t = stepOf(l); return t.k === 'talk' ? t.who === who : t.k === 'bring' && t.who === who && mats[t.at] >= t.n; }).map(l => ({ id: l[0], step: l[1] })).sort((a, b) => Number(questOf(b.id).ch > 0) - Number(questOf(a.id).ch > 0));
-  return [...now, ...QUESTS.flatMap((q, id) => q.by === who && offered(s, id, lv, cls) ? [{ id, step: -1 }] : [])];
+  return [...now, ...QUESTS.flatMap((q, id) => q.by === who && offered(s, id, lv, knows) ? [{ id, step: -1 }] : [])];
 }
 /** The echo within reach that one of our quests is listening for, or -1. */
 export const echoNear = (s: Story, x: number, y: number, hour: number) => s.on.find(l => { const t = stepOf(l); if (t.k !== 'look' || (t.night && !isNight(hour))) return false; const p = spotOf(t); return Math.hypot(p.x - x, p.y - y) < HEAR; })?.[0] ?? -1;
@@ -62,7 +62,7 @@ export function readStory(raw: unknown): Story {
 export const soldOut = (s: Story, day: number, key: number) => key > 0 && s.sold[0] === day && s.sold.indexOf(key, 1) > 0;
 export const bought = (s: Story, day: number, key: number): Story => ({ ...s, sold: s.sold[0] === day ? [...s.sold, key] : [day, key] });
 /** Someone who has not met us yet, or knows about one of our quests, has something to say. */
-export const hasNews = (s: Story, who: number, lv: number, cls: number, mats: readonly number[]) => !(s.met >> who & 1) || mattersOf(s, who, lv, cls, mats).length > 0;
+export const hasNews = (s: Story, who: number, lv: number, knows: readonly number[], mats: readonly number[]) => !(s.met >> who & 1) || mattersOf(s, who, lv, knows, mats).length > 0;
 /** Seconds until night falls, for an echo that waits for it. */
 export const untilNight = (clock: number) => isNight(hourAt(clock)) ? 0 : (20 - hourAt(clock)) * DAY / 24;
 

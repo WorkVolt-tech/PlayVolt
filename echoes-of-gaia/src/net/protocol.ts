@@ -1,7 +1,7 @@
 import type { Change, Ev, Mood } from '../sim/sim.ts'; import type { Act, Player } from '../sim/player.ts'; import type { Build } from '../sim/progress.ts'; import type { BeastMood } from '../sim/beasts.ts'; import type { WildMood } from '../sim/herds.ts';
 export const SNAP_EVERY = 3, VIEW = 22, CAPACITY = 4;         // 20 snapshots a second; events and enemies within VIEW tiles
 /** Raise this whenever a message or a rule both sides run changes. An older client is asked to reload. */
-export const PROTOCOL = 14;
+export const PROTOCOL = 15;
 export const HOLD_SECONDS = 300;                              // a locked phone or lost connection keeps its seat this long
 /** id, name, x, y, fx, fy, gait, act, t, combo, hp, max hp, aid, weapon in hand (armOf), spell being cast, level, 1 warded and 2 in the air, class, colours and gear (lookOf), what they ride (rideLook) */
 export type PeerRow = [number, string, number, number, number, number, 0 | 1 | 2, Act, number, number, number, number, number, number, number, number, number, string, number];

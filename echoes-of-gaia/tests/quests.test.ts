@@ -3,7 +3,7 @@ import { FOES, QUESTS, needOf, spotOf, type Step } from '../src/sim/quests.ts'; 
 import { aimOf, begin, blankStory, chapterDone, counted, echoNear, liveOf, mattersOf, newStory, offered, onward, pickOf, readStory, stepOf, type Story } from '../src/sim/story.ts';
 import { FOLK, folkAt } from '../src/sim/folk.ts'; import { World, waystoneAt } from '../src/sim/world.ts'; import { LANDMARKS } from '../src/sim/atlas.ts'; import { Sim } from '../src/sim/sim.ts'; import { newPlayer, become, type Player } from '../src/sim/player.ts'; import { START_CLOCK } from '../src/sim/time.ts'; import { elderId, newEnemy } from '../src/sim/creatures.ts';
 import { goalOf, opening } from '../src/ui/logic.ts'; import { fight } from './bots.ts'; import { drifting, person } from './builds.ts';
-import { CLASSES } from '../src/sim/classes.ts'; const five = (c: number, arm = 0) => drifting(person(c, CLASSES[c].weapons[arm], 5));
+import { STYLES } from '../src/sim/styles.ts'; const five = (c: number, arm = 0) => drifting(person(c, STYLES[c].weapons[arm], 5));
 const haven = (x: number, y: number) => LANDMARKS.some(l => Math.hypot(l.x - x, l.y - y) < l.r + 6); import { readSave, toSave } from '../src/sim/save.ts';
 const w = new World(7), text = (l: Line) => typeof l === 'string' ? l : l[1], all = (s: Scene | null | undefined) => s ? [...s.says, ...(s.asks ?? []).flatMap(a => a[1])].map(text) : [];
 test('every quest has its words, step for step', () => {

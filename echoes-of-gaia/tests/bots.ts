@@ -2,12 +2,12 @@
 import { flat, inp } from './helpers.ts'; import { Sim } from '../src/sim/sim.ts'; import { BOSS, specFor, newElder, newEnemy, type Enemy, type Mood } from '../src/sim/creatures.ts'; import { BTN, become, canCast, evading, newPlayer, weaponOf, type Player } from '../src/sim/player.ts'; import type { Biome } from '../src/sim/atlas.ts';
 export interface Seen { x: number; y: number; dx: number; dy: number; mood: Mood; t: number; reach: number; kind: Biome; id: string; old: boolean; stamp: boolean; pour?: boolean; boss?: boolean }
 import { petHp, type Pet } from '../src/sim/kin.ts'; import { natural } from '../src/sim/skills.ts'; import type { Build } from '../src/sim/progress.ts'; import { assist } from '../src/client/assist.ts';
-export interface Kit { build?: Build; arm?: 0 | 1 | 2; nature?: 'pure' | 'hide'; /** Creature level. */ lv?: number; /** A companion that comes along. */ pet?: Pet; /** Fights this elder instead, by its place in FOES. */ elder?: number }
+export interface Kit { build?: Build; arm?: 0 | 1 | 2; nature?: 'pure' | 'hide' | /** Minds every element the same: for comparing weapons alone. */ 'even'; /** Creature level. */ lv?: number; /** A companion that comes along. */ pet?: Pet; /** Fights this elder instead, by its place in FOES. */ elder?: number }
 export type Style = 'skilled' | 'caster' | 'masher' | 'still';
 export function arena(kind: Biome, count: number, seed = 0, kit: Kit = {}) {
   const s = new Sim(flat()); s.tick = seed * 1000; (s as unknown as { population: () => void }).population = () => {}; const p = Object.assign(newPlayer(0, 'Bot'), { x: 60, y: 120 }); if (kit.build) { become(p, kit.build); p.hp = p.maxHp; p.mp = p.maxMp; } p.arm = kit.arm ?? 0; if (kit.pet) { p.pets = [kit.pet]; p.side = kit.pet.i; p.vigor = petHp(kit.pet); } s.players.set(0, p);
   if (kit.elder !== undefined) { const e = newElder(kit.elder, 1); Object.assign(e, { x: 65, y: 120, hx: 65, hy: 120 }); s.enemies.set(e.id, e); return { s, p }; }
-  for (let n = 0; n < count; n++) { const id = '3,3,' + n; s.enemies.set(id, newEnemy(id, kind, 65 + n % 2, 119 + n * 1.2, kit.lv, { ...natural(kind), ...(kit.nature ? { [kit.nature]: true } : {}) })); } return { s, p };
+  for (let n = 0; n < count; n++) { const id = '3,3,' + n; s.enemies.set(id, newEnemy(id, kind, 65 + n % 2, 119 + n * 1.2, kit.lv, { ...natural(kind), ...(kit.nature === 'even' ? { el: NaN } : kit.nature ? { [kit.nature]: true } : {}) })); } return { s, p };
 }
 /** One fight. Returns how long it took and what it cost. */
 export function fight(kind: Biome, count: number, style: Style, lag = 0, seed = 0, limit = 90, kit: Kit = {}) {

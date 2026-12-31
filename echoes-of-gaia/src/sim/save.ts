@@ -3,7 +3,7 @@ import { LANDMARKS, WORLD_HALF, WORLD_SEED } from './atlas.ts';
 import { readBuild, statsOf, type Build } from './progress.ts';
 import { MOVE, become, newPlayer, place, type Player } from './player.ts';
 import type { World } from './world.ts'; import { COFFERS, leaveTo, under } from './ringworks.ts'; import { readStory, type Story } from './story.ts'; import { HERD, readSteed, type Steed } from './mounts.ts'; import { FALL, KEEP, petHp, readPet, type Pet } from './kin.ts'; import { BAG, CHARM0, CHEST, readItem, readStuff, type Item } from './items.ts';
-export const SAVE_VERSION = 11;
+export const SAVE_VERSION = 12;
 export interface Save { v: number; seed: number; x: number; y: number; hp: number; found: number; ways: number; home: number; b: Build; arm: 0 | 1 | 2; clock: number; /** Carried, in the town chest, materials, and the number the next item gets. */ bag: Item[]; box: Item[]; mats: number[]; nid: number; /** Companions, which one is at our side, its health and how long a fallen one has left. */ pets: Pet[]; side: number; vigor: number; fall: number; /** Tame animals, and the one we ride. */ steeds: Steed[]; mount: number; story: Story; /** Chests opened in the dungeons. */ coffers: number }
 const ALL = (1 << LANDMARKS.length) - 1, WAYS = LANDMARKS.reduce((m, l, i) => l.way ? m | 1 << i : m, 0);
 const num = (v: unknown, lo: number, hi: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;
@@ -19,7 +19,8 @@ export function readSave(raw: unknown): Save | null {
   // that hero chooses a class, gets every tree point back and keeps the rest. Version 4 carried two weapons and shared one tree:
   // that hero keeps class, level and mastery, carries the class's three weapons, and gets the tree points back. Version 5 had no gear. Version 6 had no companions:
   // that hero is given the first charm. Version 7 had no animals to ride. Version 8 had no villagers. Version 9 had nothing underground. Version 10 kept headgear and a set of colours for a
-  // class instead of a look: readBuild finds the closest one there is now, and offers the mirror once.
+  // class instead of a look: readBuild finds the closest one there is now, and offers the mirror once. Version 11 had classes for good:
+  // that hero knows the class as a style from the start, keeps every tree point where it was, and its plain weapons become real ones.
   let b = readBuild(s.v === 1 ? { m: [s.mastery], mx: [s.mxp] } : s.v < 5 && s.b && typeof s.b === 'object' ? { ...s.b, ...(s.v < 4 ? { k: -1 } : {}), n: [] } : s.b), full = statsOf(b).hp;
   const ways = (num(s.ways, 0, ALL, 1) | 1) & WAYS, home = Math.floor(num(s.home, 0, LANDMARKS.length - 1, 0)), list = (v: unknown, most: number) => (Array.isArray(v) ? v : []).slice(0, most).map(readItem).filter((q): q is Item => q !== null);
   // Every item needs a number of its own, and the next one has to be higher than all of them.

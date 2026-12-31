@@ -6,7 +6,7 @@ export const ELEMENTS = [
   { name: 'Verdant', color: '#8fd66a', beats: 'Bogglows', region: 'Hearthmeadow' }, { name: 'Ember', color: '#ff9a4c', beats: 'Sproutcaps', region: 'Emberwold' },
   { name: 'Rime', color: '#8fdcff', beats: 'Cinderbacks', region: 'Palefrost' }, { name: 'Gloam', color: '#c39bff', beats: 'Rimehares', region: 'Gloamfen' },
 ] as const;
-/** Echoes needed before an element answers. Each class has one with it from the start. */
+/** Echoes needed before an element answers. Each style leans towards one from the start. */
 export const ECHOES = 3;
 /** What a creature is made of. el: its element. pure: nothing of that element can hurt it. hide: strikes and shots do half. */
 export interface Nature { el: number; pure: boolean; hide: boolean }

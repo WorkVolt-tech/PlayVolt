@@ -1,10 +1,10 @@
 // Key poses of people, and which of them shows a state of the game. Poses are plain functions of a phase, so animation
 // can be tuned and tested without drawing anything. Sizes are 24 to a world tile. figure/motion.ts fits them to a body.
 import { BACK, BASH, DODGE, GLIDE, CHARGE, type Act } from '../../sim/player.ts';
-import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { ownerOf } from '../../sim/classes.ts'; import { CAST } from '../../sim/skills.ts';
+import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { ownerOf } from '../../sim/styles.ts'; import { CAST } from '../../sim/skills.ts';
 import type { V3 } from './sculpt.ts';
 /** Frames per direction. */
-export const ANIM = { idle: 6, walk: 8, run: 8, swing0: 6, swing1: 6, swing2: 7, charge: 4, spin: 8, block: 3, dodge: 8, hop: 4, hurt: 3, down: 5, cast: 4, /** The class's own move: a slide, a back step, a glide or a bash. */ move: 4, /** In the saddle: upright, then low over the neck. */ ride: 2 } as const;
+export const ANIM = { idle: 6, walk: 8, run: 8, swing0: 6, swing1: 6, swing2: 7, charge: 4, spin: 8, block: 3, dodge: 8, hop: 4, hurt: 3, down: 5, cast: 4, /** The style's own move: a slide, a back step, a glide or a bash. */ move: 4, /** In the saddle: upright, then low over the neck. */ ride: 2 } as const;
 export type Anim = keyof typeof ANIM;
 const at = (t: number, marks: number[]) => { let i = 0; while (i < marks.length && t >= marks[i]) i++; return i; };
 /** Tiles covered by one full walk or run cycle. Legs follow distance, not time, so feet never skate. */
@@ -157,7 +157,7 @@ const ARMS: Record<string, Arms> = {
     return a === 'block' ? { ...q, guard: 0, handR: [2, 9, 16], handL: [-3, 8, 14], blade: [-0.5, 0.1, 0.86] } : a === 'idle' || a === 'walk' || a === 'run' ? { ...q, blade: [0.1, 0.75, 0.3] } : q;
   },
 };
-/** Poses of a class's own move, whatever it carries. */
+/** Poses of a style's own move, whatever it carries. */
 function movePose(k: number, cls: number, w: number): Pose {
   if (cls === 4) { const j = k & 1; return k === 0 || k === 3 ? { ...REST, hip: [0, 1, 8.6], lean: -0.2, footR: [3, 6, 2], footL: [-3, 1, 1.6], handR: [8.5, -2, 13], handL: [-8, -4, 11], blade: [0.5, -0.6, 0.5], bladeL: [-0.5, -0.6, 0.5], trail: -4 } : { ...REST, hip: [0, 0, 4.4], lean: -0.86, nod: -0.5, footR: [2.6, 13.5, 2 + j * 0.6], footL: [-3, 8.5, 1.8], handR: [9, -4, 12 + j], handL: [-7.5, -9, 3.4], blade: [0.35, -0.5, 0.8], bladeL: [-0.7, -0.6, 0.35], trail: -9 - j }; }
   if (cls === 3) return [{ ...REST, hip: [0, -1, 9.6] as V3, lean: 0.3, handR: [8, 4, 14] as V3, handL: [-8, 5, 15] as V3 }, { ...REST, hip: [0, -2, 13.4] as V3, lean: 0.36, footR: [3.4, 3, 5.4] as V3, footL: [-3.4, 5.5, 4] as V3, handR: [9, 5, 17] as V3, handL: [-7, 9, 18] as V3, trail: 9 }, { ...REST, hip: [0, -1.6, 9.4] as V3, lean: 0.34, footR: [3.8, -5, 1.6] as V3, footL: [-3.6, 3.4, 1.6] as V3, handR: [9, 1, 13] as V3, handL: [-6, 8, 16] as V3, trail: 6 }, { ...REST, hip: [0, -0.6, 11.2] as V3, lean: 0.14 }].map(q => ({ ...q, blade: [0.25, 0.3, 0.9] as V3, edge: [0.85, -0.5, 0] as V3 }))[k];

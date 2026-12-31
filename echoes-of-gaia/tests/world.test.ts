@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { World, CHUNK, waystoneAt, arrivalAt } from '../src/sim/world.ts'; import { LANDMARKS, ROADS, WORLD_HALF, WORLD_SEED } from '../src/sim/atlas.ts'; import { BTN, MOVE, become, newPlayer, stepPlayer } from '../src/sim/player.ts'; import { CLASSES } from '../src/sim/classes.ts'; import { person } from './builds.ts'; import { Quick, survey } from './survey.ts'; import { route } from './helpers.ts';
+import { World, CHUNK, waystoneAt, arrivalAt } from '../src/sim/world.ts'; import { LANDMARKS, ROADS, WORLD_HALF, WORLD_SEED } from '../src/sim/atlas.ts'; import { BTN, MOVE, become, newPlayer, stepPlayer } from '../src/sim/player.ts'; import { STYLES } from '../src/sim/styles.ts'; import { person } from './builds.ts'; import { Quick, survey } from './survey.ts'; import { route } from './helpers.ts';
 const S = WORLD_HALF * 2, at = (x: number, y: number) => (y + WORLD_HALF) * S + x + WORLD_HALF;
 // The whole island as levels, plus which tiles have a solid prop near their centre.
 const w = new World(WORLD_SEED, 5000), lv = new Uint8Array(S * S), shut = new Uint8Array(S * S);
@@ -19,7 +19,7 @@ test('there is a way back to town from every spot on the island where anyone can
 test('without the tracks there were hundreds of holes, so the check can see them', () => { const { pits } = survey(new Quick(new World(WORLD_SEED, 64, false))); assert.ok(pits.length > 400 && pits.filter(p => p.reach).length > 100); });
 test('the old holes: a walker dropped in the middle of each big one walks out', () => {
   const { pits } = survey(new Quick(new World(WORLD_SEED, 64, false)));
-  for (const p of pits.filter(p => p.size > 30)) { const t = p.whole[p.whole.length >> 1], x = t % 1024 - 511.5, y = Math.floor(t / 1024) - 511.5, q = Object.assign(newPlayer(0, 'A'), { x, y }), l = LANDMARKS.filter(l => l.kind !== 'hollow').sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], way = route(w, x, y, l.x, l.y + 3); assert.ok(way.length, `${x},${y}`); become(q, person(1, CLASSES[1].weapons[0], 5));
+  for (const p of pits.filter(p => p.size > 30)) { const t = p.whole[p.whole.length >> 1], x = t % 1024 - 511.5, y = Math.floor(t / 1024) - 511.5, q = Object.assign(newPlayer(0, 'A'), { x, y }), l = LANDMARKS.filter(l => l.kind !== 'hollow').sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0], way = route(w, x, y, l.x, l.y + 3); assert.ok(way.length, `${x},${y}`); become(q, person(1, STYLES[1].weapons[0], 5));
     let n = 0, i = 0; for (; n < way.length && i < 9000; i++) { const [a, b] = way[n], d = Math.hypot(a - q.x, b - q.y); if (d < 0.2) { n++; continue; } stepPlayer(w, q, { seq: i, mx: Math.round((a - q.x) / d * 60), my: Math.round((b - q.y) / d * 60), btn: 0 }); } assert.equal(n, way.length, `stuck at ${q.x},${q.y}`); }
 });
 test('exploration is open, and hopping down strands nobody', () => {
@@ -32,7 +32,7 @@ test('hollows: no way in on foot, but a slide goes under the trunk and a glide g
     // Anyone can walk up to it, so it is a secret and not a dead end.
     let near = false; for (let j = 5; j <= 8; j++) for (let i = -3; i <= 3; i++) near ||= Boolean(walk.seen[at(l.x + i, l.y + j)]); assert.ok(near, l.name + ' can be walked up to');
     for (let a = 0; a < 48; a++) { const p = { x: l.x + Math.cos(a / 48 * 6.283) * 5, y: l.y + Math.sin(a / 48 * 6.283) * 5 }; for (let k = 0; k < 120; k++) { const d = Math.hypot(l.x - p.x, l.y - p.y); w.move(p, (l.x - p.x) / d * .08, (l.y - p.y) / d * .08, MOVE.radius); } assert.ok(Math.hypot(p.x - l.x, p.y - l.y) > 3, `${l.name} from ${a}`); }
-    const go = (k: number, x: number, y: number, fx: number, fy: number) => { const p = Object.assign(newPlayer(0, 'A'), { x: l.x + x, y: l.y + y, fx, fy }); become(p, person(k, CLASSES[k].weapons[0], 5)); for (let i = 0; i < 90; i++) stepPlayer(w, p, { seq: i, mx: 0, my: 0, btn: i < 40 ? BTN.dodge : 0 }); return Math.hypot(p.x - l.x, p.y - l.y); };
+    const go = (k: number, x: number, y: number, fx: number, fy: number) => { const p = Object.assign(newPlayer(0, 'A'), { x: l.x + x, y: l.y + y, fx, fy }); become(p, person(k, STYLES[k].weapons[0], 5)); for (let i = 0; i < 90; i++) stepPlayer(w, p, { seq: i, mx: 0, my: 0, btn: i < 40 ? BTN.dodge : 0 }); return Math.hypot(p.x - l.x, p.y - l.y); };
     assert.ok(go(4, 0, 4.7, 0, -1) < 3, l.name + ' slide in'); assert.ok(go(4, 0, 2.6, 0, 1) > 4, l.name + ' slide out'); assert.ok(go(2, 0, 5, 0, -1) < 3 && go(2, 0, -5, 0, 1) < 3, l.name + ' glide in'); assert.ok(go(1, 0, 4.7, 0, -1) > 3.8, l.name + ' a plain dodge stays out');
   }
 });

@@ -1,4 +1,4 @@
-// Side quests, what each class is asked, and the jobs on the notice boards. Same order as in sim/quests.ts.
+// Side quests, what each style is asked, and the jobs on the notice boards. Same order as in sim/quests.ts.
 import type { Line, Tale } from './quests.ts'; import { PLACE_JOBS, type Quest } from '../sim/quests.ts'; import { LANDMARKS, type Biome } from '../sim/atlas.ts';
 const past = (name: string, text: string): Line => [{ past: name }, text];
 export const SIDES: readonly Tale[] = [

@@ -1,7 +1,7 @@
 // The people of the island: where each of them is at any hour, and what merchants trade. Where someone is follows
 // from the shared clock alone, so it costs no messages and everyone in a room sees the same.
 // Villagers are saved by their place in this list: only append.
-import { LANDMARKS } from './atlas.ts'; import { hash } from './noise.ts'; import { CHARMS } from './kin.ts'; import { CHARM0, GEM0, HANDS, baseOfWeapon, make, rarity, type Cost, type Dice, type Item } from './items.ts'; import { CLASSES } from './classes.ts'; import { DAY, hourAt } from './time.ts';
+import { LANDMARKS } from './atlas.ts'; import { hash } from './noise.ts'; import { CHARMS } from './kin.ts'; import { CHARM0, GEM0, HANDS, baseOfWeapon, make, rarity, type Cost, type Dice, type Item } from './items.ts'; import { WEAPONS } from './weapons.ts'; import { DAY, hourAt } from './time.ts';
 /** What someone does while they stay in one place. */
 export type Doing = 'idle' | 'work';
 /** hour they set off, where to (from the middle of their landmark), where they look in eighths of a turn from south, going east, what they do there, and corners on the way. */
@@ -49,10 +49,10 @@ export type Ware = { key: number; cost: Cost } & ({ at: number; n: number } | { 
 const PRICE: readonly Cost[] = [[14, 0, 0], [24, 2, 0], [36, 8, 0], [60, 18, 2], [90, 32, 5], [120, 50, 9]];
 /** Swaps of one material for another. Going round in a circle always loses. */
 const SWAPS: readonly [at: number, n: number, cost: Cost][] = [[1, 1, [12, 0, 0]], [0, 8, [0, 1, 0]], [2, 1, [0, 16, 0]], [1, 10, [0, 0, 1]]];
-/** What a merchant has today. Pieces suit the class and level of whoever asks, and change every day. */
-export function waresOf(who: number, day: number, cls: number, lv: number): Ware[] {
-  const t = FOLK[who]?.trade; if (!t) return []; const out: Ware[] = []; let k = 0; const d: Dice = () => hash(day * 64 + who, k++, cls * 7 + 3, 71), key = (n: number) => who * 16 + n + 1;
-  for (let n = 0; n < t.pieces + t.arms; n++) { k = n * 40; const arm = n >= t.pieces, own = CLASSES[Math.max(0, cls)].weapons, b = arm ? baseOfWeapon(own[(day + n) % 3]) : Math.floor(d() * HANDS) * 4 + t.makes[Math.floor(d() * t.makes.length)], r = Math.min(4, rarity(d, lv, t.luck, 1)), item = { ...make(b, r, lv, d), i: -1 - n }; out.push({ key: key(n), cost: PRICE[r], item }); }
+/** What a merchant has today. Pieces suit the level of whoever asks, and change every day. */
+export function waresOf(who: number, day: number, lv: number): Ware[] {
+  const t = FOLK[who]?.trade; if (!t) return []; const out: Ware[] = []; let k = 0; const d: Dice = () => hash(day * 64 + who, k++, 3, 71), key = (n: number) => who * 16 + n + 1;
+  for (let n = 0; n < t.pieces + t.arms; n++) { k = n * 40; const arm = n >= t.pieces, b = arm ? baseOfWeapon((day * 5 + who * 3 + n * 8) % WEAPONS.length) : Math.floor(d() * HANDS) * 4 + t.makes[Math.floor(d() * t.makes.length)], r = Math.min(4, rarity(d, lv, t.luck, 1)), item = { ...make(b, r, lv, d), i: -1 - n }; out.push({ key: key(n), cost: PRICE[r], item }); }
   t.gems.forEach((g, n) => { const fine = lv >= 12 ? 1 : 0; out.push({ key: key(6 + n), cost: fine ? [40, 10, 0] : [16, 3, 0], at: GEM0 + g * 3 + fine, n: 1 }); });
   for (const c of t.charms) { const q = CHARMS[c]; out.push({ key: key(9 + c), cost: q.cost.map(n => Math.ceil(n * 1.25)) as unknown as Cost, at: CHARM0 + c, n: 1 }); }
   for (const [at, n, cost] of SWAPS) if (t.star || (at !== 2 && !cost[2])) out.push({ key: 0, cost, at, n }); return out;
