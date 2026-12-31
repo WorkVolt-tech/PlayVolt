@@ -1,5 +1,5 @@
 // Talking to a villager, and trading with those who have a stall.
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { binds } from '../client/binds.ts'; import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ECHO, type Game, type Hud, type Spot } from '../client/game.ts'; import { taleOf, type Line, type Voice } from '../tale/quests.ts'; import { folkFace, voiceFace } from '../client/art/portrait.ts'; import { itemIcon, stuffIcon } from '../client/art/icons.ts'; import { BRANNOC, FOLK, ODA, waresOf, type Ware } from '../sim/folk.ts'; import { liveOf, mattersOf, soldOut, type Matter } from '../sim/story.ts'; import { BAG, GEM0, GEMS, CHARM0, RARITIES, STUFF, affords, canWear, nameOf } from '../sim/items.ts'; import { CHARMS } from '../sim/kin.ts'; import { fxText } from '../sim/tree.ts';
 import { LINES } from '../tale/folk.ts'; import { GEAR, SHOP, TALK, VOICE } from './copy.ts'; import { CostLine, Facts, Mats } from './Gear.tsx'; import { afterOf, compare, opening, sceneOf } from './logic.ts'; import { placeFor } from '../sim/progress.ts'; import { usePadMenu } from './usePadMenu.ts';
 /** Who is speaking a line: a picture, a name, and who they are. */
@@ -17,7 +17,7 @@ export function Talk({ game, hud, who, close, open }: { game: Game; hud: Hud; wh
   usePadMenu(true, back); useEffect(() => { game.back = back; return () => { game.back = null; }; }, [game, back]);
   // The first button is always the one that goes on, so pressing the same key again and again reads the whole talk. Answers ignore a key that was meant for the line before.
   const ready = Boolean(over); useEffect(() => { shown.current = performance.now(); const all = box.current?.querySelectorAll<HTMLElement>('button'); (now && last && !asks && !rest.length ? all?.[all.length - 1] : all?.[0])?.focus({ preventScroll: true }); }, [i, says, shop, ready]);
-  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.repeat || shop) return; if ((e.code === 'KeyE' || e.code === 'KeyF') && box.current?.contains(document.activeElement)) { e.preventDefault(); (document.activeElement as HTMLElement).click(); } }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [shop]);
+  useEffect(() => { const key = (e: KeyboardEvent) => { if (e.repeat || shop) return; if (binds.keys.use.includes(e.code) && !/^(Enter|Space)$/.test(e.code) && box.current?.contains(document.activeElement)) { e.preventDefault(); (document.activeElement as HTMLElement).click(); } }; addEventListener('keydown', key); return () => removeEventListener('keydown', key); }, [shop]);
   const say = (lines: readonly Line[], about: Matter | null = null) => { setSays(lines); setNow(about); setI(0); }, early = () => performance.now() - shown.current < 350;
   const answer = (n: number) => { if (early() || !now) return; game.command({ c: 'quest', id: now.id, step: now.step, pick: n }); say(sceneOf(now).asks![n][1]); };
   const take = (yes: boolean) => { if (early() || !now) return; if (!yes) { bye(); return; } game.command({ c: 'quest', id: now.id, step: -1 }); close(); if (L) game.saying(who, L.bye); };

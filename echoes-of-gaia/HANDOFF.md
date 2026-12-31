@@ -231,6 +231,14 @@ Approved by the owner on 30 December 2026.
 - A normal hit from an equal creature costs 11 to 14 mana behind a force field (Rimewarden 7 to 8), the hardest ordinary ones up to 23. These are first numbers: how it feels needs the owner.
 - Protocol 13. Saves are unchanged (version 10); counter shots are full after loading. Browser part: `guard`; `net` checks that a friend sees the field.
 
+## Own keys and buttons (0.18.0, asked for by the owner on 31 December 2026)
+
+- **Where:** menu, Info, Controls, with tabs Keyboard, Controller and Touch (`src/ui/Controls.tsx`). Choose a key, press the new one. `+` adds another (up to four), the same key again removes it, Escape or the controller's menu button cancels, one button restores the originals.
+- **Rules:** `src/client/binds.ts` holds every action, the original keys, names, trading and reading of saved choices. A key somebody has is traded; no fighting action can lose its last key. Escape and the controller's menu button always open the menu and cannot be chosen, nor can keys the browser needs. The shift button of a controller (right shoulder at first) can move too, and pairs move with it. Menus themselves keep fixed buttons.
+- **Saved** in this browser with the other settings (`wildreach-options`), not with the hero or the account. Damaged choices fall back action by action.
+- Keys are bound by place and shown by the player's own keyboard layout where the browser tells it (Chromium does; others show the American letters). Controllers that name themselves as PlayStation show Cross, Square and so on.
+- `src/client/input.ts` reads only from the choices, and every key named on screen comes from `press`. No change to protocol (13) or saves (10). Browser part: `rebind`; rules: `tests/binds.test.ts`.
+
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
 - Rules, world, netcode, screen logic and art: 225 tests pass, including every weapon, technique, trait, ultimate, spell and crown, forged skill requests, prediction with every weapon under delay, walking all 17 roads by stick input and checking the hero frames for clipping and footing.
@@ -267,6 +275,7 @@ Approved by the owner on 30 December 2026.
 - Rate limits on Cloudflare itself. Locally they are simulated.
 - Screen readers.
 - 0.16.1: every part passes in one run, `hole` included.
+- 0.18.0: 261 tests and every browser part pass, `rebind` included, but not in one go: `quests` and `revive` failed in the full run and passed alone (`quests` three times). Run three at a time, `quests` fails in the same places on 0.17.0, so it is sensitive to load; `revive` waits for a chance fight and steers past the input layer. Not tried: a physical controller, other keyboard layouts, Safari and Firefox.
 - 0.17.0: every part passes in one run, `guard` included (251 tests in the rules, world, netcode and screen logic). Not tried: three ways to block in a real fight with people, on a real phone, or with a gamepad in hand.
 - Every part passes for 0.16.0, though not in one go: a full run found two faults (an unreadable button, a harmless browser error for a wrong code), and every part not yet run or affected was run again after the fix. `revive` failed once under load because the test looked too soon; it now waits for the message. `keys` and `fight` have flaked under load before.
 - Quests and boards with two real browsers in one room. Sharing is tested in the rules engine only.
