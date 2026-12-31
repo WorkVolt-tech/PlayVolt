@@ -24,6 +24,8 @@ export function lookOf(n: number): Look {
 }
 /** Skin, hair and main cloth, for showing a choice of colours. */
 export const skinOf = (cls: number, tone: number) => { const r = BODY[cls].tones[tone]; return [r[0], r[1], r[2]] as const; };
+/** The colours of a class whose skin comes closest to this one. */
+export const toneLike = (cls: number, skin: string) => { const a = rgb(skin), far = BODY[cls].tones.map(r => rgb(r[0]).reduce((n, c, i) => n + (c - a[i]) ** 2, 0)); return far.indexOf(Math.min(...far)); };
 export type Place = (s: number, f: number, z: number) => V3;
 export const ring = (n: number, fn: (s: number, f: number, i: number) => void) => { for (let i = 0; i < n; i++) { const a = i / n * 6.2832; fn(Math.sin(a), Math.cos(a), i); } };
 /** Cloth hanging from the shoulders. long: how far below the hips, flare: how wide there. */
