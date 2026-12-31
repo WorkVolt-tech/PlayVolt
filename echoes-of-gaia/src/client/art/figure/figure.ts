@@ -1,29 +1,24 @@
 // A person: two bodies to start from, and everything about how they look chosen separately. How someone looks never
 // changes what they can do. Eight directions are truly drawn, as before, and any moment of a movement can be asked for.
 import { ANIM, type Anim, type Pose } from '../hero.ts'; import { drawWeapon, gild, iceWall, wings } from '../weapon.ts'; import { WEAPONS } from '../../../sim/weapons.ts'; import type { V3 } from '../sculpt.ts';
-import { Easel, add, cross, sub, unit, type Skin } from './easel.ts'; import { dyed, head, neck, shapeOf, skinMat, HEAD } from './body.ts'; import { stance } from './motion.ts'; import { hair, STYLES } from './hair.ts'; import { BRASS, GOLD, STEEL, SUN, circlet, dress, OUTFITS } from './wear.ts';
-export interface Persona { /** 0 male, 1 female. */ sex: number; build: number; skin: number; hair: number; tint: number; eyes: number; mark: number; beard: number; outfit: number; dye: number }
-export const SKINS = ['#fbdcc0', '#f2c19a', '#dca072', '#b97a50', '#8c5638', '#613a2a'] as const, TINTS = ['#2b2230', '#5a3524', '#9a5a2c', '#d8a94c', '#efe0b4', '#b4442c', '#c9ccd8', '#4c6c9c', '#7a4c94'] as const, EYES = ['#4c7cb4', '#4c8c5c', '#7c4c2c', '#b88430', '#8c6cc0'] as const;
-export const DYES = [['Forest', '#3f6b48', '#c9983e', '#6e4630'], ['River', '#34619c', '#d8d0bc', '#5e4234'], ['Ember', '#9c3a34', '#dca24c', '#4e362e'], ['Dusk', '#5a4684', '#d58a4c', '#5a4038'], ['Sand', '#b08a54', '#4c7474', '#64422e'], ['Slate', '#4a5468', '#b84c44', '#463832']] as const;
-export const BUILDS = ['Slim', 'Balanced', 'Strong'] as const, BODIES = ['Male', 'Female'] as const, MARKS = ['None', 'Freckles', 'Scar', 'Painted'] as const, BEARDS = ['None', 'Goatee', 'Full'] as const; export { STYLES, OUTFITS };
-/** Rows of choices, for a menu and for reading a stored figure safely. */
-export const CHOICES: Record<keyof Persona, number> = { sex: 2, build: 3, skin: SKINS.length, hair: STYLES.length, tint: TINTS.length, eyes: EYES.length, mark: 4, beard: 3, outfit: OUTFITS.length, dye: DYES.length };
-export const MAN: Persona = { sex: 0, build: 1, skin: 1, hair: 0, tint: 1, eyes: 0, mark: 0, beard: 0, outfit: 0, dye: 0 }, WOMAN: Persona = { sex: 1, build: 1, skin: 1, hair: 2, tint: 5, eyes: 1, mark: 0, beard: 0, outfit: 0, dye: 1 };
-/** Units to a cell, and where the feet stand in it. */
-export const CELL = 88, SOLE = 70;
+import { Easel, LAYER, add, cross, sub, unit, type Skin } from './easel.ts'; import { dyed, head, neck, shapeOf, skinMat } from './body.ts'; import { stance } from './motion.ts'; import { hair } from './hair.ts'; import { BRASS, GOLD, STEEL, clothes, type Fit } from './wear.ts'; import { HIDES, boot, chest, gloves, helm, mantle } from './gear.ts'; import { extras } from './extras.ts';
+import { DYES, EYES, SKINS, TINTS, type Persona, type Seen } from '../../../sim/looks.ts';
+import { CELL, SOLE } from './cell.ts'; export { CELL, SOLE };
 const memo = new Map<string, { skin: Skin; hair: Skin; dyes: { main: Skin; second: Skin; hide: Skin } }>(), paints = (p: Persona) => { const id = `${p.skin}.${p.tint}.${p.dye}`; let m = memo.get(id); if (!m) { const [, a, b, c] = DYES[p.dye] ?? DYES[0]; m = { skin: skinMat(SKINS[p.skin] ?? SKINS[0]), hair: dyed(TINTS[p.tint] ?? TINTS[0]), dyes: { main: dyed(a), second: dyed(b), hide: dyed(c) } }; memo.set(id, m); } return m; };
 /** Weapons that rest in the left hand as well. */
 const LEFT = new Set(['bow', 'knives', 'gauntlets']);
-/** One picture. t: frames into the animation, with parts of frames. arm: the weapon, and hundreds for its rarity. px: pixels to a unit. */
-export function drawFigure(p: Persona, a: Anim, t: number, yaw: number, arm = 0, cls = 0, px = 2): Easel {
-  const w = arm % 100, id = WEAPONS[w].id, b = shapeOf(p.sex, p.build), s = stance(a, t, w, cls, b), N = CELL * px, g = new Easel(N, N, N / 2, SOLE * px, 0.36, px).face(yaw), q = s.q, { skin, hair: mane, dyes } = paints(p), down = (q.prone ?? 0) > 0.5; g.warp = s.warp;
+type Worn = Seen['worn']; const BARE: Worn = Array.from({ length: 5 }, () => ({ make: -1, r: 0 }));
+/** One picture. t: frames into the animation, with parts of frames. arm: the weapon, and hundreds for its rarity. px: pixels to a unit. worn: gear, from readLook. only: one layer alone. */
+export function drawFigure(p: Persona, a: Anim, t: number, yaw: number, arm = 0, cls = 0, px = 2, worn: Worn = BARE, only: number | null = null): Easel {
+  const w = arm % 100, id = WEAPONS[w].id, b = shapeOf(p.sex, p.build), s = stance(a, t, w, cls, b), N = CELL * px, g = new Easel(N, N, N / 2, SOLE * px, 0.36, px).face(yaw), q = s.q, { skin, hair: mane, dyes } = paints(p), down = (q.prone ?? 0) > 0.5; g.warp = s.warp; g.only = only;
   const wall = cls === 5 && (a === 'block' || a === 'move'), shield = id === 'sword' && a !== 'cast' && a !== 'move' && cls !== 5, both = !s.tuck && !down && Math.hypot(...cross(sub(s.armL.b, s.armR.b), unit(q.blade))) < 1.6 && Math.hypot(...sub(s.armL.b, s.armR.b)) > 2, grips: [V3 | null, V3 | null] = [down ? null : id === 'bow' && q.draw === undefined ? null : q.blade, down ? null : both ? q.blade : LEFT.has(id) ? id === 'bow' ? [0, 0.2, 1] : q.bladeL ?? q.blade : shield && q.guard ? [1, 0, 0] : null];
-  neck(g, b, s, skin); dress(p.outfit, g, b, s, dyes, grips, skin); const shut = a === 'hurt' || a === 'down' || (a === 'idle' && t >= ANIM.idle - 0.7), cry = a === 'swing2' || a === 'hurt' || a === 'spin' || (a === 'move' && cls === 5);
-  head(g, b, s, skin, { eye: EYES[p.eyes] ?? EYES[0], brow: '', lash: p.sex === 1, mark: p.mark, paint: DYES[p.dye]?.[1] ?? '#335577', beard: p.beard, hair: mane, shut, cry }); hair(g, s, mane, p.hair, dyes.second); if (p.outfit === 1) circlet(g, s, GOLD, SUN);
+  const f: Fit = { g, b, s, d: dyes, skin, grips, worn: worn.map(q => q.make >= 0) }, [W0, W1, W2, W3, W4] = worn, hat = W0.make >= 0 ? HIDES[W0.make] : 0; g.layer = LAYER.skin; neck(g, b, s, skin); clothes(f, p.outfit); if (W1.make >= 0) chest(f, W1.make, W1.r); if (W2.make >= 0) mantle(f, W2.make, W2.r, W1.make); if (W3.make >= 0) gloves(f, W3.make, W3.r); if (W4.make >= 0) boot(f, W4.make, W4.r);
+  const shut = a === 'hurt' || a === 'down' || (a === 'idle' && t >= ANIM.idle - 0.7), cry = a === 'swing2' || a === 'hurt' || a === 'spin' || (a === 'move' && cls === 5); g.layer = LAYER.skin;
+  head(g, b, s, skin, { eye: EYES[p.eyes] ?? EYES[0], brow: '', lash: p.sex === 1, mark: p.mark, paint: DYES[p.dye]?.[1] ?? '#335577', beard: p.beard, hair: mane, shut, cry }); g.layer = LAYER.hair; hair(g, s, mane, p.hair, dyes.second, hat); if (W0.make >= 0) helm(f, W0.make, W0.r); g.layer = LAYER.extra; extras(g, s, p.extra, dyes, hat > 0, W0.make >= 0); g.layer = LAYER.weapon;
   if (!down) { g.slim = id === 'gauntlets' ? 0.62 : id === 'hammer' || id === 'cannon' || id === 'bell' ? 0.82 : 0.66; const swap = gild(Math.floor(arm / 100)); g.swap = swap; const hr = s.armR.b, hl = s.armL.b; if (id === 'sword') blade(g, hr, unit(s.tuck ? [0.2, -0.7, 0.3] : q.blade), s.tuck ? 9 : 21); else drawWeapon(g, w, { ...q, guard: 0 } as Pose, hr, hl, s.tuck ? [0, 1, 9] : null); g.swap = null; g.slim = 1; }
   if (wall) iceWall(g, [s.armL.b[0] + 0.4, s.armL.b[1] + 3.4, Math.max(17, s.armL.b[2] - 4)]); if (q.hang !== undefined) wings(g, s.armR.b, s.armL.b, q.hang);
   if (shield && !s.tuck && !down) buckler(g, s.armL.b, q.guard ? unit([-0.1, 1, 0.05]) : unit(sub(s.armL.j, s.armL.a)[0] < 0 ? [-1, 0.25, 0.1] : [-1, 0.1, 0]), dyes.main, dyes.second); if (a === 'cast' && t >= 1) { const o = add(s.armL.b, [0, 2.8, 1.8]); g.next().egg(o, t >= 2 && t < 3 ? [3, 3, 3] : [2.1, 2.1, 2.1], { ramp: [[184, 168, 255], [220, 212, 255], [255, 255, 255]], glow: true }); }
-  void HEAD; return g;
+  return g;
 }
 /** A straight sword: a flat blade with a ridge, a curved guard, a wrapped grip and a round pommel. */
 function blade(g: Easel, h: V3, u: V3, len: number) {

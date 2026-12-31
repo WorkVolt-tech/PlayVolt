@@ -1,16 +1,11 @@
-// Everyone who can be played: six classes sharing one skeleton. Poses are plain functions of a phase, so animation
-// can be tuned and tested without drawing anything. Sizes are in pixels, 24 to a world tile.
+// Key poses of people, and which of them shows a state of the game. Poses are plain functions of a phase, so animation
+// can be tuned and tested without drawing anything. Sizes are 24 to a world tile. figure/motion.ts fits them to a body.
 import { BACK, BASH, DODGE, GLIDE, CHARGE, type Act } from '../../sim/player.ts';
-import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { ownerOf } from '../../sim/classes.ts'; import { CAST } from '../../sim/skills.ts'; import { drawWeapon, gild, iceWall, wings } from './weapon.ts'; import { cuff, shin, wears } from './gear.ts'; import { back, crown, mantle, masked, torso, type Look } from './classes.ts';
-import { Sculpt, mat, type V3 } from './sculpt.ts';
-/** All eight directions are really drawn, never mirrored, so the weapon stays in the right hand whichever way someone faces. */
-export const HERO = { cell: 72, foot: 58, cols: 28, dirs: 8 };
+import { ULT, WEAPONS } from '../../sim/weapons.ts'; import { ownerOf } from '../../sim/classes.ts'; import { CAST } from '../../sim/skills.ts';
+import type { V3 } from './sculpt.ts';
 /** Frames per direction. */
 export const ANIM = { idle: 6, walk: 8, run: 8, swing0: 6, swing1: 6, swing2: 7, charge: 4, spin: 8, block: 3, dodge: 8, hop: 4, hurt: 3, down: 5, cast: 4, /** The class's own move: a slide, a back step, a glide or a bash. */ move: 4, /** In the saddle: upright, then low over the neck. */ ride: 2 } as const;
 export type Anim = keyof typeof ANIM;
-const START = {} as Record<Anim, number>; let count = 0; for (const k of Object.keys(ANIM) as Anim[]) { START[k] = count; count += ANIM[k]; }
-export const FRAMES = count;
-export const heroCell = (a: Anim, k: number, dir: number) => dir * FRAMES + START[a] + Math.max(0, Math.min(ANIM[a] - 1, k));
 const at = (t: number, marks: number[]) => { let i = 0; while (i < marks.length && t >= marks[i]) i++; return i; };
 /** Tiles covered by one full walk or run cycle. Legs follow distance, not time, so feet never skate. */
 export const STRIDE = { walk: 2, run: 3.4 };
@@ -195,44 +190,4 @@ function swordPose(a: Anim, k: number): Pose {
     case 'move': case 'ride': return REST;
     case 'down': return { ...REST, prone: [0.25, 0.55, 0.85, 1, 1][k], hip: [0, 0, [11, 9, 6, 4.4, 4.4][k]] };
   }
-}
-
-const STEEL = mat('#5d6f8c #93a8c2 #cfdeec #ffffff'), GOLD = mat('#8f5a2c #cf9238 #ffcf5e #fff0a8');
-const MAGIC = mat('#b8a8ff #dcd4ff #ffffff', { glow: true });
-export const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-export const mid = (a: V3, b: V3, push: V3): V3 => [(a[0] + b[0]) / 2 + push[0], (a[1] + b[1]) / 2 + push[1], (a[2] + b[2]) / 2 + push[2]];
-/** People stand this much taller than the joint tables say. */
-export const TALL = 1.1, tall = (p: V3): V3 => [p[0], p[1], 1.6 + (p[2] - 1.6) * TALL];
-/** Builds one frame. arm: the weapon, and hundreds for its rarity. fine: pixels to a pixel, for larger pictures in menus. */
-export function sculptHero(look: Look, a: Anim, k: number, yaw: number, arm = 0, fine = 1): Sculpt {
-  const w = arm % 100, q = pose(a, k, w, look.cls), N = HERO.cell * fine, g = new Sculpt(N, N, N / 2, HERO.foot * fine, 0.36, fine).face(yaw).zoom(look.size), { legs: LG, boot: B, skin: S, wide: W } = look, hip = tall(q.hip);
-  // Everything above the hips turns with the torso: twist about the spine, lean forward, then an optional tumble or fall.
-  const turn = (p: V3): V3 => {
-    let [s, f, z] = p; if (q.roll !== undefined) { const r = -q.roll, cz = 9, y = f, h = z - cz; f = y * Math.cos(r) - h * Math.sin(r); z = cz + y * Math.sin(r) + h * Math.cos(r) + (1 - Math.cos(q.roll)) * 9.5; }
-    if (q.prone) { const r = q.prone * 1.42, y = f, h = z; f = y * Math.cos(r) - h * Math.sin(r) + 14 * q.prone; z = Math.max(3.2, y * Math.sin(r) + h * Math.cos(r) + 4 * q.prone); }
-    return [s, f, z];
-  };
-  const upper = (s: number, f: number, z: number): V3 => { const ct = Math.cos(q.twist), st = Math.sin(q.twist), x = s * ct - f * st, y = s * st + f * ct, cl = Math.cos(q.lean), sl = Math.sin(q.lean); return turn([hip[0] + x, hip[1] + y * cl + z * sl, hip[2] + z * cl - y * sl]); };
-  const tuck = q.roll !== undefined, foot = (p: V3): V3 => tuck ? turn([p[0] * 0.8, 5.5, 5]) : turn(p), hand = (p: V3): V3 => tuck ? turn([p[0] * 0.65, 7, 10]) : turn(tall(p)), stout = Math.sqrt(W);
-  const fr = foot(q.footR), fl = foot(q.footL), hr = hand(q.handR), hl = hand(q.handL), headZ = tuck ? 11 : 18.2, headF = tuck ? 4.5 : 0.6 + q.nod * -2;
-  for (const [ft, side] of [[fl, -1], [fr, 1]] as const) { const h = turn([hip[0] + side * 2.4 * W, hip[1], hip[2]]), kn = mid(h, ft, [0, 1.6, 0.4]); g.next().limb(h, kn, 2.5 * stout, 2.1 * stout, LG).limb(kn, add(ft, [0, 0, 2]), 2.1, 1.9, LG); g.next().limb(add(ft, [0, -0.6, 4]), add(ft, [0, -0.4, 0.6]), 2.4, 2.2, B).limb(ft, add(ft, [0, 2.6, -0.1]), 2.2, 1.7, B); if (!tuck && wears(look, 4)) shin(g, look, kn, ft); }
-  back(g, look, upper, q.trail, tuck); torso(g, look, upper, q.trail, tuck);
-  const shR = upper(5.2 * W, 0, 8), shL = upper(-5.2 * W, 0, 8), robe = look.cls === 3;
-  for (const [sh, hd, side] of [[shL, hl, -1], [shR, hr, 1]] as const) { const el = mid(sh, hd, [side * 1.6, -1.6, -1]), wrist = mid(el, hd, [0, 0, 0]); g.next().limb(sh, el, 2.4 * stout, 1.9 * stout, look.arm); if (!robe) g.next(); g.limb(el, wrist, robe ? 2.2 : 2.1 * stout, robe ? 2.9 : 2 * stout, look.fore); if (robe) g.next().limb(wrist, add(wrist, [hd[0] - wrist[0], hd[1] - wrist[1], hd[2] - wrist[2]], 0.25), 2.9, 2.9, look.second); else g.limb(wrist, hd, 1.9 * stout, 1.6, look.fore); g.next().ball(hd, 1.95 * stout, look.hand); if (wears(look, 3)) cuff(g, look, el, wrist, hd); }
-  mantle(g, look, upper, shR, shL, q.trail);
-  if (!q.prone || q.prone < 0.5) { const z = look.size, big = (p: V3): V3 => [p[0] * z, p[1] * z, p[2] * z]; g.zoom(1); g.swap = gild(Math.floor(arm / 100)); drawWeapon(g, w, q, big(hr), big(hl), tuck ? turn([0, 1, 9]) : null); g.swap = null; g.zoom(z); }
-  const wall = look.cls === 5 && (a === 'block' || a === 'move'); if (wall) iceWall(g, [hl[0] + 0.4, hl[1] + 3.4, Math.max(13, hl[2] - 3)]); if (q.hang !== undefined) wings(g, hr, hl, q.hang);
-  if (w === 0 && a !== 'cast' && a !== 'move' && look.cls !== 5) { // round shield, flat against the forearm or raised in front
-    const c = q.guard ? add(hl, [0, 1.6, 0]) : add(hl, [-1.6, 0, 1.2]), r = tuck ? 0 : 5.8; if (r) { g.next(); for (let i = -6; i <= 6; i++) for (let j = -6; j <= 6; j++) { const d = Math.hypot(i, j); if (d > r) continue; const m = d > 4.7 ? STEEL : (i === 0 || j === 0) && d < 4 ? look.second : look.main, bulge = (1 - d * d / 40) * 1.3; g.ball(q.guard ? add(c, [i, bulge, j]) : add(c, [-bulge, i, j]), 0.95, m); } g.ball(q.guard ? add(c, [0, 1.8, 0]) : add(c, [-1.8, 0, 0]), 1.6, GOLD); } }
-  if (a === 'cast' && k > 0) { const o = add(hl, [0, 2.4, 1.6]); g.next().ball(o, k === 2 ? 3.4 : 2.4, MAGIC); }
-  // head
-  const hd = (s: number, f: number, z: number) => upper(s, headF + f, headZ + z); g.next().limb(upper(0, 0, 9), hd(0, -0.4, -5), 2.2, 2.4, S); g.next().ball(hd(0, 0, 0), 6.9, S, 6.7).ball(hd(0, 1.2, -2.6), 5, S, 4.6);
-  crown(g, look, hd, q.trail, q.trail * 0.5);
-  if (!tuck && !masked(look)) {
-    const shut = a === 'hurt' || a === 'down' || (a === 'idle' && k === 5), cry = a === 'swing2' || a === 'hurt' || (a === 'move' && look.cls === 5), side = Math.abs(Math.sin(yaw - q.twist)) > 0.9;   // from the side an eye sits further back, or it would be lost in the outline
-    for (const s of [2.8, -2.8]) { const e = side ? hd(s * 1.6, 4.7, -1.2) : hd(s, 6.2, -1.2); if (shut) g.dot(add(e, [0, 0, -0.6]), '#5c3038', 3, 1); else { g.dot(e, '#2c1c34', 2, 4); g.dot(add(e, [0, 0, -1]), look.eye, 2, 2); g.dot(add(e, [0.5, 0.4, 1.1]), '#ffffff', 1, 1); } }
-    if (look.cls === 4 && look.style !== 0) { for (let s = -5; s <= 5; s++) for (let z = 0; z < 4; z++) g.dot(hd(s, Math.sqrt(46 - s * s), -3.2 - z), z ? '#' + look.second.ramp[2].map(v => v.toString(16).padStart(2, '0')).join('') : '#' + look.second.ramp[3].map(v => v.toString(16).padStart(2, '0')).join(''), 2, 1); }
-    else g.dot(hd(0, 6.8, -4.6), '#96484c', 2, cry ? 2 : 1); if (look.cls === 1) for (const s of [4.6, -4.6]) g.dot(hd(s, 5.4, -3.4), '#' + look.main.ramp[2].map(v => v.toString(16).padStart(2, '0')).join(''), 2, 2);
-  }
-  return g;
 }

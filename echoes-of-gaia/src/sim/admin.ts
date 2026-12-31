@@ -29,7 +29,7 @@ export interface Hands { random: () => number; /** Moves the hero to a landmark.
 export function edit(p: Player, c: Edit, h: Hands): boolean {
   const b = p.b, put = (n: Build) => { become(p, settled(n)); return true; }, full = () => { p.hp = p.maxHp; p.mp = p.maxMp; };
   switch (c.do) {
-    case 'class': { if (!whole(c.n, 0, CLASSES.length - 1) || c.n === b.k) return false; const off = b.g.filter((it, i): it is Item => it !== null && i >= HANDS); if (p.bag.length + off.length > BAG) return false; const n = born({ ...b, k: -1, n: [] }, c.n, b.l[0], b.l[1]); if (!n) return false; p.bag = [...p.bag, ...off]; put(n); full(); return true; }
+    case 'class': { if (!whole(c.n, 0, CLASSES.length - 1) || c.n === b.k) return false; const off = b.g.filter((it, i): it is Item => it !== null && i >= HANDS); if (p.bag.length + off.length > BAG) return false; const n = born({ ...b, k: -1, n: [] }, c.n, b.l); if (!n) return false; p.bag = [...p.bag, ...off]; put(n); full(); return true; }
     case 'level': if (!whole(c.n, 1, MAX_LEVEL)) return false; put({ ...b, lv: c.n, xp: 0 }); full(); return true;
     case 'skillpoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [c.n, b.x[1], b.x[2]] });
     case 'treepoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [b.x[0], c.n, b.x[2]] });

@@ -17,8 +17,11 @@ export const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp
 const LIGHT = unit([-0.5, 0.7, 0.55]), HALF = unit([LIGHT[0], LIGHT[1], LIGHT[2] + 1]), SS = 2, INK: RGB = [26, 18, 38], LEVELS = 11;
 const spline = (a: number, b: number, c: number, d: number, t: number) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
+/** What a figure is made of, for drawing one thing alone and for finding out what hides what. */
+export const LAYER = { skin: 0, legs: 1, feet: 2, chest: 3, hands: 4, cloak: 5, hair: 6, head: 7, weapon: 8, extra: 9 } as const;
 export class Easel extends Sculpt {
   private W: number; private H: number; private z: Float32Array; private who: Int16Array; private of: Uint8Array; private n: Float32Array; private uv: Float32Array; private kinds: Skin[] = []; private spots: [V3, RGB, number, number, boolean][] = [];
+  /** What is being drawn now, from LAYER, and what each part belongs to. */ layer = 0; private layers: number[] = []; /** Draws one layer and leaves the rest out. */ only: number | null = null;
   private box = [1e9, 1e9, -1e9, -1e9]; private U: number;
   /** Bends all space, for a tumble or a fall. */ warp: ((p: V3) => V3) | null = null;
   /** Thins rods and balls, but not their length. Weapons were drawn for stouter hands. */ slim = 1;
@@ -26,7 +29,7 @@ export class Easel extends Sculpt {
   private kind(m: Mat) { m = this.swap?.get(m) ?? m; let i = this.kinds.indexOf(m as Skin); if (i < 0) i = this.kinds.push(m as Skin) - 1; return i; }
   /** A surface given as rows of points. wrap: each row closes on itself. marks: the painter's coordinates. */
   mesh(rows: V3[][], m: Skin, wrap: boolean, marks?: (r: number, c: number) => V3, both = false) {
-    const R = rows.length, C = rows[0].length, n = R * C, V = new Float32Array(n * 9), at: V3[] = new Array(n), kind = this.kind(m); let q = 0;
+    if (this.only !== null && this.layer !== this.only) return this; this.layers[this.part] = this.layer; const R = rows.length, C = rows[0].length, n = R * C, V = new Float32Array(n * 9), at: V3[] = new Array(n), kind = this.kind(m); let q = 0;
     for (const row of rows) for (const p of row) { const v = this.warp ? this.warp(p) : p; at[q++] = this.place(v); }
     let out = 0; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) {
       const i = r * C + c, p = at[i], l = at[r * C + (wrap ? (c + C - 1) % C : Math.max(0, c - 1))], h = at[r * C + (wrap ? (c + 1) % C : Math.min(C - 1, c + 1))], u = at[Math.max(0, r - 1) * C + c], d = at[Math.min(R - 1, r + 1) * C + c];
@@ -61,7 +64,9 @@ export class Easel extends Sculpt {
     r0 *= this.slim; r1 *= this.slim; const d = unit(sub(q, p)), x = unit(cross(d, Math.abs(d[2]) > 0.8 ? [0, 1, 0] : [0, 0, 1])), y = cross(x, d), seg = 10, rows: V3[][] = []; if (Math.hypot(...sub(q, p)) < 1e-6) return this.egg(p, [r0, r0, r0], m);
     const ring = (c: V3, r: number) => rows.push(Array.from({ length: seg }, (_, k) => { const a = k / seg * Math.PI * 2; return add(add(c, x, Math.cos(a) * r), y, Math.sin(a) * r); })); for (const e of [1.5, 0.9, 0.45, 0]) ring(add(p, d, -Math.sin(e) * r0), Math.max(1e-3, Math.cos(e) * r0)); for (const e of [0, 0.45, 0.9, 1.5]) ring(add(q, d, Math.sin(e) * r1), Math.max(1e-3, Math.cos(e) * r1)); return this.mesh(rows, m, true);
   }
-  override dot(p: V3, c: string, w = 1, h = 1, glow = false) { this.spots.push([this.warp ? this.warp(p) : p, rgb(c), w, h, glow]); return this; }
+  override dot(p: V3, c: string, w = 1, h = 1, glow = false) { if (this.only !== null && this.layer !== this.only) return this; this.spots.push([this.warp ? this.warp(p) : p, rgb(c), w, h, glow]); return this; }
+  /** The layer in front at every point of the drawing, twice as fine as the picture, or -1. For tests of what shows through what. */
+  front(): { w: number; h: number; layer: Int8Array } { return { w: this.W, h: this.H, layer: Int8Array.from(this.who, q => q < 0 ? -1 : this.layers[q]) }; }
   override render(outline = true) {
     const { w, h, W, H, z, who, of, n, uv, kinds, U, box } = this, color = new Uint8ClampedArray(w * h * 4), normal = new Uint8ClampedArray(w * h * 4), deep = new Float32Array(w * h).fill(-1e9), own = new Int16Array(w * h).fill(-1), kind = new Uint8Array(w * h); for (let i = 0; i < normal.length; i += 4) { normal[i] = normal[i + 1] = 128; normal[i + 2] = normal[i + 3] = 255; }
     const X0 = Math.max(0, (box[0] >> 1) - 1), Y0 = Math.max(0, (box[1] >> 1) - 1), X1 = Math.min(w - 1, (box[2] >> 1) + 1), Y1 = Math.min(h - 1, (box[3] >> 1) + 1), tone = new Float32Array(w * h), tint = new Float32Array(w * h * 4);

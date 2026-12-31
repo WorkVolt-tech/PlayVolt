@@ -28,5 +28,5 @@ test('a secret place that our class cannot leave offers the way home at once', (
 
 test('the block button and the mana bar follow the weapon in hand', () => {
   assert.deepEqual((['strike', 'magic', 'shot'] as const).map(w => guardLabel(1, w)), ['Parry', 'Field', 'Counter']); assert.equal(guardLabel(5, 'strike'), 'Brace'); assert.equal(guardLabel(0, 'strike'), 'Block'); assert.equal(loadsText(2), '2 of 3 counter shots ready');
-  const b = born(newBuild(), 0, 0, 0)!; assert.deepEqual([showMana({ ...b, s: [-1, -1, -1] }, 0, true), showMana({ ...b, s: [-1, -1, -1] }, 1, true), showMana({ ...b, s: [-1, -1, -1] }, 0, false)], [false, true, true]);
+  const b = born(newBuild(), 0)!; assert.deepEqual([showMana({ ...b, s: [-1, -1, -1] }, 0, true), showMana({ ...b, s: [-1, -1, -1] }, 1, true), showMana({ ...b, s: [-1, -1, -1] }, 0, false)], [false, true, true]);
 });

@@ -25,7 +25,7 @@ Rules that keep this healthy:
 - Raise `PROTOCOL` in `src/net/protocol.ts` when a message, or a rule both sides run, changes. Older pages are then asked to reload.
 - A co-op hero belongs to one room at a time. Only that room may store it (`src/server/hero.ts`). The hero's key is a secret: never log it, show it or send it to other players.
 - Landmark order in `src/sim/atlas.ts` is part of the save format: only append.
-- All art is original and drawn in code in `src/client/art/`. `sculpt.ts` turns small 3D figures into pixel art; `hero.ts` holds poses for eight directions, `classes.ts` the outfits of the six classes, `weapon.ts` every weapon, `creatures.ts` one creature per region, `props.ts` plants and stones, `textures.ts` ground and buildings.
+- All art is original and drawn in code in `src/client/art/`. `sculpt.ts` turns small 3D figures into pixel art; `hero.ts` holds poses for eight directions, `figure/` the people, their clothes and gear, `weapon.ts` every weapon, `creatures.ts` one creature per region, `props.ts` plants and stones, `textures.ts` ground and buildings.
 - Pixels saved with alpha 200 are light sources. Everything is 24 pixels to a tile.
 - Creature numbers and behaviour are in `src/sim/creatures.ts`. Attacks add harm zones per tick, and `Sim` decides who is hit, using what each player saw. `tests/bots.ts` checks balance.
 - Weapons are in `src/sim/weapons.ts`, spells and skills in `src/sim/skills.ts`, classes, their weapons and attributes in `src/sim/classes.ts`, the passive tree in `src/sim/tree.ts`, levels, mastery and the player's build in `src/sim/progress.ts`. The order of weapons, skills, classes and tree nodes is part of the save format: only append. `tests/progress.test.ts` and `tests/characters.test.ts` hold the pacing and balance targets, `tests/moves.test.ts` the class moves, combos and what creatures resist.
@@ -39,7 +39,6 @@ Rules that keep this healthy:
 
 `VITE_WILDREACH_TRIAL=1` adds ready-made heroes for looking at the dungeon. For previews only.
 
-`VITE_WILDREACH_FIGURES=1` shows the new man and woman, with a Character preview on the title screen. For previews only, see `docs/character-overhaul.md`.
 
 `VITE_WILDREACH_OPEN_EDITOR=1` opens the Admin page without a login and `VITE_WILDREACH_NO_LOGIN=1` says the login cannot be reached. Both are for the owner's private single-file preview only, never for a build that testers or players get.
 

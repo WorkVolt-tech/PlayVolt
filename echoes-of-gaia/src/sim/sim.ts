@@ -48,7 +48,7 @@ const haven = (x: number, y: number) => LANDMARKS.some(l => Math.hypot(l.x - x, 
 export type PetChange = { c: 'charm'; tier: number } | { c: 'side' | 'free'; id: number } | { c: 'name'; id: number; name: string };
 /** Animals to ride. id names one of ours. */
 export type SteedChange = { c: 'saddle' } | { c: 'mount' | 'loose'; id: number } | { c: 'call'; id: number; name: string };
-export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; cls: number; style: number; tone: number } | { c: 'dress'; style: number; tone: number } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' } | GearChange | PetChange | SteedChange | FolkChange | QuestChange | AdminChange;
+export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; cls: number; look: readonly number[] } | { c: 'dress'; look: readonly number[] } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' } | GearChange | PetChange | SteedChange | FolkChange | QuestChange | AdminChange;
 /** Villagers. n: place among today's wares. day: as the buyer saw it, since wares change overnight. */
 export type FolkChange = { c: 'talk'; who: number } | { c: 'buy'; who: number; n: number; day: number };
 /** Quests. step: the one that was heard out, so a late or repeated message does nothing; -1 takes an offer. */
@@ -135,8 +135,8 @@ export class Sim implements Mind, Pack {
   change(id: number, c: Change): boolean {
     const p = this.players.get(id); if (!p || p.act === 'down') return false; const g = this.gear(p, c) ?? this.kennel(p, c) ?? this.stall(p, c) ?? this.speak(p, c) ?? this.errand(p, c); if (g !== null) return g; let b: Build | null = null;
     if (c.c === 'learn') b = learn(p.b, c.i); else if (c.c === 'slot') b = setSlot(p.b, c.slot, c.i); else if (c.c === 'equip') { if (this.fighting(p)) return false; b = equip(p.b, c.hand, c.weapon); } else if (c.c === 'grow') b = grow(p.b, c.path);
-    else if (c.c === 'born') { b = born(this.practice ? { ...p.b, k: -1, n: [] } : p.b, c.cls, c.style, c.tone); if (b) { become(p, b); p.hp = p.maxHp; p.mp = p.maxMp; if (this.practice) this.stock(p); } }
-    else if (this.practice || p.b.x[2] || waystoneNear(p.x, p.y) >= 0) b = c.c === 'respec' ? respec(p.b) : c.c === 'uproot' ? uproot(p.b) : c.c === 'prune' ? prune(p.b, c.id) : c.c === 'dress' ? dress(p.b, c.style, c.tone) : null;
+    else if (c.c === 'born') { b = born(this.practice ? { ...p.b, k: -1, n: [] } : p.b, c.cls, c.look); if (b) { become(p, b); p.hp = p.maxHp; p.mp = p.maxMp; if (this.practice) this.stock(p); } }
+    else if (c.c === 'dress' && p.b.y) b = dress(p.b, c.look); else if (this.practice || p.b.x[2] || waystoneNear(p.x, p.y) >= 0) b = c.c === 'respec' ? respec(p.b) : c.c === 'uproot' ? uproot(p.b) : c.c === 'prune' ? prune(p.b, c.id) : c.c === 'dress' ? dress(p.b, c.look) : null;
     if (!b) return false; become(p, b); if (c.c === 'equip' && p.act !== 'idle') { p.act = 'idle'; p.t = 0; } return true;
   }
   // ---- gear and crafting

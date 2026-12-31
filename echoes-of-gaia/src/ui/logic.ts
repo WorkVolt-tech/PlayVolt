@@ -129,3 +129,5 @@ export class Lost {
 /** Why an update has to wait, or nothing. Loading the page again must never cost anyone something. */
 export type Hold = '' | 'visit' | 'unsaved' | 'delve' | 'fight';
 export const updateHold = (s: { fleeting: boolean; saved: boolean; under: boolean; fight: boolean; act: string }): Hold => s.fleeting ? 'visit' : !s.saved ? 'unsaved' : s.under ? 'delve' : s.fight || s.act === 'down' ? 'fight' : '';
+/** Whether two looks are the same in every choice. */
+export const sameLook = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((n, i) => n === b[i]);

@@ -1,6 +1,6 @@
 # Character and progression overhaul
 
-Asked for by the owner on 31 December 2026. Eight phases, one at a time, each with a playable preview and the owner's approval before the next. **Phase 1 is built and waits for approval. Phases 2 to 8 are proposals; none of them is implemented.**
+Asked for by the owner on 31 December 2026. Eight phases, one at a time, each with a playable preview and the owner's approval before the next. **Phase 1 is built and approved, look and progression plan. Phase 2 is built and waits for approval. Phases 3 to 8 are not built.**
 
 ## Phase 1: how characters are drawn, and the new figures
 
@@ -24,12 +24,16 @@ Asked for by the owner on 31 December 2026. Eight phases, one at a time, each wi
 - `easel.ts` draws smooth meshes with soft edges, shading, contact shadow and a coloured outline. `motion.ts` turns the existing key poses into a tall body with elbows and knees, adds its own walk and run, and draws the moments between key poses. `body.ts`, `hair.ts`, `wear.ts`, `figure.ts`: man and woman, three builds, faces, eight hairstyles, three outfits.
 - Garments are the body's own shape made larger, so every outfit fits every body and build.
 - `reel.ts` keeps the 64 pictures used most lately and lets a worker draw the next ones, instead of drawing everything in advance. Pages that forbid workers draw a few milliseconds a frame.
-- `choice.ts` holds the choice on this device. Nothing goes into saves or over the network. Friends are shown with a stand-in figure made from their class.
-- Everything is behind the build flag `VITE_WILDREACH_FIGURES=1` and off in the testers' build.
 
-### Not done yet, on purpose
+## Phase 2: customization and equipment (built, 0.20.0)
 
-Worn gear on the new bodies, shared looks in co-op, the creation screen, villagers in the new style (all phase 2).
+- **Looks are apart from classes.** `src/sim/looks.ts` holds eleven independent choices: man or woman, build, skin, hairstyle, hair colour, eyes, face marking, beard, clothes, colours, something small. None touches a hero's numbers (tested). Lists and `KEYS` are append only: a look is saved by place.
+- **Creation in two steps:** looks, then class. Classes stay until phase 3. The mirror on the You page tries a look before it is kept.
+- **Gear on both bodies:** `figure/gear.ts` draws all 25 pieces over the body's own shape, so they fit man and woman and all three builds. Rarity shows in the trim of every piece. `tests/clip.ts` finds what comes through something worn; in a spread of 1,520 poses, 11 had a spot of 2 pixels or more, the largest about 14, some of them the open front of a coat. `tests/fit.test.ts` guards it.
+- **Friends see each other's own looks and gear.** One short text per hero in the snapshot (under 26 letters). Protocol 14.
+- **Saves:** version 11. A look from before becomes the closest new one, and the hero may use the mirror once anywhere (`Build.y`). Everything else is kept.
+- **Villagers** are drawn on the same bodies (`figure/people.ts`).
+- The old class figures, the Studio and the `VITE_WILDREACH_FIGURES` flag are gone.
 
 ## Phases 3 to 7: proposed progression (for approval, not built)
 

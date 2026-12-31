@@ -20,8 +20,8 @@ const bend = (a: V3, to: V3, r0: number, r1: number, pole: V3): Limb => { let d 
 const rise = (z: number) => z < 12 ? 2 + (z - 1.6) * 1.86 : z < 20 ? 21.3 + (z - 12) * 1.55 : 33.7 + (z - 20) * 1.28;
 
 /** Everything about where a body is, for one instant. t: frames into the animation, with parts of frames. */
-export function stance(a: Anim, t: number, w: number, cls: number, B: Frame): Stance {
-  const q = poseAt(a, a === 'walk' || a === 'run' ? 0 : t, w, cls), gait = a === 'walk' || a === 'run', still = a === 'idle', ride = a === 'ride', tuck = q.roll !== undefined, tall = B.hip / 21.3;
+export function stance(a: Anim, t: number, w: number, cls: number, B: Frame, /** A pose of its own, such as someone at work. */ mine?: Pose): Stance {
+  const q = mine ?? poseAt(a, a === 'walk' || a === 'run' ? 0 : t, w, cls), gait = a === 'walk' || a === 'run', still = a === 'idle' && !mine, ride = a === 'ride', tuck = q.roll !== undefined, tall = B.hip / 21.3;
   const far = (p: V3): V3 => [p[0] * 1.12, p[1] * 1.42, rise(p[2]) * (0.5 + 0.5 * tall)], sole = (p: V3): V3 => [p[0] * 0.86, p[1] * 1.4, Math.max(0, p[2] - 1.6) * 1.7];
   let hip: V3 = [q.hip[0], q.hip[1] * 1.35, B.hip + (q.hip[2] - 12) * 1.7], fR = sole(q.footR), fL = sole(q.footL), hR = far(q.handR), hL = far(q.handL), lean = q.lean, twist = q.twist * 0.62, sway = 0, nod = q.nod, trail = q.trail;
   const plain = pose(gait ? a : 'idle', 0, 0, cls), own = pose(a, 0, w, cls), carried = gait || still ? Math.hypot(...sub(own.handR, plain.handR)) > 0.2 : true, carriedL = gait || still ? Math.hypot(...sub(own.handL, plain.handL)) > 0.2 : true;

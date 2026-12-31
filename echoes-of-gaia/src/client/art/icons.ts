@@ -1,5 +1,5 @@
 // Small pictures for weapons and spells, sculpted like everything else, as data URLs for the interface.
-import { Sculpt, mat, type V3 } from './sculpt.ts'; import * as W from './weapon.ts'; import { WEAPONS } from '../../sim/weapons.ts'; import { PIECES, BASES } from '../../sim/items.ts'; import { cuff, drape, helm, shin, vest } from './gear.ts'; import { lookOf } from './classes.ts'; import { SKILLS } from '../../sim/skills.ts';
+import { Sculpt, mat, type V3 } from './sculpt.ts'; import * as W from './weapon.ts'; import { WEAPONS } from '../../sim/weapons.ts'; import { BASES } from '../../sim/items.ts'; import { MAN } from '../../sim/looks.ts'; import { drawFigure } from './figure/figure.ts'; import { LAYER } from './figure/easel.ts'; import { CELL } from './figure/cell.ts'; import { SKILLS } from '../../sim/skills.ts';
 const M = (c: string) => mat(c), GREEN = M('#2c6a3c #4fa04c #8fd66a #d6f7a0'), PINK = M('#b84a6c #f08aa0 #ffd0d8'), GOLD = M('#c98a2c #ffd25c #fff4b8'), FIRE = M('#b8302c #f0642c #ffb040 #fff0a0'), ICE = M('#3c78b8 #6cb8ec #b4e8ff #ffffff'), DARK = M('#3c2470 #6c46b4 #a884ec #e4d0ff');
 const D: V3 = [0.68, 0, 0.73], ring = (g: Sculpt, r: number, n: number, f: (p: V3, a: number, i: number) => void) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283; f([Math.sin(a) * r, 0, Math.cos(a) * r], a, i); } };
 const DRAW: Record<string, (g: Sculpt) => void> = {
@@ -17,16 +17,15 @@ const pics = new Map<string, HTMLCanvasElement>(), memo = new Map<string, string
 function picture(key: string, draw: (g: Sculpt) => void, N = 28): HTMLCanvasElement { let c = pics.get(key); if (c) return c; const g = new Sculpt(N, N, N / 2, N / 2, 0).face(Math.PI); g.face(0); draw(g); c = document.createElement('canvas'); c.width = c.height = N; c.getContext('2d')!.putImageData(new ImageData(g.render().color, N, N), 0, 0); pics.set(key, c); return c; }
 const url = (key: string, c: () => HTMLCanvasElement) => { let u = memo.get(key); if (!u) memo.set(key, u = c().toDataURL()); return u; };
 const thing = (id: string, r = 0) => picture(id + r, g => { g.swap = W.gild(r); DRAW[id](g); g.swap = null; }), icon = (id: string, r = 0) => url(id + r, () => thing(id, r));
-/** A piece of armour as this class would wear it. */
-function armour(g: Sculpt, slot: number, make: number, r: number, cls: number) {
-  const n = cls * 100 + 1000 * (1 + make * 6 + r) * PIECES ** slot, l = lookOf(n);
-  if (slot === 0) helm(g, l, (s, f, z) => [s, f, z - (cls === 3 ? 6 : cls === 1 || make === 1 || make === 3 ? 4.5 : 3)], 0, false); else if (slot === 1) vest(g, l, (s, f, z) => [s * 1.3, f, (z - 4.6) * 1.55], false); else if (slot === 2) drape(g, l, (s, f, z) => [-s * 1.05, -f, z - (cls === 3 || cls === 5 ? 0.6 : cls === 0 || cls === 1 ? 3.4 : 1.6)], 0);
-  else if (slot === 3) for (const s of [1, -1]) { const a: V3 = [s * 9, 0, 9], b: V3 = [s * 4.4, 1.6, -7]; g.next().limb(a, b, 3.4, 3, l.hand); g.next().ball(b, 3.8, l.hand); g.next().limb([b[0] - s * 2, 2, b[2] + 1], [b[0] - s * 4.6, 3, b[2] - 0.6], 1.6, 1.3, l.hand); cuff(g, { ...l, wide: 2.2 }, a, b, b); }
-  else for (const s of [1, -1]) { const a: V3 = [s * 6, -1, 9], b: V3 = [s * 6, 0, -7]; g.next().limb(a, b, 3.6, 3.8, l.boot).ball([b[0] + s * 0.6, 4, b[2] - 0.6], 4.2, l.boot, 3.4); shin(g, l, a, b); }
+/** A piece of armour as it is worn, with nobody in it: the very drawing the game shows, cut out and brought to size. */
+const PART = [LAYER.head, LAYER.chest, LAYER.cloak, LAYER.hands, LAYER.feet], TURN = [0.45, 0.35, Math.PI - 0.4, 0.6, 0.5], sizes = new Map<number, number>();
+function armour(slot: number, make: number, r: number): HTMLCanvasElement {
+  const key = slot * 10 + make, SIZE = 40, draw = (px: number) => { const N = CELL * px, d = drawFigure(MAN, 'idle', 0, TURN[slot], 0, 0, px, [0, 1, 2, 3, 4].map(i => i === slot ? { make, r } : { make: -1, r: 0 }), PART[slot]).render().color; let l = N, t = N, q = 0, b = 0; for (let y = 0; y < N; y++) for (let x = 0; x < (slot === 3 ? N / 2 : N); x++) if (d[(y * N + x) * 4 + 3]) { l = Math.min(l, x); q = Math.max(q, x); t = Math.min(t, y); b = y; } return { d, N, l, t, w: q - l + 1, h: b - t + 1 }; };
+  let px = sizes.get(key); if (!px) { const o = draw(1); sizes.set(key, px = Math.max(1, Math.round((SIZE - 4) / Math.max(o.w, o.h) * 4) / 4)); } const o = draw(px), k = Math.ceil(Math.max(SIZE, o.w, o.h)), c = document.createElement('canvas'), im = new ImageData(o.N, o.N); im.data.set(o.d); c.width = c.height = k; c.getContext('2d')!.putImageData(im, Math.round((k - o.w) / 2) - o.l, Math.round((k - o.h) / 2) - o.t, o.l, o.t, o.w, o.h); return c;
 }
 /** base and r: as in an item. */
-export const itemCanvas = (base: number, r: number, cls: number) => { const B = BASES[base]; return B.weapon >= 0 ? thing(WEAPONS[B.weapon].id, r) : picture(['a', base, r, cls].join(), g => armour(g, B.slot, B.make, r, Math.max(0, cls))); };
-export const itemIcon = (base: number, r: number, cls: number) => url(['i', base, r, BASES[base].weapon >= 0 ? '' : cls].join(), () => itemCanvas(base, r, cls));
+export const itemCanvas = (base: number, r: number) => { const B = BASES[base], key = 'a' + base + '.' + r; if (B.weapon >= 0) return thing(WEAPONS[B.weapon].id, r); let c = pics.get(key); if (!c) pics.set(key, c = armour(B.slot, B.make, r)); return c; };
+export const itemIcon = (base: number, r: number) => url(`i${base}.${r}`, () => itemCanvas(base, r));
 const GEMS = [M('#8c1c2c #d8343c #ff7c5c #ffd0b0'), M('#24542c #3c8c44 #84cc64 #dcffb0'), M('#4858a8 #84a4ec #d0e4ff #ffffff'), M('#8c5410 #d8982c #ffd854 #fffcc8'), M('#383c50 #6c7490 #a8b4d0 #f0f4ff')];
 /** Materials and gems, by their place in STUFF. */
 export const stuffIcon = (i: number) => url('s' + i, () => picture('s' + i, g => {

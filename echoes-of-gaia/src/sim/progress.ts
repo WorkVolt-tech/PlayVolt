@@ -1,16 +1,16 @@
 // What a character has become: level, weapon mastery, magic, and the numbers that follow from them.
 // A Build is never changed in place. Every change makes a new one, so it can be shared, sent and compared.
-import { ECHOES, KINDS, SKILLS, skillAt } from './skills.ts'; import { WEAPONS } from './weapons.ts'; import { HANDS, WORN, fxOf, packWorn, readItem, slotOf, weaponIn, canWear, POWERS, SETS_AT, wornOf, type Item } from './items.ts'; import { EVEN, CLASSES, STYLES, TONES, packLook } from './classes.ts'; import { TREE, canTake, treePoints, whole, type Fx, type Link, type Rule } from './tree.ts';
+import { ECHOES, KINDS, SKILLS, skillAt } from './skills.ts'; import { WEAPONS } from './weapons.ts'; import { HANDS, WORN, fxOf, packWorn, readItem, slotOf, weaponIn, canWear, POWERS, SETS_AT, wornOf, type Item } from './items.ts'; import { EVEN, CLASSES } from './classes.ts'; import { PLAIN, oldLook, packLook, sentLook, storedLook } from './looks.ts'; import { TREE, canTake, treePoints, whole, type Fx, type Link, type Rule } from './tree.ts';
 export interface Build {
   lv: number; xp: number; /** The three weapons carried, in the order they come to hand. */ w: [number, number, number]; /** Mastery rank and progress for each weapon. */ m: number[]; mx: number[];
   /** Rank of each skill, in SKILLS order. */ t: number[]; /** Skill in each quick slot, or -1. */ s: [number, number, number]; /** Echoes gathered for each element, up to what it needs. */ e: number[];
-  /** Class, or -1 until one is chosen. */ k: number; /** Headgear and colours. */ l: [number, number]; /** Nodes taken in the tree, in order. */ n: number[];
+  /** Class, or -1 until one is chosen. */ k: number; /** How they look, in the order of KEYS in looks.ts. */ l: readonly number[]; /** 1 when an older look was translated and the owner has not been to the mirror yet: that visit is free anywhere. */ y: 0 | 1; /** Nodes taken in the tree, in order. */ n: number[];
   /** Gear worn: head, chest, cloak, hands, feet, then one for each weapon in w. A weapon without an item is the class's plain one. */ g: (Item | null)[]; /** 1 when the headgear is worn but not shown. */ h: 0 | 1;
   /** Given by an admin: extra skill points, extra tree points, and 1 when skills and nodes need no points or order. */ x: [number, number, 0 | 1];
 }
 export const EXTRA_MOST = 300, MAX_LEVEL = 50, MAX_RANK = 30, SLOTS = 3;
-export const newBuild = (): Build => ({ lv: 1, xp: 0, w: [0, 9, 10], m: WEAPONS.map(() => 1), mx: WEAPONS.map(() => 0), t: SKILLS.map(() => 0), s: [-1, -1, -1], e: [ECHOES, 0, 0, 0], k: -1, l: [0, 0], n: [], g: Array(WORN).fill(null), h: 0, x: [0, 0, 0] });
-export const lookOf = (b: Build) => b.k < 0 ? -1 : packLook(b.k, ...b.l) + 1000 * packWorn(b.g, b.h === 1);
+export const newBuild = (): Build => ({ lv: 1, xp: 0, w: [0, 9, 10], m: WEAPONS.map(() => 1), mx: WEAPONS.map(() => 0), t: SKILLS.map(() => 0), s: [-1, -1, -1], e: [ECHOES, 0, 0, 0], k: -1, l: PLAIN, y: 0, n: [], g: Array(WORN).fill(null), h: 0, x: [0, 0, 0] });
+export const lookOf = (b: Build) => packLook(b.k, b.l, packWorn(b.g, b.h === 1));
 /** The weapon in a hand as others see it: which one, and hundreds for its rarity. */
 export const armOf = (b: Build, arm: number) => b.w[arm] + 100 * (b.g[HANDS + arm]?.r ?? 0);
 /** Shared growth: creatures and players scale alike, so equal levels always feel the same. */
@@ -45,11 +45,11 @@ export const respec = (b: Build): Build => ({ ...b, t: b.t.map(() => 0), s: [-1,
 const whole01 = (v: unknown, n: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n;
 /** Chooses a class, once. Someone who has already travelled keeps everything they learned, but holds only what the class can use. */
 const carried = (k: number): Build['w'] => [...CLASSES[k].weapons];
-export function born(b: Build, k: number, style: number, tone: number): Build | null {
-  if (b.k >= 0 || !whole01(k, CLASSES.length) || !whole01(style, STYLES) || !whole01(tone, TONES)) return null; const fresh = b.lv === 1 && !b.xp && !spent(b) && b.m.every(r => r === 1), home = CLASSES[k].el;
-  return { ...b, k, l: [style, tone], e: b.e.map((n, i) => i === home ? ECHOES : fresh ? 0 : n), w: carried(k), g: b.g.map((it, i) => i < HANDS ? it : null) };
+export function born(b: Build, k: number, look: unknown = PLAIN): Build | null {
+  const l = sentLook(look); if (b.k >= 0 || !whole01(k, CLASSES.length) || !l) return null; const fresh = b.lv === 1 && !b.xp && !spent(b) && b.m.every(r => r === 1), home = CLASSES[k].el;
+  return { ...b, k, l, y: 0, e: b.e.map((n, i) => i === home ? ECHOES : fresh ? 0 : n), w: carried(k), g: b.g.map((it, i) => i < HANDS ? it : null) };
 }
-export const dress = (b: Build, style: number, tone: number): Build | null => b.k < 0 || !whole01(style, STYLES) || !whole01(tone, TONES) ? null : { ...b, l: [style, tone] };
+export const dress = (b: Build, look: unknown): Build | null => { const l = sentLook(look); return b.k < 0 || !l ? null : { ...b, l, y: 0 }; };
 export const growing = (b: Build) => b.k < 0 ? 0 : b.x[2] ? Math.max(0, treePoints(b.lv + b.x[1], b.n)) : treePoints(b.lv + b.x[1], b.n);
 /** Takes nodes one after another. All of them, or nothing. */
 export function grow(b: Build, path: unknown): Build | null {
@@ -115,7 +115,7 @@ export const TIERS: readonly [rank: number, name: (w: number) => string, text: (
 export function readBuild(raw: unknown): Build {
   const b = newBuild(), r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>, int = (v: unknown, lo: number, hi: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : or, list = (v: unknown, i: number) => Array.isArray(v) ? v[i] : undefined;
   b.lv = int(r.lv, 1, MAX_LEVEL, 1); b.xp = b.lv >= MAX_LEVEL ? 0 : int(r.xp, 0, xpNext(b.lv) - 1, 0); b.m = b.m.map((_, i) => int(list(r.m, i), 1, MAX_RANK, 1)); b.mx = b.mx.map((_, i) => b.m[i] >= MAX_RANK ? 0 : int(list(r.mx, i), 0, masteryNext(b.m[i]) - 1, 0));
-  b.k = int(r.k, -1, CLASSES.length - 1, -1); b.l = [int(list(r.l, 0), 0, STYLES - 1, 0), int(list(r.l, 1), 0, TONES - 1, 0)]; if (b.k >= 0) b.e = [0, 1, 2, 3].map(i => i === CLASSES[b.k].el ? ECHOES : 0);
+  b.k = int(r.k, -1, CLASSES.length - 1, -1); if (b.k >= 0 && Array.isArray(r.l) && r.l.length === 2) { b.l = oldLook(b.k, int(r.l[0], 0, 2, 0), int(r.l[1], 0, 3, 0)); b.y = 1; } else { b.l = storedLook(r.l); b.y = b.k >= 0 && r.y === 1 ? 1 : 0; } if (b.k >= 0) b.e = [0, 1, 2, 3].map(i => i === CLASSES[b.k].el ? ECHOES : 0);
   b.h = r.h === 1 ? 1 : 0; for (let i = 0; i < HANDS; i++) { const it = readItem(list(r.g, i)); if (it && slotOf(it) === i) b.g[i] = it; }
   // A weapon counts when its item is of that kind, or when it is one of the class's own.
   const held: number[] = [], arms: (Item | null)[] = []; for (const i of [0, 1, 2]) { const w = int(list(r.w, i), -1, WEAPONS.length - 1, -1), it = readItem(list(r.g, HANDS + i)), mine = it && slotOf(it) === HANDS && weaponIn(it) === w && canWear(b.k, it) ? it : null; if (w >= 0 && !held.includes(w) && (mine || b.k < 0 || CLASSES[b.k].weapons.includes(w))) { held.push(w); arms.push(mine); } }

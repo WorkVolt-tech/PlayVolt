@@ -4,7 +4,7 @@ The owner chose this name on 30 December 2026. Earlier branches and the folder w
 
 **New-chat prompt**
 
-> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/step-9-ringworks`. Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
+> Continue Echoes of Gaia in WorkVolt-tech/PlayVolt, folder `echoes-of-gaia/`, branch `echoes-of-gaia/character-overhaul` (the testers' version is `echoes-of-gaia/step-9-ringworks`). Read `AGENTS.md`, `echoes-of-gaia/HANDOFF.md` and `echoes-of-gaia/README.md`, inspect the latest branch, run `npm install` and `scripts/verify.sh`, then continue with the first outstanding task. Preview first: no merge to `main`, database change or production deployment without the owner's approval.
 
 | | |
 |---|---|
@@ -181,7 +181,7 @@ Approved by the owner on 30 December 2026.
 - **Thirteen villagers** at Hearthhome, Old Mill Ford, Amberfall, Snowmelt Shrine, Lanternmoss and Gullrest, each with their own figure, voice and daily round. Where someone is follows from the shared clock alone (`folkAt` in `src/sim/folk.ts`), so it costs no traffic.
 - **Conversations** with a portrait, always skippable, by keyboard, touch and controller. The world waits in solo and never in a room. Six of them have a remark for each class.
 - **Five merchants** trade in scraps, amber and starmetal. There is no money. Their pieces suit whoever asks and change every island day (12 minutes). Swapping materials round in a circle always loses.
-- Rules in `src/sim/folk.ts`, `story.ts` and `time.ts`; words in `src/tale/folk.ts`; drawing in `src/client/art/folk.ts`; panels in `src/ui/Talk.tsx`. Save version 9, protocol 8.
+- Rules in `src/sim/folk.ts`, `story.ts` and `time.ts`; words in `src/tale/folk.ts`; drawing in `src/client/art/figure/people.ts`; panels in `src/ui/Talk.tsx`. Save version 9, protocol 8.
 
 ### Part 2: quests, the journal and chapter 1
 
@@ -251,16 +251,16 @@ Approved by the owner on 30 December 2026.
 - **Version** from `package.json`, on the title screen and the Info page. Raise it with every change players can see.
 - Tabs opened before 0.19.0 cannot show the notice; they need one reload by hand. Browser part: `update`.
 
-## Character and progression overhaul, phase 1 (`echoes-of-gaia/character-overhaul`, asked for by the owner on 31 December 2026)
+## Character and progression overhaul (`echoes-of-gaia/character-overhaul`, asked for by the owner on 31 December 2026)
 
-Read `docs/character-overhaul.md` first: analysis, art choice, what is built, and the proposed progression and save migration. **Phases 2 to 8 need the owner's approval, one at a time. Do not push this branch's work to `echoes-of-gaia/step-9-ringworks`, which the testers' site follows.**
+Read `docs/character-overhaul.md` first: analysis, what is built, and the approved progression plan. **Each phase needs the owner's approval before the next. Do not push this branch's work to `echoes-of-gaia/step-9-ringworks`: that would show it to the testers.**
 
-- New man and woman, drawn by `src/client/art/figure/`, behind `VITE_WILDREACH_FIGURES=1`. Off in normal builds: no button, old figures, no change to rules, protocol or saves.
-- With the flag: "Character preview" on the title screen (`src/ui/Studio.tsx`), and the game itself plays with the chosen figure.
-- Tests: `tests/figure.test.ts` (fits the cell with every weapon, right hand, every choice visible, damaged choices) and `DIST=dist-figure node tests/figure.browser.ts`. Look with `scripts/sheet-figure.ts`, `scripts/shots-figure.ts`, `scripts/shots-figure2.ts`.
-- Evidence, 31 December 2026: normal build, every browser part passed; `mounts`, `folk` and `hole` failed in the shared run and passed alone, as did `net` once in a later shared run. 271 rules and drawing tests pass. With the flag, `net`, `coop`, `mounts`, `gear`, `fight`, `touch` and `works` pass. In software graphics the new figures run as fast as the old (9.0 against 8.2 frames a second), so this says nothing about a real phone.
-- Not tested: real phones and graphics hardware, Safari, Firefox, real people in co-op with the new figures.
-- Not done: worn gear on the new bodies, sharing looks with friends, villagers in the new style. All belong to phase 2.
+- Phase 1 (new man and woman, art pipeline): approved, with the progression plan.
+- Phase 2 (0.20.0: looks apart from class, gear on both bodies, shared looks, villagers): **built and waiting for approval. Not deployed.** Phase 3 (no classes) is next and not started.
+- When this is released, the room server and the website must go out together: protocol 14, save version 11.
+- Checked here: unit tests, every browser part, two browsers seeing each other's looks (`node tests/browser.integration.ts looks`), screens at 360x640, 390x844, 844x390 and 1280x720. In software graphics it runs at 9 to 10 frames a second, where the look before ran at 8.
+- **Not tested:** real phones and graphics hardware, Safari, Firefox, real people in co-op with the new look, screen readers. `mounts` and `hole` failed once each beside other parts and passed alone; they are sensitive to load.
+- Look at drawings with `scripts/sheet-figure.ts`, `scripts/shots-looks.ts` and `scripts/shots-folk.ts`.
 
 ## Evidence (`scripts/verify.sh`, 30 December 2026)
 
