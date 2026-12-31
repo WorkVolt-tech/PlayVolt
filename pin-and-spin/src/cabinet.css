@@ -58,22 +58,23 @@
   box-shadow: var(--neon-frame), inset 0 1px 0 #ffffff14;
 }
 /* Corner brackets, like the bezel of an arcade screen. */
+.shell .surface[class*="board-theme-"] { --board-edge: var(--cosmetic-accent); }
 .shell .surface::before {
   content: '';
   position: absolute;
   inset: -2px;
   border-radius: inherit;
   pointer-events: none;
-  --c: var(--arcade-cyan);
+  --c: var(--board-edge,var(--arcade-cyan));
   background:
     linear-gradient(var(--c), var(--c)) top left / 18px 2px,
     linear-gradient(var(--c), var(--c)) top left / 2px 18px,
     linear-gradient(var(--c), var(--c)) top right / 18px 2px,
     linear-gradient(var(--c), var(--c)) top right / 2px 18px,
-    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom left / 18px 2px,
-    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom left / 2px 18px,
-    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom right / 18px 2px,
-    linear-gradient(var(--arcade-pink), var(--arcade-pink)) bottom right / 2px 18px;
+    linear-gradient(var(--board-edge,var(--arcade-pink)), var(--board-edge,var(--arcade-pink))) bottom left / 18px 2px,
+    linear-gradient(var(--board-edge,var(--arcade-pink)), var(--board-edge,var(--arcade-pink))) bottom left / 2px 18px,
+    linear-gradient(var(--board-edge,var(--arcade-pink)), var(--board-edge,var(--arcade-pink))) bottom right / 18px 2px,
+    linear-gradient(var(--board-edge,var(--arcade-pink)), var(--board-edge,var(--arcade-pink))) bottom right / 2px 18px;
   background-repeat: no-repeat;
   filter: drop-shadow(0 0 3px #78f6ff88);
 }

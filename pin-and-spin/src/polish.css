@@ -66,22 +66,27 @@
 .avatar-xs:not(.patterned-peg) b{font-size:12px}
 .avatar-sm:not(.patterned-peg) b{font-size:16px}
 .avatar-lg:not(.patterned-peg) b{font-size:28px}
-.avatar-art{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 1px 2px #0008)}
-/* Keep the accent visible on the frame and board surface, even on small TV lanes. */
-:is(.board-theme-nebula,.board-theme-arcade,.board-theme-waves,.board-theme-gold,.board-theme-prism,.board-theme-crystal){
+.avatar-art{display:block;width:100%;height:100%;border-radius:50%;background-size:400% 400%;background-repeat:no-repeat}
+
+/* Each finish uses the selected accent for its frame and a subdued pattern. */
+[class*="board-theme-"]{
   border-color:var(--cosmetic-accent)!important;
-  border-width:3px!important;
-  background:
-    var(--board-pattern),
-    linear-gradient(135deg,color-mix(in srgb,var(--cosmetic-accent) 34%,transparent),transparent 85%),
-    var(--board-base)!important;
+  background-color:#131425!important;
+  background-image:var(--board-pattern),
+    linear-gradient(150deg,color-mix(in srgb,var(--cosmetic-accent) 22%,transparent),transparent 85%)!important;
 }
-.board-theme-nebula{--board-pattern:radial-gradient(circle,#d2b5ff70 0 1px,transparent 2px) 0 0/17px 17px;--board-base:#231639}
-.board-theme-arcade{--board-pattern:repeating-linear-gradient(0deg,transparent 0 10px,#55d0ff47 10px 12px);--board-base:#10253d}
-.board-theme-waves{--board-pattern:repeating-radial-gradient(ellipse at 0% 100%,transparent 0 11px,#6affdd4d 12px 14px);--board-base:#102a2d}
-.board-theme-gold{--board-pattern:repeating-linear-gradient(135deg,transparent 0 12px,#ffd16a52 12px 15px);--board-base:#382619}
-.board-theme-prism{--board-pattern:conic-gradient(from 35deg at 58% 75%,#b46bff54,#30e3ce47,#4f75f74d,#ff70bf54,#b46bff54);--board-base:#231838}
-.board-theme-crystal{--board-pattern:repeating-linear-gradient(60deg,transparent 0 18px,#a9e8ff4d 18px 20px),repeating-linear-gradient(-60deg,transparent 0 18px,#b2c9ff43 18px 20px);--board-base:#182739}
+:is(.board-theme-nebula,.board-theme-arcade,.board-theme-waves,.board-theme-gold,.board-theme-prism,.board-theme-crystal){
+  border-width:3px!important;
+}
+.board-theme-nebula{--board-pattern:radial-gradient(circle at 17px 11px,#fff5 0 1px,transparent 1.6px),radial-gradient(circle at 5px 4px,#fff3 0 1px,transparent 1.5px);background-size:41px 29px,23px 19px,auto!important}
+.board-theme-arcade{--board-pattern:repeating-linear-gradient(0deg,transparent 0 10px,#ffffff24 11px 12px),repeating-linear-gradient(90deg,transparent 0 21px,#ffffff18 22px 23px)}
+.board-theme-waves{--board-pattern:repeating-radial-gradient(ellipse at 0 100%,transparent 0 14px,#ffffff35 15px 17px,transparent 18px 21px)}
+.board-theme-gold{--board-pattern:repeating-linear-gradient(135deg,transparent 0 14px,#ffe4a535 15px 17px,transparent 18px 21px)}
+.board-theme-prism{--board-pattern:conic-gradient(from 35deg at 58% 75%,#b46bff42,#30e3ce27 14%,#4f75f74d 14% 29%,#ff70bf3a 29% 51%,#d69bff28 51% 71%,#879dff38 71% 89%,#b46bff42 89%)}
+.board-theme-crystal{--board-pattern:repeating-linear-gradient(60deg,transparent 0 18px,#e0f3ff30 19px 20px),repeating-linear-gradient(-60deg,transparent 0 18px,#e0f3ff28 19px 20px)}
+.board-theme-obsidian-arena{--board-pattern:repeating-conic-gradient(#ffffff1c 0% 25%,#08091548 25% 50%);background-size:26px 26px,auto!important}
+.board-theme-overdrive{--board-pattern:repeating-linear-gradient(112deg,transparent 0 22px,#ffb16b3c 23px 26px,transparent 27px 31px,#ffb16b22 32px 33px)}
+.board-theme-night-circuit{--board-pattern:radial-gradient(circle at 2px 2px,#83fff37a 0 1.5px,transparent 2px),repeating-linear-gradient(90deg,transparent 0 31px,#63f1eb27 32px 33px),repeating-linear-gradient(0deg,transparent 0 23px,#63f1eb26 24px 25px);background-size:33px 25px,auto,auto,auto!important;background-position:30px 22px,0 0,0 0,0 0!important}
 .mini-card.turn,.tvb-lane.turn,.lane.turn{box-shadow:0 0 18px color-mix(in srgb,var(--cosmetic-accent) 42%,transparent)!important}
 .style-room-button{display:block;width:100%;border:1px solid #9965d1;border-radius:12px;background:#241836;color:#edd9ff;padding:10px 12px;margin:0 0 12px;font-weight:700;min-height:42px}
 .style-room-button:hover,.style-room-button:focus-visible{border-color:#d8afff;background:#34224a}
@@ -90,7 +95,7 @@
 .customize-preview header{display:flex;align-items:center;gap:12px;margin-bottom:13px}
 .customize-preview header strong{font-size:20px;flex:1}
 .customize-preview header small{font-size:11px;color:#ead9fa}
-.customize-example{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0e0e21af;border:1px solid #ffffff25;border-radius:12px;padding:10px}
+.customize-example{display:flex;align-items:center;justify-content:space-between;gap:8px;background:#0e0e21ef;border:1px solid #ffffff25;border-radius:12px;padding:10px}
 .customize-example .tiny-pegs{display:flex;gap:8px}
 .customize-example .tiny-peg{width:clamp(28px,9vw,44px);height:clamp(28px,9vw,44px)}
 .customize-group{min-width:0;padding:16px 12px;margin:0 0 14px}
@@ -116,6 +121,7 @@
 @media(max-width:390px){.customize-board-option{padding:6px 3px}.customize-board-sample{padding:4px 3px}.sample-guess{padding:3px}.sample-guess .tiny-peg{width:10px;height:10px}}
 .customize-option small{font-size:10px;color:#ffda83}
 .customize-swatch{display:grid;place-items:center;width:32px;height:32px;border-radius:9px;font-size:25px;line-height:1}
+.customize-avatar-option .customize-swatch{width:44px;height:44px;border:1px solid #a688c577;border-radius:50%;background:#101122}
 .customize-option:has(.customize-swatch[style]) .customize-swatch{border:2px solid #ffffff9c;border-radius:50%}
 .customize-screen>.primary-btn{width:100%;margin-bottom:24px}
 @media(max-width:360px){.mini-card{width:104px}.mini-row .tiny-peg,.mini-row .sealed-balls i{width:13px;height:13px}}
@@ -865,7 +871,4 @@ html.tv-fit .tv-top .brand{font-size:clamp(22px,2vw,44px)}
 .feedback-dots.pin-shape-bolt i{border-radius:0;clip-path:polygon(52% 0,90% 0,63% 37%,95% 37%,27% 100%,39% 55%,5% 55%)}
 .feedback-dots.pin-shape-chevron i{border-radius:0;clip-path:polygon(5% 2%,44% 2%,97% 50%,44% 98%,5% 98%,58% 50%)}
 .board-theme-obsidian-arena,.board-theme-overdrive,.board-theme-night-circuit{border-color:var(--cosmetic-accent)!important}
-.board-theme-obsidian-arena{background:linear-gradient(45deg,#ffe0f008 25%,transparent 25%) 0 0/18px 18px,linear-gradient(145deg,#4f243b,#141321 62%)!important}
-.board-theme-overdrive{background:repeating-linear-gradient(112deg,transparent 0 22px,#ff974220 23px 26px),linear-gradient(145deg,#512917,#17162c 68%)!important}
-.board-theme-night-circuit{background:repeating-linear-gradient(90deg,transparent 0 31px,#63f1eb22 32px 33px),repeating-linear-gradient(0deg,transparent 0 23px,#63f1eb1c 24px 25px),linear-gradient(145deg,#164653,#10192f 65%)!important}
 .badge .badge-reward{color:#d5bcff}
