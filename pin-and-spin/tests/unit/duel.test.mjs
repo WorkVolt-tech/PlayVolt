@@ -25,6 +25,7 @@ test('Duel authorizes friends and keeps both boards sealed until the result', as
   let view = await guess(a, 1, code);
   assert.equal(view.mine.solved, true);
   assert.equal(view.answer, null);
+  assert.equal(view.result, null);
   assert.deepEqual((await call('get', b, { id })).theirs, { done: true });
   for (let attempt=1; attempt<=7; attempt++) {
     view = await guess(b, attempt, wrong);
@@ -37,16 +38,26 @@ test('Duel authorizes friends and keeps both boards sealed until the result', as
   assert.equal(view.theirs.guesses.length, 1);
   assert.equal((await call('get', a, { id })).result, 'win');
   assert.equal((await db.query("select has_table_privilege('authenticated','public.pin_and_spin_duels','select') allowed")).rows[0].allowed, false);
-  for (const solved of [true,false]) {
+  for (const scenario of ['equal tries', 'first solver takes more tries', 'already solved before update', 'neither solves']) {
     const { id: rematch } = await call('create', a, { friend: b });
     await call('respond', b, { id: rematch, response: 'accept' });
     await db.query('update public.pin_and_spin_duels set secret=$1 where id=$2', [code,rematch]);
-    for (const player of [a,b]) {
-      for (let attempt=1; attempt<=(solved ? 1 : 8); attempt++) {
-        view = await call('guess', player, { id: rematch, attempt, colors: solved ? code : wrong });
+    const submit = (player, attempt, colors) => call('guess', player, { id: rematch, attempt, colors });
+    if (scenario === 'neither solves') {
+      for (const player of [a,b]) {
+        for (let attempt = 1; attempt <= 8; attempt++) view = await submit(player, attempt, wrong);
       }
+      assert.equal(view.result, 'unsolved');
+    } else {
+      const attempts = scenario === 'first solver takes more tries' ? 3 : 1;
+      for (let attempt = 1; attempt < attempts; attempt++) await submit(b, attempt, wrong);
+      assert.equal((await submit(b, attempts, code)).status, 'playing');
+      if (scenario === 'already solved before update') {
+        await db.query('update public.pin_and_spin_duels set winner=null where id=$1', [rematch]);
+      }
+      assert.equal((await submit(a, 1, code)).result, 'loss', scenario);
+      assert.equal((await call('get', b, { id: rematch })).result, 'win', scenario);
     }
-    assert.equal(view.result, solved ? 'tie' : 'unsolved');
   }
   const { id: blocked } = await call('create', a, { friend: b });
   await db.query('insert into public.blocks values ($1,$2)', [b,a]);
