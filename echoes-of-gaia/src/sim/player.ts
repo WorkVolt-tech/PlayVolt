@@ -28,7 +28,7 @@ export interface Player {
   /** How far the style's combo has built, and for how long it is remembered. */ flow: number; flowT: number;
   /** Step the next combo starts from after changing weapons in the middle of one, and for how long. */ next: number; nextT: number;
   /** Where the last blow was struck from: 0 nowhere yet, 1 the ground, 2 the air. */ foot: 0 | 1 | 2;
-  /** Weapon whose next hit is lifted by a finishing blow of another, or -1, and for how long. */ relay: number; relayT: number;
+  /** The way of fighting whose finishing blow has prepared the next weapon, or -1, and for how long. */ relay: number; relayT: number;
   /** Counter shots ready, and ticks towards the next. */ loads: number; reload: number; /** Ticks left in which a shot does double damage, after a well-timed counter. */ primed: number;
   safe: number;                           // ticks of mercy after being hurt
   calm: number;                           // ticks since last fighting; health returns slowly after a while
@@ -152,7 +152,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
       if (press & BTN.attack || (on(BTN.attack) && weaponOf(p).auto)) { swing(p.nextT ? p.next : 0); break; }
       if (on(BTN.block) && canBlock(p, 5)) { go('block'); break; }
       if (p.ride) {                                            // holding dodge gallops; the animal does the work, so it costs no stamina
-        if (len > 0.12) { face(p, mx, my); const fast = on(BTN.dodge) && len > 0.6, v = (fast ? MOVE.sprint * MOUNTS[p.ride - 1].run : RIDE.walk) * st.run; p.gait = fast ? 2 : 1; vx = mx * v; vy = my * v; }
+        if (len > 0.12) { face(p, mx, my); const fast = on(BTN.dodge) && len > 0.6, v = (fast ? MOVE.sprint * MOUNTS[p.ride - 1].run * st.ride : RIDE.walk) * st.run; p.gait = fast ? 2 : 1; vx = mx * v; vy = my * v; }
         break;
       }
       if (len > 0.12) {

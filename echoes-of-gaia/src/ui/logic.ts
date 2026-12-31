@@ -1,6 +1,6 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
 import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0, BASES, FOUND_MAKES, MAKES, SETS_AT, wornOf } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
-import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { TREE, keysFull, knows, canTake, nodeText, pathTo, treeOf, whole, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { awake, fitOf, growing, placeFor, points, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, keysFull, knows, canTake, nodeText, pathTo, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -33,26 +33,28 @@ export const helpFrom = (b: Build, w: number) => { const s = statsOf(b); return 
 /** What a node offers now. route: what would have to be taken, this node last. */
 export interface Offer { state: 'taken' | 'free' | 'full' | 'open' | 'far'; route: number[]; /** Enough points for the whole way. */ can: boolean; /** Taken, and nothing beyond depends on it. */ loose: boolean }
 export function offer(b: Build, id: number): Offer {
-  const n = TREE[id], taken = b.n.includes(id); if (!taken && n.kind === 'gate' && knows(b.o, b.n, n.cls)) return { state: 'free', route: [], can: false, loose: false }; if (keysFull(b.n, id)) return { state: 'full', route: [], can: false, loose: false };
+  const n = TREE[id], taken = b.n.includes(id); if (!taken && n.kind === 'gate' && knows(b.o, b.n, n.style!)) return { state: 'free', route: [], can: false, loose: false }; if (keysFull(b.n, id)) return { state: 'full', route: [], can: false, loose: false };
   const route = taken ? [] : pathTo(b.o, b.n, id); return { state: taken ? 'taken' : canTake(b.o, b.n, id) ? 'open' : 'far', route, can: route.length > 0 && (b.x[2] === 1 || route.length <= growing(b)), loose: taken && (b.x[2] === 1 || whole(b.o, b.n.filter(q => q !== id))) };
 }
-/** Nodes that do something for one weapon: its own branch, links to and from it, and what helps every weapon of its kind. */
-export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === w || n.link?.to === w || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
+/** May the style of a gate be used? Only once it is learned. */
+export const usable = (o: Offer) => o.state === 'taken' || o.state === 'free';
+/** Nodes that do something for one weapon: its own corner, links to its way of fighting, its elements, and what helps every weapon of its kind. */
+export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === fightOf(w) || n.link?.to === fightOf(w) || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
 /** Nodes whose name, words or weapon contain what was typed. */
-export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
+export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? '' : REGIONS[n.at].name, ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
 /** The nearest node in a direction, for arrow keys and gamepads, or -1 at the edge. */
 export function nodeTowards(from: number, dx: number, dy: number): number {
-  const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of treeOf(a.cls)) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
+  const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of TREE) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
 }
 // ---- gear
 export type GearPage = 'bag' | 'forge' | 'work' | 'chest' | 'beasts';
 /** What using a kneeling kindred would do. */
 export interface Tame { ok: boolean; text: string }
-export function tameAt(mats: readonly number[], pets: number, lv: number, rare: boolean): Tame {
-  const charm = charmUsed(mats.slice(CHARM0), lv); if (pets >= KEEP) return { ok: false, text: KIN.fullStable }; if (charm < 0) return { ok: false, text: KIN.needs(CHARMS[charmFor(lv)].name) }; return { ok: true, text: KIN.use(CHARMS[charm].name, Math.round(tameChance(charm, lv, rare) * 100)) };
+export function tameAt(mats: readonly number[], pets: number, lv: number, rare: boolean, /** From the tree. */ more = 0): Tame {
+  const charm = charmUsed(mats.slice(CHARM0), lv); if (pets >= KEEP) return { ok: false, text: KIN.fullStable }; if (charm < 0) return { ok: false, text: KIN.needs(CHARMS[charmFor(lv)].name) }; return { ok: true, text: KIN.use(CHARMS[charm].name, Math.round(Math.min(1, tameChance(charm, lv, rare) + more) * 100)) };
 }
 /** The same for a wild animal that could be ridden. m: index in MOUNTS. */
-export function wildAt(mats: readonly number[], steeds: number, m: number): Tame { const { name, charm } = MOUNTS[m], n = charmOn(m, mats); if (steeds >= HERD) return { ok: false, text: HERDS.full }; return n < 0 ? { ok: false, text: HERDS.needs(name, CHARMS[charm].name) } : { ok: true, text: HERDS.use(name, CHARMS[n].name, Math.round(luckOf(m, n) * 100)) }; }
+export function wildAt(mats: readonly number[], steeds: number, m: number, more = 0): Tame { const { name, charm } = MOUNTS[m], n = charmOn(m, mats); if (steeds >= HERD) return { ok: false, text: HERDS.full }; return n < 0 ? { ok: false, text: HERDS.needs(name, CHARMS[charm].name) } : { ok: true, text: HERDS.use(name, CHARMS[n].name, Math.round(Math.min(1, luckOf(m, n) + more) * 100)) }; }
 /** Where a companion is, in a few words. */
 export const petState = (q: Pet, side: number, fall: number) => q.i !== side ? 'in the stable' : fall ? 'needs help' : 'at your side';
 /** Head to feet, then weapons; the best first. */
@@ -108,7 +110,7 @@ export function afterOf(who: number, s: Story): { hello?: readonly string[]; top
 /** What a job pays, in words. */
 export const payText = (q: Quest, lv: number) => [...(q.gain.stuff ?? []).map(([at, n]) => `${n} ${THINGS[at].toLowerCase()}`), `${Math.round(q.gain.min * PER_MINUTE * killXp(worthOf(q, lv)))} experience`].join(', ');
 /** What wearing more of a found set gives: one line for each step, with whether it counts now. */
-export function setOf(it: Item, cls: number, worn: readonly (Item | null)[]) { const make = BASES[it.b].make; if (make < MAKES.length) return []; const n = wornOf(worn, make); return SETS_AT.map((need, i) => { const node = TREE.find(t => t.cls === Math.max(0, cls) && t.rule === (i ? 'deep' : 'deft')); return { need, on: n >= need, text: `${need} of ${FOUND_MAKES[make - MAKES.length]} (${Math.min(n, need)} worn): ${node?.text ?? ''}` }; }); }
+export function setOf(it: Item, cls: number, worn: readonly (Item | null)[]) { const make = BASES[it.b].make; if (make < MAKES.length) return []; const n = wornOf(worn, make); return SETS_AT.map((need, i) => { const node = TREE.find(t => t.style === Math.max(0, cls) && t.rule === (i ? 'deep' : 'deft')); return { need, on: n >= need, text: `${need} of ${FOUND_MAKES[make - MAKES.length]} (${Math.min(n, need)} worn): ${node?.text ?? ''}` }; }); }
 
 import { HALLS, hallAt, under as below } from '../sim/ringworks.ts';
 /** Is this a secret place that only some ways of moving lead out of? Someone can still land here beside a friend. */

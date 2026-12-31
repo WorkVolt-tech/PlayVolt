@@ -102,8 +102,9 @@ export const reward = (carried: readonly number[], lv: number, d: Dice) => find(
 export const wornOf = (g: readonly (Item | null)[], make: number) => g.reduce((n, it) => n + (it && BASES[it.b].make === make ? 1 : 0), 0);
 /** How often a defeated creature leaves something. rich: it was of the tougher kinds. */
 export const DROP = { item: 0.13, scraps: 0.35, amber: 0.04, starmetal: 0.003, gem: 0.03, rich: 2 };
-export function stuffFrom(d: Dice, rich: boolean): [at: number, n: number][] {
-  const k = rich ? DROP.rich : 1, out: [number, number][] = []; if (d() < DROP.scraps * k) out.push([0, 1 + Math.floor(d() * 3)]); if (d() < DROP.amber * k) out.push([1, 1]); if (d() < DROP.starmetal * k) out.push([2, 1]); if (d() < DROP.gem * k) out.push([GEM0 + Math.floor(d() * GEMS.length) * 3, 1]); return out;
+/** more: how much more often than usual, from the tree. */
+export function stuffFrom(d: Dice, rich: boolean, more = 1): [at: number, n: number][] {
+  const k = (rich ? DROP.rich : 1) * more, out: [number, number][] = []; if (d() < DROP.scraps * k) out.push([0, 1 + Math.floor(d() * 3)]); if (d() < DROP.amber * k) out.push([1, 1]); if (d() < DROP.starmetal * k) out.push([2, 1]); if (d() < DROP.gem * k) out.push([GEM0 + Math.floor(d() * GEMS.length) * 3, 1]); return out;
 }
 // ---- crafting
 export const SALVAGE: readonly Cost[] = [[2, 0, 0], [4, 0, 0], [6, 1, 0], [8, 3, 0], [10, 6, 1], [14, 10, 3]];

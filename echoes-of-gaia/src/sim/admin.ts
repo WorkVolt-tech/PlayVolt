@@ -2,7 +2,7 @@
 // and the Room only lets it through for a seat that was opened as an admin's.
 import { LANDMARKS } from './atlas.ts'; import { STYLES } from './styles.ts'; import { COATS, KEEP, newPet } from './kin.ts'; import { BAG, BASES, HIGHEST, RARITIES, STUFF, make } from './items.ts';
 import { HERD, MOUNTS, newSteed } from './mounts.ts'; import { become, type Player } from './player.ts';
-import { EXTRA_MOST, MAX_LEVEL, MAX_RANK, readBuild, stylesOf, type Build } from './progress.ts'; import { QUESTS } from './quests.ts'; import { ECHOES, KINDS, SKILLS, natural } from './skills.ts'; import { settle, type Story } from './story.ts'; import { TREE, gateOf } from './tree.ts'; import { WEAPONS } from './weapons.ts';
+import { EXTRA_MOST, MAX_LEVEL, MAX_RANK, readBuild, stylesOf, type Build } from './progress.ts'; import { QUESTS } from './quests.ts'; import { ECHOES, KINDS, SKILLS, natural } from './skills.ts'; import { lessons, settle, type Story } from './story.ts'; import { TREE, gateOf, pathTo } from './tree.ts'; import { WEAPONS } from './weapons.ts';
 export type Edit =
   | { do: 'style' | 'level' | 'skillpoints' | 'treepoints' | 'master'; n: number } | { do: 'free' | 'god'; on: boolean } | { do: 'skill'; i: number; n: number } | { do: 'skills'; all: boolean } | { do: 'node'; id: number } | { do: 'untree' }
   | { do: 'rank'; w: number; n: number } | { do: 'item'; base: number; rarity: number; lv: number } | { do: 'drop'; id: number } | { do: 'emptybag' } | { do: 'stuff'; i: number; n: number }
@@ -29,7 +29,7 @@ export interface Hands { random: () => number; /** Moves the hero to a landmark.
 export function edit(p: Player, c: Edit, h: Hands): boolean {
   const b = p.b, put = (n: Build) => { become(p, settled(n)); return true; }, full = () => { p.hp = p.maxHp; p.mp = p.maxMp; };
   switch (c.do) {
-    case 'style': { if (!whole(c.n, 0, STYLES.length - 1) || c.n === b.k || b.k < 0) return false; return put(stylesOf(b).includes(c.n) ? { ...b, k: c.n } : /* Learned like anyone would, with a point given for it, so nothing already taken hangs in the air. */ { ...b, k: c.n, n: [...b.n, gateOf(c.n)], x: [b.x[0], Math.min(EXTRA_MOST, b.x[1] + 1), b.x[2]] }); }
+    case 'style': { if (!whole(c.n, 0, STYLES.length - 1) || c.n === b.k || b.k < 0) return false; return put(stylesOf(b).includes(c.n) ? { ...b, k: c.n } : /* Learned like anyone would, with the points given for it, so nothing already taken hangs in the air. */ (way => ({ ...b, k: c.n, n: [...b.n, ...way], x: [b.x[0], Math.min(EXTRA_MOST, b.x[1] + way.length), b.x[2]] as Build['x'] }))(pathTo(b.o, b.n, gateOf(c.n)))); }
     case 'level': if (!whole(c.n, 1, MAX_LEVEL)) return false; put({ ...b, lv: c.n, xp: 0 }); full(); return true;
     case 'skillpoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [c.n, b.x[1], b.x[2]] });
     case 'treepoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [b.x[0], c.n, b.x[2]] });
@@ -48,8 +48,8 @@ export function edit(p: Player, c: Edit, h: Hands): boolean {
     case 'pet': if (!whole(c.k, 0, KINDS.length - 1) || !whole(c.coat, 0, COATS.length - 1) || p.pets.length >= KEEP) return false; p.pets = [...p.pets, newPet({ kind: KINDS[c.k], nature: natural(KINDS[c.k]), lv: b.lv }, 1 + Math.max(0, ...p.pets.map(q => q.i)), c.coat, b.lv, h.random)]; return true;
     case 'petlevel': if (!whole(c.n, 1, MAX_LEVEL) || !p.pets.some(q => q.i === c.id)) return false; p.pets = p.pets.map(q => q.i === c.id ? { ...q, lv: c.n, xp: 0 } : q); return true;
     case 'steed': { if (!whole(c.k, 0, MOUNTS.length - 1) || !whole(c.coat, 0, 2) || p.steeds.length >= HERD) return false; const i = 1 + Math.max(0, ...p.steeds.map(q => q.i)); p.steeds = [...p.steeds, newSteed(c.k, c.coat, i, h.random)]; if (!p.mount) p.mount = i; const at = STUFF.indexOf('Saddle'); if (!p.mats[at]) p.mats = p.mats.map((n, j) => j === at ? 1 : n); return true; }
-    case 'quest': if (!QUESTS[c.id]) return false; p.story = questTo(p.story, c.id, c.done === true); return true;
-    case 'story': p.story = c.done === true ? QUESTS.reduce((s, q, i) => q.ch > 0 ? questTo(s, i, true) : s, p.story) : settle({ ...p.story, on: [], done: [], picks: [], track: -1 }); return true;
+    case 'quest': if (!QUESTS[c.id]) return false; p.story = questTo(p.story, c.id, c.done === true); return put({ ...p.b, p: lessons(p.story) });
+    case 'story': p.story = c.done === true ? QUESTS.reduce((s, q, i) => q.ch > 0 ? questTo(s, i, true) : s, p.story) : settle({ ...p.story, on: [], done: [], picks: [], track: -1 }); return put({ ...p.b, p: lessons(p.story) });
     case 'places': p.found = LANDMARKS.reduce((m, _, i) => m | 1 << i, 0); p.ways = LANDMARKS.reduce((m, l, i) => l.way ? m | 1 << i : m, 0); return true;
     case 'go': return whole(c.to, 0, LANDMARKS.length - 1) && h.go(c.to);
     case 'heal': full(); p.sta = 100; p.cds = p.cds.map(() => 0); p.ult = 0; p.spring = 0; return true;

@@ -75,3 +75,7 @@ export const canTake = (s: Story, id: number, board: number, day: number) => boa
 export const dropped = (s: Story, id: number): Story => settle({ ...s, on: s.on.filter(l => l[0] !== id) });
 /** What became of the song on this hero's island: 0 she sings, 1 she rests, 2 everyone carries it, -1 not decided yet. */
 export const endingOf = (s: Story) => pickOf(s, LAST, 0);
+
+/** Quests whose end gives a tree point: the last of every chapter, and the way through the Ringworks. */
+export const LESSONS = [4, 8, 12, 16, 20, 42] as const;
+export const lessons = (s: Story) => LESSONS.reduce((n, q) => n + (s.done.includes(q) ? 1 : 0), 0);

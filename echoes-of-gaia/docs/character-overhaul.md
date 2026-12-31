@@ -76,7 +76,7 @@ Heroes only. The prototype was approved on 31 December 2026 and is now what the 
 
 ## Phase 3, no classes: built, 0.22.0
 
-On the branch only, not deployed. The one unified tree (phase 4), reset prices and the final balance (phase 8) are not part of it.
+On the branch only, not deployed. The one unified tree and reset prices came with phase 4 (below), which replaces what this section says about the six parts of the tree.
 
 **What a hero is now.** Everyone starts as an adventurer with the same attributes: 7 each, +0.75 a level. The tree and gear make the difference. Creation asks for a look and which of three plain weapons comes to hand first: sword, staff or bow.
 
@@ -95,3 +95,28 @@ On the branch only, not deployed. The one unified tree (phase 4), reset prices a
 **Heroes from before (save 11 to 12, protocol 14 to 15).** The class becomes a style known without a point. Level, tree nodes, magic, mastery, gear, companions, mounts, quests and discoveries stay. The plain weapons of a class become real common items, so they are not lost when put away. Verdant magic is awake for everyone. The last save of the old version stays aside: `wildreach-solo-v11` (with `-1` to `-5` for further heroes) on the device, `hero-v11` in the co-op server's storage. An old page gets the reload notice in co-op.
 
 **Tests.** `tests/characters.test.ts` (equal attributes, styles, keystones, every weapon in every hand, version 11 heroes of all six classes at four levels), `tests/migrate.test.ts` (the save set aside, hollows for anyone), browser parts `skills`, `looks`, `trip`, `admin`.
+
+## Phase 4, one skill tree: built, 0.23.0
+
+On the branch only, not deployed. Moving the parry, glide, slide, back step and brace to the branches of the proposal is phase 6; until then each style is learned as one piece.
+
+**One web instead of six parts.** 250 nodes instead of 486: 42 steps on the paths (attributes), 102 small nodes, 87 notables, 13 keystones and 6 fighting styles. Everyone starts in the middle. `src/sim/tree.ts` holds it as data (`PLANS`, `BRIDGES`) and lays it out; `REGIONS` names the parts.
+
+- Six branches: Magic, Might, Agility, Finesse, Survival, Defense. In this order around the middle, so that natural partners are neighbours.
+- Six mixed regions between them: Spellblade, Berserker, Assassin, Beast Hunter, Druid, Paladin. Each is reached from both branches beside it.
+- Each of the 21 weapons has a corner of its own: a drill, a tempo node and two notables. Axe, pistol and rifle had none before.
+- What was in several trees is there once. The 18 links between pairs of weapons became 6 between ways of fighting (strike, magic, shot), so they work with any weapons.
+- New: Red Weather (more damage below half health), Same Prey (more to what your companion hit), First of the Pack (keystone: a much stronger companion), and nodes for companions, taming, riding and finds.
+- Every style is 2 points from the middle, every keystone 9. No node is further than 9.
+
+**Points.** 49 from levels, and 6 from the story: the end of chapters 1 to 5 and of the Ringworks. `Build.p` holds the six and is always counted again from the journal. 55 points are 22% of the tree. Two keystones at most.
+
+**Taking points back.** At a waystone. All at once: free below level 10, free once after that (`Build.r`), then 5 scraps a level. One node: free below level 10, then a fifth of the level in scraps. Free in practice and with the editor's "no limits".
+
+**Balance.** Against 0.22.0, with trees grown for one weapon and gear of the same level: damage 103%, 97% and 104% on average at levels 10, 25 and 50, health 98%, 102% and 114%. The spread between weapons is narrower. Axe, pistol and rifle gain most. Gambler's Edge had become the only sensible choice for everything that shoots, so it was made weaker. The Ringworks boss: 52 of 54 bot fights won (51 before). The final balance is phase 8.
+
+**Heroes from before (save 12 to 13, protocol 15 to 16).** All tree points come back, the free fresh start is kept for later, and chapters already finished give their points at once. An old class stays known without a point. A style learned with a point in 0.22.0 is learned again. Everything else stays. The last old save stays aside: `wildreach-solo-v12` on the device, `hero-v12` on the co-op server.
+
+**The page.** The whole web in one view: drag, pinch, wheel, arrow keys, gamepad. Arrows step from region to region, one tap on the name shows everything, a tap from there goes closer. Search and "show what helps this weapon" cover the whole tree.
+
+**Tests.** `tests/characters.test.ts` (one web, no crossing lines, no node twice, every weapon and style, hybrids in reach, points from the story, prices, heroes from versions 11 and 12), `tests/moves.test.ts` (links), browser parts `hero`, `skills`, `admin`.
