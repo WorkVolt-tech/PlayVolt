@@ -1,14 +1,16 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { play } from '../sound/sfx.js';
 import { MODES } from '../game/constants.js';
 import { Peg } from '../components/Peg.jsx';
-import { addFriendByCode, addFriendByUsername, friendLink, isOnline, myFriendCode, myFriends, respondFriend } from './friends.js';
+import { addFriendByCode, addFriendByUsername, friendLink, isOnline, myFriendCode, respondFriend } from './friends.js';
+import { useFriendList } from './useFriendList.js';
 
 // The shared PlayVolt friends list: add by username, answer requests and see who is online.
 // onChallenge(friend, mode): create a room in that mode and invite the friend into it.
 export function FriendsScreen({ account, notify, onBack, onSignIn, onChallenge, startCode = '' }) {
   const [challenging, setChallenging] = useState(null);
-  const [list, setList] = useState(null);
+  const accountId = account.user?.id;
+  const { rows: list, error: listError, reload } = useFriendList(accountId);
   const [code, setCode] = useState('');
   const [add, setAdd] = useState('');
   const [linkedCode, setLinkedCode] = useState(startCode);
@@ -16,13 +18,14 @@ export function FriendsScreen({ account, notify, onBack, onSignIn, onChallenge, 
   const [busy, setBusy] = useState(false);
   const [reply, setReply] = useState(null);
 
-  const load = useCallback(async () => {
-    try {
-      const [rows, mine] = await Promise.all([myFriends(), myFriendCode()]);
-      setList(rows || []); setCode(mine || '');
-    } catch (e) { notify(e.message); setList([]); }
-  }, [notify]);
-  useEffect(() => { if (account.signedIn) void load(); }, [account.signedIn, load]);
+  useEffect(() => {
+    setCode('');
+    setChallenging(null);
+    if (!accountId) return undefined;
+    let active = true;
+    myFriendCode().then(mine => { if (active) setCode(mine || ''); }).catch(() => {});
+    return () => { active = false; };
+  }, [accountId]);
 
   async function submit(e, fromLink = false) {
     e?.preventDefault();
@@ -32,13 +35,13 @@ export function FriendsScreen({ account, notify, onBack, onSignIn, onChallenge, 
     try {
       const r = await (fromLink ? addFriendByCode(c) : addFriendByUsername(c));
       setReply(r); play(r.ok ? 'confirm-unlock' : 'invalid-thunk');
-      if (r.ok) { if (fromLink) setLinkedCode(''); else setAdd(''); void load(); }
+      if (r.ok) { if (fromLink) setLinkedCode(''); else setAdd(''); void reload(); }
     } catch (err) { setReply({ ok: false, message: err.message }); }
     finally { setBusy(false); }
   }
   async function answer(f, accept) {
     play(accept ? 'confirm-unlock' : 'swipe');
-    try { await respondFriend(f.id, accept); notify(accept ? `You’re now friends with ${f.nickname}!` : 'Request declined.'); void load(); }
+    try { await respondFriend(f.id, accept); notify(accept ? `You’re now friends with ${f.nickname}!` : 'Request declined.'); void reload(); }
     catch (e) { notify(e.message); }
   }
   async function share() {
@@ -99,9 +102,10 @@ export function FriendsScreen({ account, notify, onBack, onSignIn, onChallenge, 
     </div>}
 
     <div className="surface">
-      <div className="panel-title"><h2>MY FRIENDS</h2><span>{friends.length}</span></div>
-      {!list && <p className="field-help">Loading…</p>}
-      {list && !friends.length && <p className="field-help">No friends yet. Share your friend link, or add someone’s username above.</p>}
+      <div className="panel-title"><h2>MY FRIENDS</h2><button type="button" className="outline-btn small-btn" onClick={() => void reload()}>Refresh</button></div>
+      {listError && <p className="tv-pair-error" role="alert">{listError}</p>}
+      {!list && !listError && <p className="field-help">Loading…</p>}
+      {list && !listError && !friends.length && <p className="field-help">No friends yet. Share your friend link, or add someone’s username above.</p>}
       {friends.map((f) => <div className="friend-row" key={f.user_id}>
         <span className="friend-avatar">{f.nickname?.[0]?.toUpperCase() || '?'}</span>
         <strong>{f.nickname}</strong>

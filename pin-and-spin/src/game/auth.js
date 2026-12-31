@@ -1,8 +1,8 @@
 // Shared PlayVolt accounts (the same Supabase Auth users and profiles as Dekabess).
 // The anon key is the public browser key; game data stays behind the Edge Function.
 // The Supabase library is loaded on demand so the home screen stays light.
-const SUPABASE_URL = 'https://eybzbtyfafmqbkulyvog.supabase.co';
-const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5YnpidHlmYWZtcWJrdWx5dm9nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MjE0MDksImV4cCI6MjA5MDM5NzQwOX0.65mO6dICDWAlS4nh0gBs7tSNobuNMNo103YY0Ylccq8';
+export const SUPABASE_URL = 'https://eybzbtyfafmqbkulyvog.supabase.co';
+export const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImV5YnpidHlmYWZtcWJrdWx5dm9nIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ4MjE0MDksImV4cCI6MjA5MDM5NzQwOX0.65mO6dICDWAlS4nh0gBs7tSNobuNMNo103YY0Ylccq8';
 const STORAGE_KEY = 'sb-eybzbtyfafmqbkulyvog-auth-token';
 
 let clientPromise = null;
