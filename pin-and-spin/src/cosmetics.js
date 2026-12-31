@@ -10,6 +10,9 @@ export const ACCENTS = [
   { id: 'ice', name: 'Ice', hex: '#a5edff', trophy: 'world_3' },
   { id: 'gold', name: 'Gold', hex: '#ffe181', trophy: 'wins_10' },
   { id: 'orchid', name: 'Orchid', hex: '#e9a7ff', trophy: 'world_4' },
+  { id: 'laser-crimson', name: 'Laser Crimson', hex: '#ff4664', flare: '#ff7045', trophy: 'duel_five' },
+  { id: 'chrome-pearl', name: 'Chrome Pearl', hex: '#e9edf8', flare: '#a6b4e2', trophy: 'rally_five' },
+  { id: 'plasma-mint', name: 'Plasma Mint', hex: '#70ffc1', flare: '#00bf8a', trophy: 'relay_five' },
 ];
 
 export const AVATARS = [
@@ -39,6 +42,9 @@ export const BOARDS = [
   { id: 'obsidian-arena', name: 'Obsidian Arena', trophy: 'duel_first' },
   { id: 'overdrive', name: 'Overdrive', trophy: 'rally_first' },
   { id: 'night-circuit', name: 'Night Circuit', trophy: 'relay_first' },
+  { id: 'magma-core', name: 'Magma Core', trophy: 'duel_five' },
+  { id: 'aurora-alloy', name: 'Aurora Alloy', trophy: 'rally_five' },
+  { id: 'jade-vault', name: 'Jade Vault', trophy: 'relay_five' },
 ];
 export const PIECES = [
   { id: 'round', name: 'Round', icon: '●' },
@@ -80,5 +86,9 @@ export function normalizeCosmetics(value, seat = 1) {
 
 export function cosmeticStyle(value, seat) {
   const c = normalizeCosmetics(value, seat);
-  return { '--cosmetic-accent': ACCENTS.find((a) => a.id === c.accent).hex };
+  const accent = ACCENTS.find((option) => option.id === c.accent);
+  return {
+    '--cosmetic-accent': accent.hex,
+    ...(accent.flare && { '--cosmetic-flare': accent.flare }),
+  };
 }

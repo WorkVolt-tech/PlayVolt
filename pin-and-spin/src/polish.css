@@ -73,7 +73,7 @@
   border-color:var(--cosmetic-accent)!important;
   background-color:#131425!important;
   background-image:var(--board-pattern),
-    linear-gradient(150deg,color-mix(in srgb,var(--cosmetic-accent) 22%,transparent),transparent 85%)!important;
+    linear-gradient(150deg,color-mix(in srgb,var(--cosmetic-accent) 22%,transparent),color-mix(in srgb,var(--cosmetic-flare,transparent) 38%,transparent) 85%)!important;
 }
 :is(.board-theme-nebula,.board-theme-arcade,.board-theme-waves,.board-theme-gold,.board-theme-prism,.board-theme-crystal){
   border-width:3px!important;
@@ -87,6 +87,18 @@
 .board-theme-obsidian-arena{--board-pattern:repeating-conic-gradient(#ffffff1c 0% 25%,#08091548 25% 50%);background-size:26px 26px,auto!important}
 .board-theme-overdrive{--board-pattern:repeating-linear-gradient(112deg,transparent 0 22px,#ffb16b3c 23px 26px,transparent 27px 31px,#ffb16b22 32px 33px)}
 .board-theme-night-circuit{--board-pattern:radial-gradient(circle at 2px 2px,#83fff37a 0 1.5px,transparent 2px),repeating-linear-gradient(90deg,transparent 0 31px,#63f1eb27 32px 33px),repeating-linear-gradient(0deg,transparent 0 23px,#63f1eb26 24px 25px);background-size:33px 25px,auto,auto,auto!important;background-position:30px 22px,0 0,0 0,0 0!important}
+/* Illustrated materials keep a dark center and pick up the player's frame color. */
+.board-theme-magma-core{--board-art:url('./assets/boards/magma-core.webp');--board-shade:#230a1499}
+.board-theme-aurora-alloy{--board-art:url('./assets/boards/aurora-alloy.webp');--board-shade:#08112e99}
+.board-theme-jade-vault{--board-art:url('./assets/boards/jade-vault.webp');--board-shade:#071a1599}
+:is(.board-theme-magma-core,.board-theme-aurora-alloy,.board-theme-jade-vault){
+  --board-pattern:radial-gradient(ellipse at 50% 48%,var(--board-shade) 0%,transparent 85%),
+    linear-gradient(140deg,color-mix(in srgb,var(--cosmetic-accent) 17%,transparent),transparent 35%,color-mix(in srgb,var(--cosmetic-flare,#090b19) 25%,#090b1955)),
+    var(--board-art);
+  border-width:3px!important;
+  background-size:cover,cover,100% 100%,auto!important;
+  background-position:center!important;
+}
 .mini-card.turn,.tvb-lane.turn,.lane.turn{box-shadow:0 0 18px color-mix(in srgb,var(--cosmetic-accent) 42%,transparent)!important}
 .style-room-button{display:block;width:100%;border:1px solid #9965d1;border-radius:12px;background:#241836;color:#edd9ff;padding:10px 12px;margin:0 0 12px;font-weight:700;min-height:42px}
 .style-room-button:hover,.style-room-button:focus-visible{border-color:#d8afff;background:#34224a}

@@ -18,7 +18,7 @@ test('Mode trophies count only qualifying results and enforce all cosmetic locks
   const rewards = Object.entries(GROUPS).flatMap(([group, options]) => options
     .filter(item => /^(duel|rally|relay)_(first|five)$/.test(item.trophy))
     .map(item => ({ group, ...item })));
-  assert.equal(rewards.length, 12);
+  assert.equal(rewards.length, 18);
   for (const item of rewards) {
     assert.ok(byCode[item.trophy]?.reward);
     await rejects(cosmetics({ [item.group]: item.id }), /trophy first/);
@@ -62,4 +62,6 @@ test('Mode trophies count only qualifying results and enforce all cosmetic locks
   assert.equal((await earned(friend)).duel_first, undefined);
   await db.exec(await readFile(new URL('../../backend/migrations/026_mode_rewards.sql', import.meta.url), 'utf8'));
   assert.deepEqual(await earned(), badges);
+  await db.exec(await readFile(new URL('../../backend/migrations/041_premium_board_finishes.sql', import.meta.url), 'utf8'));
+  assert.equal((await cosmetics({ board: 'magma-core', accent: 'chrome-pearl' })).board, 'magma-core');
 });
