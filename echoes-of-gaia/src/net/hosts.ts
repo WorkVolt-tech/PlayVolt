@@ -24,7 +24,7 @@ export class OnlineHost implements Host {
   readonly world = new World(WORLD_SEED); readonly net: Prediction; readonly code: string; readonly practice = false; readonly fleeting: boolean; private visit?: number; status: Status = 'connecting'; onStatus: (s: Status) => void = () => {};
   readonly editor = false; allowEditor() {} undoable() { return 0; }
   private ws: WebSocket | null = null; private token = ''; private tries = 0; private closed = false; private timer = 0; private pulse = 0; private heard = performance.now(); private url: string; private name: string; private onSeat: (token: string) => void;
-  /** token: our hero's key, if we have one. onSeat: called with the key whenever the server confirms our seat. visit: class of a ready-made hero, in a room made for a visit. */
+  /** token: our hero's key, if we have one. onSeat: called with the key whenever the server confirms our seat. visit: 0 to come as the ready-made adventurer, in a room made for a visit. */
   constructor(server: string, code: string, name: string, token: string, onSeat: (token: string) => void, visit?: number) {
     this.visit = visit; this.fleeting = visit !== undefined;
     this.token = token; this.onSeat = onSeat;

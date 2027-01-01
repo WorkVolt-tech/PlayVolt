@@ -1,4 +1,4 @@
-// Ready-made heroes: one of the six old schools, a weapon, and a tree grown towards it the way a player would. For trying one part of the game, and for the balance checks.
+// Ready-made heroes: one of the six old schools, a weapon, and a tree grown towards it the way a player would. For the balance checks only: nobody plays these.
 import { STYLES } from './styles.ts'; import { oldLook } from './looks.ts'; import { TREE, along, canTake, keysFull, ways } from './tree.ts'; import { grow, growing, newBuild, openOf, wear, type Build } from './progress.ts'; import { baseOfWeapon, make, socketsMost, type Item } from './items.ts'; import { WEAPONS } from './weapons.ts';
 /** Mastery a player has with their main weapon at a level. */
 export const masteryAt = (lv: number) => Math.min(30, 1 + Math.floor(lv * 0.6));

@@ -81,7 +81,7 @@ export const FOUND = { full: 'Your bag is full', fullSub: (n: number) => `It hol
 export const SPOT = { forge: 'Forge', chest: 'Chest', stable: 'Stable' } as const, SPOT_LONG = { forge: 'Use the forge', chest: 'Open your chest', stable: 'Visit the stable' } as const;
 /** The Ringworks, and whatever lies under other places later. */
 export const DELVE = {
-  look: 'New: look at the Ringworks', pick: 'Choose a ready-made level 16 hero. They stand beside the hatch with the key, and with 16 skill points left to spend. Nothing from this visit is saved.', alone: 'Alone', friends: 'With friends', company: 'Who is coming', opens: 'Choosing a hero opens a room. Share its code from the menu, under Room.', guest: (code: string) => `Room ${code} is a visit to the Ringworks. Choose your hero to join.`, back: (code: string) => `Return to your visit in room ${code}`, visit: 'This is a visit with a ready-made hero. Nothing here is saved, and your own journey is untouched.', pickLabel: 'Ready-made heroes',
+  look: 'New: look at the Ringworks', pick: 'You are a level 16 adventurer beside the hatch, with the key. Every weapon is in your bag and all your skill points are unspent, so build whatever you like. Nothing from this visit is saved.', alone: 'Alone', friends: 'With friends', company: 'Who is coming', opens: 'This opens a room where everyone is a level 16 adventurer. Share its code from the menu, under Room.', guest: (code: string) => `Room ${code} is a visit to the Ringworks. Everyone is a level 16 adventurer with every weapon, and builds their own way.`, back: (code: string) => `Return to your visit in room ${code}`, visit: 'This is a visit with a ready-made hero. Nothing here is saved, and your own journey is untouched.', enter: 'Go to the hatch',
   use: { hatch: ['Go down', 'Climb down into the Ringworks'], stair: ['Climb out', 'Climb up to Hearthhome'], lift: ['Ride up', 'Ride the chains up to Hearthhome'], lever: ['Pull', 'Pull the lever'], coffer: ['Open', 'Open the chest'], lamp: ['Rest', 'Rest at the lamp'] } as const,
   shut: ['The hatch is locked', 'Oda in Hearthhome has the key. Finish the main story first, then talk about the ring that hums'] as const, kept: 'Guarded',
   levers: [['The bellows breathe', 'One of two locks on the Ring Hall'], ['The trough runs', 'One of two locks on the Ring Hall'], ['The slag drains', 'One of two locks on the Proving Hall'], ['The loft wakes', 'One of two locks on the Proving Hall'], ['A short way back', 'The stair and the Ring Hall are now joined']] as const, both: 'The gate to the next hall is open',
@@ -128,7 +128,7 @@ export const STATUS: Partial<Record<Status, [title: string, detail: string]>> = 
   old: ['There is a newer version', 'Reload the page to keep playing with your friends.'],
   behind: ['The co-op server is being updated', 'Your hero is safe. Try again in a minute or two. Solo play works in the meantime.'],
   newer: ['The co-op server is being updated', 'Your hero was last played in a newer version than this server runs, so it is left exactly as it is. Try again in a few minutes.'],
-  visit: ['A visit to the Ringworks', 'Everyone in this room plays a ready-made hero. Go back and join with the code to choose yours.'],
+  visit: ['A visit to the Ringworks', 'Everyone in this room plays a ready-made hero. Go back and join with the code.'],
 };
 /** What differs in a visit, where no hero is kept. */
 export const TRIP_STATUS: Partial<Record<Status, [title: string, detail: string]>> = {

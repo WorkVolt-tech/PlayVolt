@@ -39,7 +39,7 @@ Rules that keep this healthy:
 - Balance: `node scripts/balance.ts builds <level>`, `elders <0-3>` or `best <level> [plain]`. Cost of a frame, start and memory of a test build: `node scripts/perf.ts <folder> [slow-down]`.
 - `node scripts/shots.ts [places|weather|fight|warn|party|tricky]` takes pictures for looking at by eye. `node scripts/shots-skills.ts [spells|charged|ults|moves|secret|menus]` does the same for every spell, charged attack, ultimate and class move, and for a secret hollow, `node scripts/shots-coop.ts [s m l d]` for the co-op screens, `node scripts/shots-hero.ts [width]` for creation, tree and hero pages, `node scripts/shots-gear.ts [width...]` for the gear pages, `node scripts/shots-beasts.ts [width...]` for kindred and companions, `node scripts/shots-mounts.ts [width...]` for wild animals and riding, and `node scripts/shots-facing.ts [weapon]` for the eight facings.
 
-`VITE_WILDREACH_TRIAL=1` adds ready-made heroes for looking at the dungeon. For previews only.
+`VITE_WILDREACH_TRIAL=1` adds a visit to the dungeon with a ready-made adventurer. For previews only.
 
 
 `VITE_WILDREACH_OPEN_EDITOR=1` opens the Admin page without a login and `VITE_WILDREACH_NO_LOGIN=1` says the login cannot be reached. Both are for the owner's private single-file preview only, never for a build that testers or players get.

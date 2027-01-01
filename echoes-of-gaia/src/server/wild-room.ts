@@ -61,7 +61,7 @@ export class WildRoom {
     const back = () => { const live = room!.seatByToken(key); if (live >= 0) this.dismiss(live, 'replaced', true); return room!.gone.has(key) ? room!.join(name, send, { resume: key }) : null; };
     const own = key && back(); if (own) return own;
     if (!this.visit && visit >= 0) return 'missing';                           // the visit is over and its code went to another room
-    if (this.visit) { if (visit < 0) return 'visit'; const seat = room.join(name, send, { token: mint(), ready: visit }); if (seat) void this.persist(); return seat ?? 'full'; }
+    if (this.visit) { if (visit < 0) return 'visit'; const seat = room.join(name, send, { token: mint(), ready: true }); if (seat) void this.persist(); return seat ?? 'full'; }
     if (room.full(this.coming.size) || this.coming.has(key)) return 'full';
     const token = key || mint(); this.coming.add(token);
     try {

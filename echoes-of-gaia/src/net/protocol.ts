@@ -25,7 +25,7 @@ export interface Snap { t: 's'; tick: number; ack: number; clock: number; me: Me
 export type Command = { c: 'travel'; to: number } | { c: 'recall' } | { c: 'meet'; to: number } | Change;
 export type InputRow = [seq: number, mx: number, my: number, btn: number];
 /** Client to server. */
-export type Up = { t: 'join'; v: number; name: string; /** Our hero's key, from an earlier seat. */ token?: string; /** Class of the ready-made hero to play, in a room made for a visit. */ visit?: number } | { t: 'i'; b: InputRow[]; /** Tick of the world on screen, so the server can judge hits by it. */ v: number } | { t: 'cmd'; cmd: Command } | { t: 'leave' };
+export type Up = { t: 'join'; v: number; name: string; /** Our hero's key, from an earlier seat. */ token?: string; /** Comes as the adventurer made ready for a visit. Always 0: it was once a choice of six. */ visit?: number } | { t: 'i'; b: InputRow[]; /** Tick of the world on screen, so the server can judge hits by it. */ v: number } | { t: 'cmd'; cmd: Command } | { t: 'leave' };
 /** Why the server let us go for good. */
 export type Gone = 'full' | 'missing' | 'replaced' | 'idle' | 'old' | /** Saved by a newer build than this server runs, so it stays untouched. */ 'newer' | /** This room is for ready-made heroes: choose one first. */ 'visit';
 /** Server to client. */

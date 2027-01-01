@@ -34,7 +34,7 @@ export const COMBOS: readonly Combo[] = [
   { name: 'Held Breath', text: 'Each hit you block makes your next attack 35% stronger, up to three times', flow: [3, 480] },
 ];
 export const specialOf = (k: number): Special | null => MOVES[k]?.id ?? null;
-/** The six classes of before. Move and combo number i were theirs. They live on without a name, in saves from that time and as six ready-made heroes. */
+/** The six classes of before. Move and combo number i were theirs. They live on without a name, in saves from that time and as test heroes in ready.ts. */
 export interface Style { /** Its element. */ el: number; /** The weapons it knew best, by index: one that strikes, one of magic, one that shoots. */ weapons: [number, number, number] }
 export const STYLES: readonly Style[] = [
   { el: 0, weapons: [0, 9, 10] }, { el: 1, weapons: [5, 8, 15] }, { el: 0, weapons: [1, 18, 4] },
