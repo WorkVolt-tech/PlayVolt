@@ -30,6 +30,15 @@ export class Effects {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(id); g.setDrawRange(0, 0);
     const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true })); m.position.set(x, y + 0.62, z); m.frustumCulled = false; this.scene.add(m); this.arcs.push({ m, t: 0, n });
   }
+  /** Flexible leather lash, with a wave running from wrist to tip rather than a rigid limb. */
+  lash(id: number, x: number, y: number, z: number, a: number, reach: number, phase: number, reverse: boolean, spin: boolean, color: string) {
+    let q = this.lashes.get(id);
+    if (!q) { const g = new THREE.BufferGeometry(), n = 18, ix: number[] = []; g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n + 1) * 6), 3)); for (let i = 0; i < n; i++) ix.push(i*2, i*2+1, i*2+2, i*2+1, i*2+3, i*2+2); g.setIndex(ix); const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthWrite: false, transparent: true })); m.frustumCulled = false; this.scene.add(m); q = { m, seen: true }; this.lashes.set(id, q); }
+    const { m } = q; q.seen = true; m.visible = true; m.material.color.set(color); m.material.opacity = 0.95;
+    const p = m.geometry.getAttribute('position'), dir = reverse ? -1 : 1, n = 18, extend = spin ? 1 : Math.max(0.22, Math.sin(Math.PI * phase) ** 0.7), sweep = spin ? phase * Math.PI * 6 : dir * (phase - 0.5) * 3.5;
+    for (let i = 0; i <= n; i++) { const u = i/n, theta = a + sweep + dir * (1-u) * Math.sin(u*5.5-phase*5.5) * 1.5, d = 0.45 + reach * extend * u, h = y + 0.82 + (spin ? 0.25 : 0.40) * Math.sin(u*Math.PI), w = 0.065*(1-0.72*u); for (const k of [0,1]) { const side = k ? w : -w; p.setXYZ(i*2+k, x+Math.cos(theta)*d-Math.sin(theta)*side, h+side, z+Math.sin(theta)*d+Math.cos(theta)*side); } } p.needsUpdate = true;
+  }
+  private lashes = new Map<number, { m: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; seen: boolean }>();
   /** One glowing speck left behind by something in flight, or rising from something on fire. */
   ember(x: number, y: number, z: number, color: string, size = 0.11, rise = 0.3) { this.add({ p: new THREE.Vector3(x + (Math.random() - 0.5) * 0.2, y + (Math.random() - 0.5) * 0.2, z), v: new THREE.Vector3((Math.random() - 0.5) * 0.5, rise, (Math.random() - 0.5) * 0.5), t: 0.32, life: 0.32, c: new THREE.Color(color).multiplyScalar(1.7), size, fall: -rise, drag: 0 }); }
   private add(b: Bit) { this.bits.push(b); if (this.bits.length > MAX) this.bits.shift(); }
@@ -45,6 +54,7 @@ export class Effects {
   /** Small stars circling a dazed head. */
   stars(x: number, y: number, z: number, now: number) { const a = now * 7; this.add({ p: new THREE.Vector3(x + Math.cos(a) * 0.5, y, z + Math.sin(a) * 0.3), v: new THREE.Vector3(-Math.sin(a) * 1.5, 0.2, Math.cos(a)), t: 0.4, life: 0.4, c: new THREE.Color('#ffe27a').multiplyScalar(1.8), size: 0.13, fall: 0, drag: 0 }); }
   update(dt: number, now: number, focus: THREE.Vector3, night: number, biome: Biome, weather: number, quality: number, chimneys: Iterable<THREE.Vector3>, deep = false) {
+    for (const [id, q] of this.lashes) { if (!q.seen) { this.scene.remove(q.m); q.m.geometry.dispose(); q.m.material.dispose(); this.lashes.delete(id); } else q.seen = false; }
     this.arcs = this.arcs.filter(s => { s.t += dt; const head = Math.min(1, s.t / 0.09), tail = Math.max(0, (s.t - 0.09) / (TRAIL - 0.09)), a = Math.floor(tail * s.n); s.m.geometry.setDrawRange(a * 12, Math.max(0, Math.ceil(head * s.n) - a) * 12); s.m.material.opacity = 1 - tail * 0.5; if (s.t < TRAIL) return true; this.scene.remove(s.m); s.m.geometry.dispose(); s.m.material.dispose(); return false; });
     if (now > this.puffAt) { this.puffAt = now + 0.35; for (const c of chimneys) if (Math.hypot(c.x - focus.x, c.z - focus.z) < 18) this.add({ p: c.clone(), v: new THREE.Vector3(0.35, 0.8, 0), t: 2.4, life: 2.4, c: this.smokeColor, size: 0.26 + Math.random() * 0.16, fall: -0.1, drag: 0.2 }); }
     this.bits = this.bits.filter(b => (b.t -= dt) > 0); this.bits.forEach((b, n) => { b.v.y -= b.fall * dt; if (b.drag) b.v.multiplyScalar(Math.max(0, 1 - b.drag * dt)); b.p.addScaledVector(b.v, dt); const k = b.t / b.life; put(this.dots.geometry, n, b.p.x, b.p.y, b.p.z, b.c, b.size * (b.drag ? Math.sin(Math.min(1, (1 - k) * 1.4 + 0.25) * Math.PI) * 1.2 + 0.15 : 0.4 + k * 0.6)); }); send(this.dots.geometry, this.bits.length);
@@ -56,5 +66,5 @@ export class Effects {
     if (rain) { this.drops.geometry.setDrawRange(0, rain * 2); d.needsUpdate = true; }
   }
   private drift = 0; private sink = 0;
-  dispose() { for (const s of this.arcs) { s.m.geometry.dispose(); s.m.material.dispose(); } for (const p of [this.dots, this.motes, this.drops]) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); } }
+  dispose() { for (const {m} of this.lashes.values()) { m.geometry.dispose(); m.material.dispose(); } this.lashes.clear(); for (const s of this.arcs) { s.m.geometry.dispose(); s.m.material.dispose(); } for (const p of [this.dots, this.motes, this.drops]) { p.geometry.dispose(); (p.material as THREE.Material).dispose(); } }
 }

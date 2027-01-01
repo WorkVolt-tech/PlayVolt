@@ -92,7 +92,11 @@ const twoHand: Arms = (a, k, q, swinging) => {
   if (a === 'idle' || a === 'walk' || a === 'run') { const b: V3 = [-0.74, 0.5, 0.4], h: V3 = [5.6, 4.6 + (q.handR[1] - q.handL[1]) * 0.08, q.handR[2] - 0.6]; return { ...q, handR: h, blade: b, handL: [h[0] + b[0] * 9.5, h[1] + b[1] * 9.5, h[2] + b[2] * 8 - 0.8] }; } return q;
 };
 const ARMS: Record<string, Arms> = {
-  sword: (_, __, q) => q, hammer: heavy, greatsword: heavy, pistol: oneHand, revolver: oneHand, crossbow: twoHand, repeater: twoHand, rifle: twoHand, cannon: twoHand,
+  sword: (_, __, q) => q,
+  trident: (a,k,q,s) => ARMS.spear(a,k,q,s),
+  quarterstaff: (a,k,q,s) => a === 'idle' || a === 'walk' ? upright(q) : a === 'block' ? barred(q) : grip2(q,-6),
+  warshield: (a,k,q,s) => { if (s || a === 'charge' || a === 'spin') { const e = a === 'charge' ? -0.45 : [-0.4,-0.5,0.8,1,0.65,0.2,0.1,0][k]; return {...punch(e), handR:[3.5,5+e*7,15.8],blade:[0,1,0],handL:[-6.3,4,15]}; } return {...q,handR:[5.5,7,15.5],blade:[0,1,0],guard:0}; },
+ hammer: heavy, greatsword: heavy, pistol: oneHand, revolver: oneHand, crossbow: twoHand, repeater: twoHand, rifle: twoHand, cannon: twoHand,
   axe: (a, k, q, s) => a === 'spin' ? grip2(q, -3) : a === 'charge' ? grip2(q, -4) : heavy(a, k, q, s),
   spear: (a, k, q, s) => {
     if (s) return thrust([-0.35, -0.5, 0.5, 1, 0.9, 0.45, 0.1][k] * (a === 'swing2' ? 1.25 : 1), a === 'swing1' ? 2 : 0); if (a === 'charge') return thrust(-0.7 - (k === 3 ? 0.06 : 0), 2); if (a === 'spin') return thrust([-0.8, -0.8, 1.1, 1.15, 1.1, 0.4, 0.4, 0.4][k], 2.5);
@@ -123,12 +127,17 @@ const ARMS: Record<string, Arms> = {
     if (a === 'idle' || a === 'walk') { const b = q.handR[2] - 13; return { ...q, handR: [6.4, 4.4 + q.handR[1] * 0.4, 14.5 + b], handL: [-6.4, 5 + q.handL[1] * 0.4, 14.5 + b], blade: [-0.15, 0.85, 0.5], bladeL: [0.15, 0.85, 0.5] }; } return a === 'cast' ? { ...q, blade: [0.1, 0.6, -0.8], bladeL: [0.05, 0.9, 0.4] } : { ...q, blade: [0.12, 0.6, -0.75], bladeL: [-0.12, 0.6, -0.75] };
   },
   whip: (a, k, q, s) => {
-    if (a === 'swing1') { const d = [-150, -135, -40, 12, 30, 80][k]; return { ...q, lash: k > 4 ? COIL : line(d, [15, 19, 25, 23, 19, 12][k], 70, 6, 3) }; }
-    if (a === 'swing2') return { ...q, blade: [0, 0.8, 0.6], lash: line(0, 0, 0, 0).map((_, i): V3 => { const u = (i + 1) / 9; return k < 2 ? [0, -20 * u, 6 * Math.sin(u * 3) - 14 * u * (k + 0.4)] : k === 2 ? [0, 14 * u, 20 * Math.sin(u * 2.4) - 4 * u] : k < 6 ? [0, 20 * u, (k === 3 ? 7 : 2) * Math.sin(u * 3.1) - 6 * u] : COIL[Math.min(i, 7)]; }) };
-    if (s) return { ...q, lash: k > 4 ? COIL : line([165, 140, 45, -8, -30][k], [15, 19, 25, 23, 19][k], -70, 6, 3) };
-    if (a === 'charge') return { ...q, lash: line(170, 18 + (k & 1), -60, 10, 4) };
-    if (a === 'spin') return { ...REST, hip: [0, 0, 11], lean: 0.02, handR: [4, 2, 28], handL: arc(-80, 8, 13), blade: [0, 0.2, 0.96], footR: [4, -1, 1.6], footL: [-4, 1.5, 1.6], trail: 3, lash: line(-k * 45, 27, 150, 9, 0) };
-    return a === 'block' ? { ...barred(q), blade: [-0.9, 0.1, 0.2], lash: [[-4, 0, 0.6], [-8, 0.6, 2], [-13, 1, 4.6]] } : { ...q, blade: [0.15, 0.8, -0.4], lash: a === 'run' ? line(170, 15, 40, 7, 2) : COIL };
+    if (s) {
+      const reverse = a === 'swing1', overhead = a === 'swing2', n = overhead ? 7 : 6, phase = k / (n - 1);
+      const dir = reverse ? -1 : 1, bend = [-150,-118,12,0,42,125,155][k] * dir;
+      const extent = [20,23,27,28,25,19,14][k] * (overhead ? 1.07 : 1);
+      const lash = Array.from({length: 14}, (_,i): V3 => { const u=(i+1)/14, theta=(bend+dir*(1-u)*85*Math.sin(phase*Math.PI)-dir*42*Math.sin(u*Math.PI)*(1-phase))*Math.PI/180; return [Math.sin(theta)*extent*u,Math.cos(theta)*extent*u,overhead ? Math.sin(u*Math.PI)*19*(1-phase)-3*u : Math.sin(u*Math.PI)*4-8*u]; });
+      const out = k === 2 || k === 3;
+      return {...q,hip:[0,out?1.2:0,11.35],handR:[reverse?-3:6,out?10:2,overhead&&k<2?22:16.5],handL:[-6.5,1.6,15.2],blade:[Math.sin(bend*Math.PI/180),Math.cos(bend*Math.PI/180),0.14],lash:k===n-1?COIL:lash};
+    }
+    if (a === 'charge') return {...q,lash:line(150,24+(k&1),90,10,5)};
+    if (a === 'spin') return {...REST,hip:[0,0,11],lean:0.02,handR:[4,2,24],handL:arc(-80,8,13),blade:[0,0.2,0.96],footR:[4,-1,1.6],footL:[-4,1.5,1.6],trail:3,lash:line(-k*45,27,95,9,1)};
+    return a==='block'?{...barred(q),blade:[-0.9,0.1,0.2],lash:COIL}:{...q,blade:[0.15,0.8,-0.4],lash:a==='run'?line(170,22,55,7,2):COIL};
   },
   staff: (a, k, q, s) => {
     if (s) { const e = [0, -0.2, 1, 0.9, 0.5, 0.2, 0.1][k]; return { ...REST, hip: [0, e * 2, 11.4], lean: 0.05 + e * 0.12, twist: 0.35 - e * 0.5, handR: [5, 5 + e * 5, 16 + e], blade: [-0.06, 0.25 + e * 0.6, 0.95 - e * 0.45], handL: [-4, 7 + e * 3, 18], footL: [-3.4, 2.5 + e * 2, 1.6], footR: [3.6, -2.5, 1.6], trail: -e * 2 }; }

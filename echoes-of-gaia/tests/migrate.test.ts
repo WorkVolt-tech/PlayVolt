@@ -10,7 +10,7 @@ test('every hero an older build saved comes over whole', () => {
   assert.deepEqual([...new Set(OLD.map(h => h.v))], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]); assert.deepEqual([...new Set(OLD.filter(h => h.v === 10).map(h => h.cls))].sort(), [0, 1, 2, 3, 4, 5]);
   for (const { v, from, cls, save: s } of OLD) {
     const what = `version ${v} (${from}), class ${cls}, level ${s.b.lv}`, n = readSave(copy(s))!, b = n.b, same = (k: string, a: unknown, z: unknown) => assert.deepEqual(z, a, `${what}: ${k}`); assert.ok(n, what);
-    for (const k of ['lv', 'xp', 't', 's'] as const) same(k, s.b[k], b[k]); same('mastery', s.b.m, b.m.slice(0, s.b.m.length)); same('progress', s.b.mx, b.mx.slice(0, s.b.mx.length)); s.b.e.forEach((e: number, i: number) => assert.ok(b.e[i] >= e, what + ': echoes'));
+    for (const k of ['lv', 'xp', 's'] as const) same(k, s.b[k], b[k]); same('skills', s.b.t, b.t.slice(0, s.b.t.length)); assert.ok(b.t.slice(s.b.t.length).every(r => r === 0)); same('mastery', s.b.m, b.m.slice(0, s.b.m.length)); same('progress', s.b.mx, b.mx.slice(0, s.b.mx.length)); s.b.e.forEach((e: number, i: number) => assert.ok(b.e[i] >= e, what + ': echoes'));
     for (const k of ['found', 'ways', 'home', 'hp', 'arm', 'clock', 'x', 'y']) same(k, s[k], (n as any)[k]);
     if (v >= 5) same('weapons carried', s.b.w, b.w);
     if (v >= 6) { for (const k of ['bag', 'box', 'nid']) same(k, k === 'nid' ? Math.max(s.nid, n.nid) : s[k], (n as any)[k]); same('materials', s.mats, n.mats.map((q, i) => v < 7 && i === CHARM0 ? s.mats[i] ?? 0 : q).slice(0, s.mats.length)); s.b.g.forEach((q: unknown, i: number) => q && same('worn ' + i, q, b.g[i])); same('hidden headgear', s.b.h, b.h); }

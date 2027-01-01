@@ -1,7 +1,7 @@
-// What points can be spent on, in pages that are laid out and shown apart: the six attributes around the adventurer, the magic of the four elements,
+// What points can be spent on, in pages that are laid out and shown apart: the six attributes around the adventurer, the magic of the eight elements,
 // and twelve classes, each a tree of its own. Every class begins with the adventurer and is as near as any other; no attribute and no magic leads into
 // one, and none leads anywhere else. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
-import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
+import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS, elementTurn } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
 /** Numbers a node adds. Shares are written as fractions: 0.08 is 8%. w, p, c and x with a weapon's index: damage, speed and critical chance with it, and damage after the defensive move. e with an element's index: its damage. */
 export type Fx = Record<string, number>;
 /** Effects that change a rule instead of a number. deft and deep improve one move or one combo, each in its own way. */
@@ -71,7 +71,7 @@ const PLANS: readonly Branch[] = [
   { way: [1, 1, 3, 1, 3], moves: [[2, { name: 'Warm Air', fx: { dodge: -0.08 }, text: 'Gliding uses half as much stamina' }], [4, { name: 'Loose Laces', fx: { dodge: -0.05 }, text: 'Creatures you slide through are also slowed for 3 seconds, and dazed sooner' }]], combo: [2, { name: 'Rhythm of the Air', fx: { dmg: 0.04 }, text: 'Going from ground to air, or back, brings your spells back half a second sooner' }], gift: [4, { name: 'Light Feet', fx: { dodge: -0.25 } }],
     near: lot({ name: 'Leaf on the Wind', fx: { dodge: -0.15, run: 0.04, sta: 0.1 }, text: 'Hard to catch, harder to corner' }, small('Loose limbs', { sta: 0.1, pace: 0.03 }), small('Quick feet', { dodge: -0.1, dmg: 0.03 })),
     corners: [arm('knives', carry('Duskfang', 'knives', 3, DRINKS), lift('knives', 'From Below')), arm('pistol', carry('Powder Burn', 'pistol', 1, BURNS), lift('pistol', 'Quick Answer')),
-      arm('gauntlets', { name: 'Flurry', rule: 'flurry', text: 'Every punch that lands brings your spells back 0.15 seconds sooner' }, lift('gauntlets', 'Hand of the Forge', 1, 'After your defensive move, flame gauntlet hits also set creatures alight')), arm('whip', { name: 'Long Coils', rule: 'coils', text: 'Finishing blows with the vine whip drag creatures towards you' }, lift('whip', 'Trip Vine', 0, 'After your defensive move, vine whip hits also hold creatures briefly'))],
+      arm('gauntlets', { name: 'Flurry', rule: 'flurry', text: 'Every punch that lands brings your spells back 0.15 seconds sooner' }, lift('gauntlets', 'Hand of the Forge', 1, 'After your defensive move, gauntlet hits also set creatures alight')), arm('whip', { name: 'Long Coils', rule: 'coils', text: 'Finishing blows with the whip drag creatures towards you' }, lift('whip', 'Coil Snare', 0, 'After your defensive move, whip hits also hold creatures briefly'))],
     far: lot({ name: 'Out of Reach', fx: { pace: 0.08, run: 0.03, sta: 0.1 }, text: 'Always one step to the left of trouble' }, small('Light touch', { pace: 0.05 }), small('Lighter coat', { dodge: -0.08, dmg: 0.04 })),
     keys: [{ name: 'Ghost Step', rule: 'ghost', text: 'Nothing can touch you for as long as you are in the air. Blocking costs twice the stamina' }, { name: 'Swarm of Cuts', rule: 'swarm', fx: { pace: 0.18, dmg: -0.15 }, text: 'More, sooner, smaller: your attacks can become quicker than anything else allows' }] },
   { way: [1, 3, 1, 3, 1], moves: [[3, { name: 'Shattered Glass', text: 'Your image bursts when it fades, with the element of your last spell' }]], combo: [4, { name: 'Encore', fx: { cdm: 0.1 }, text: 'While Patter is at its height, hits are critical 12% more often' }], gift: [2, { name: 'Long Eye', fx: { fly: 0.2 } }],
@@ -88,7 +88,7 @@ const PLANS: readonly Branch[] = [
     keys: [{ name: 'Shared Flame', rule: 'shared', fx: { heal: 0.4, dmg: -0.08 }, text: 'Healing you receive also reaches friends within 6 tiles' }, { name: 'First of the Pack', rule: 'pack', fx: { pet: 0.8, pdf: -0.4, dmg: -0.15 }, text: 'Your companion leads and you follow' }] },
   { way: [4, 0, 4, 2, 4], moves: [[1, { name: 'Furnace Door', fx: { def: 0.04 }, text: 'A parry sets everything close to you alight' }]], combo: [5, { name: 'Slow Exhale', fx: { hp: 0.04 }, text: 'Every hit you block gives back 3% of your health' }], gift: [5, { name: 'Bulwark', fx: { block: -0.3, hurt: -0.05 } }],
     near: lot({ name: 'Unbroken', rule: 'unbroken', fx: { block: -0.15 }, text: 'Parrying is easier: the moment for it lasts longer still' }, small('Braced', { block: -0.1 }), small('Plated', { def: 0.1 })),
-    corners: [arm('sword', { name: 'Ready Guard', rule: 'guard', text: 'Blocking or parrying makes your next sword hit within 1.5 seconds critical' }, lift('sword', 'Up and Under')), arm('bell', { name: 'Double Peal', rule: 'peal', text: 'The finishing toll rings a second time, at 60% of its strength' }, lift('bell', 'Ring of Ice', 2, 'After your defensive move, frost bell hits also slow and chill creatures')),
+    corners: [arm('sword', { name: 'Ready Guard', rule: 'guard', text: 'Blocking or parrying makes your next sword hit within 1.5 seconds critical' }, lift('sword', 'Up and Under')), arm('bell', { name: 'Double Peal', rule: 'peal', text: 'The finishing toll rings a second time, at 60% of its strength' }, lift('bell', 'Resonant Frost', 2, 'After your defensive move, battle bell hits also slow and chill creatures')),
       arm('repeater', carry('Red Barrel', 'repeater', 1, BURNS), lift('repeater', 'Behind the Wall')), lot({ name: 'Standing Stone', rule: 'stone', fx: { hp: 0.05 }, text: 'You take 15% less damage while attacking or charging' }, small('Rough hide', { def: 0.09 }), small('Slow pulse', { hp: 0.05 }))],
     far: lot({ name: 'Winter Stores', fx: { hp: 0.1, def: 0.08 }, text: 'Nothing gets in, nothing runs out' }, small('Deep stores', { hp: 0.05 }), small('Heavy plate', { def: 0.09 })),
     keys: [{ name: 'Rooted Stance', rule: 'rooted', fx: { poi: 0.25, def: 0.15 }, text: 'Hits never interrupt you. You can no longer sprint' }, { name: 'Wardkeeper', rule: 'keeper', text: 'A third of the damage you take is paid from mana while you have any. Mana returns 20% slower' }] },
@@ -159,6 +159,8 @@ const PATHS: readonly Path[] = [
 const STUDIES: readonly Peak[] = [
   { name: 'Green Blood', rule: 'green', fx: { heal: 0.25 }, text: 'Weapon hits on creatures held by roots return 1% of your health' }, { name: 'Kindled Blade', rule: 'kindled', text: 'Weapon hits on burning creatures do 15% more damage' },
   { name: 'Cold Snap', rule: 'snap', text: 'Weapon hits on frozen creatures are always critical' }, { name: 'Hungry Hands', rule: 'hungry', text: 'Critical weapon hits bring your spells back 0.4 seconds sooner' },
+  { name: 'Windswept', fx: { pace: 0.04, run: 0.03 }, text: 'Faster movement and weapon attacks' }, { name: 'Stonebound', fx: { poi: 0.12, def: 0.05 }, text: 'Stronger staggering and defense' },
+  { name: 'Flowing Water', fx: { heal: 0.12, reg: 0.08 }, text: 'Healing and mana recovery' }, { name: 'Light Within', fx: { spl: 0.06, hp: 0.04 }, text: 'Stronger spells and more health' },
 ];
 
 function build(): TreeNode[] {
@@ -175,6 +177,7 @@ function build(): TreeNode[] {
     if ('w' in c) { const w = weaponAt(c.w), n = WEAPONS[w].name; tag = { w }; a = add(spot(0, 0), { kind: 'small', ...small(`${n} drill`, { ['w' + w]: 0.1 }), ...tag }, from); l = add(spot(52, -34), { kind: 'small', ...small(`${n} tempo`, { ['p' + w]: 0.05, ['c' + w]: 0.03 }), ...tag }, a); q = add(spot(48, 44), { kind: 'notable', ...top(c.lift), ...tag }, a); peak = top({ ...c.peak, fx: { ['w' + w]: 0.16, ...c.peak.fx } }); return add(spot(104, 8), { kind: 'notable', ...peak, ...tag }, l, q); }
     if (c.el !== undefined) tag = { el: c.el }; a = add(spot(0, 0), { kind: 'small', ...c.parts[0], ...tag }, from); l = add(spot(56, 12), { kind: 'small', ...c.parts[1], ...tag }, a); return add(spot(112, 0), { kind: 'notable', ...top(c.peak), ...tag }, l);
   };
+  const extra: { at: number; from: number; r: number; side: number; arm: Arm }[] = [];
   const mid = add([0, 0], { kind: 'gate', move: 0, combo: 0, gift: 0, name: 'Adventurer', fx: { mas: 0.25 } });
   PLANS.forEach((q, i) => {
     at = i; turn = REGIONS[i].turn; const a = step(P(500), q.way[0], mid), b = step(P(640), q.way[1], a), c = step(P(815), q.way[2], b), d = step(P(965), q.way[3], c), e = step(P(1155), q.way[4], d);
@@ -182,7 +185,14 @@ function build(): TreeNode[] {
     q.moves.forEach(([k, better], n) => { const g = add(n ? P(551, -96) : P(615, -64), { kind: 'gate', move: k, name: MOVES[k].name }, a); add(n ? P(607, -152) : P(689, -108), { kind: 'notable', of: k, ...top({ ...better, rule: 'deft' }) }, g); });
     if (q.combo) { const [k, better] = q.combo, g = k ? add(P(705, -34), { kind: 'gate', combo: k, name: COMBOS[k].name }, b) : b; add(k ? P(755, -62) : P(715, -52), { kind: 'notable', of: k, ...top({ ...better, rule: 'deep' }) }, g); }
     if (q.gift) add(q.moves.length ? P(889, -48) : P(615, -64), { kind: 'notable', gift: q.gift[0], ...top(q.gift[1]) }, q.moves.length ? c : a);
-    corner(q.near, b, 647, 66); corner(q.corners[0], d, 985, -78); corner(q.corners[1], d, 985, 78); corner(q.corners[2], e, 1180, -96); corner(q.corners[3], e, 1180, 96);
+    corner(q.near, b, 647, 66); corner(q.corners[0], d, 985, -78); corner(q.corners[1], d, 985, 78); // Keep the legacy utility clusters (and their saved IDs), but make room for identical weapon corners.
+    corner(q.corners[2], e, i === 4 ? 1135 : 1180, i === 4 ? -215 : -96);
+    corner(q.corners[3], e, i >= 4 ? 1135 : 1180, i >= 4 ? 215 : 96);
+    if (i === 4) {
+      extra.push({ at: i, from: e, r: 1180, side: -96, arm: arm('trident', { name: 'Hunt’s Reach', fx: { hp: 0.05, pet: 0.06 }, text: 'More health and stronger companion attacks as you master the trident' }, lift('trident', 'Watchful Hunter')) },
+        { at: i, from: e, r: 1180, side: 96, arm: arm('quarterstaff', { name: 'Trail Rhythm', fx: { sta: 0.12, run: 0.025 }, text: 'More stamina and movement speed' }, lift('quarterstaff', 'Trail Sweep')) });
+    }
+    if (i === 5) extra.push({ at: i, from: e, r: 1180, side: 96, arm: arm('warshield', { name: 'Shield Wall', fx: { def: 0.08, block: -0.12 }, text: 'Stronger defense and less stamina spent blocking' }, lift('warshield', 'Counter Bash')) });
     const f = corner(q.far, e, 1240, 0); q.keys.forEach((k, n) => add(P(1410, n ? 58 : -58), { kind: 'key', ...top(k) }, f));
   });
   // The classes: each on a page of its own. It begins with a step that bears its name, and touches nothing but the adventurer.
@@ -193,14 +203,18 @@ function build(): TreeNode[] {
     const e = add(P(1240), { kind: 'notable', ...top(q.deeds[1]) }, d), f = add(P(1310), { kind: 'small', ...q.ends[0] }, e), g = add(P(1365), { kind: 'small', ...q.ends[1] }, f); add(P(1440), { kind: 'feat', ...top(q.power) }, g); left = 0;
   });
   classes(0, 6);
-  // The magic of the four elements lies around the start, each in its own quarter: as near to everyone as anything can be, and a way to nothing but itself.
-  ELEMENTS.forEach((_, el) => {
-    at = -1; turn = 45 + 90 * el; const [s1, last, s2, deep, crown] = SKILLS.flatMap((s, k) => s.el === el ? [k] : []), node = (k: number, p: [number, number], ...to: number[]) => add(p, { kind: SKILLS[k].spell ? 'spell' : 'notable', name: SKILLS[k].name, skill: k, el, max: SKILLS[k].max }, ...to), n = ELEMENTS[el].name;
-    const a = node(s1, P(128, -48), mid), b = node(last, P(205, -112), a), c = node(deep, P(212, -28), a), d = node(s2, P(292, -76), b, c); node(crown, P(375, -40), d);
-    const e = add(P(138, 46), { kind: 'small', ...small(`${n} study`, { ['e' + el]: 0.12 }), el }, mid), f = add(P(212, 74), { kind: 'small', ...small('Easy breath', { cost: -0.06, mp: 10 }), el }, e), peak = STUDIES[el]; add(P(292, 84), { kind: 'notable', ...top(peak), fx: { ['e' + el]: 0.16, ...peak.fx }, el }, f);
-  });
-  // These came later, so they stand at the end of the list.
-  classes(6, PATHS.length); return out;
+  // The magic of the eight elements lies around the start, each in its own quarter: as near to everyone as anything can be, and a way to nothing but itself.
+  const magic = (el: number) => {
+    at = -1; turn = elementTurn(el); const [s1, last, s2, deep, crown] = SKILLS.flatMap((s, k) => s.el === el ? [k] : []), node = (k: number, p: [number, number], ...to: number[]) => add(p, { kind: SKILLS[k].spell ? 'spell' : 'notable', name: SKILLS[k].name, skill: k, el, max: SKILLS[k].max }, ...to), n = ELEMENTS[el].name;
+    const a = node(s1, P(145, -24), mid), b = node(last, P(245, -65), a), c = node(deep, P(245, 3), a), d = node(s2, P(330, -38), b, c); node(crown, P(405, -34), d);
+    const e = add(P(145, 37), { kind: 'small', ...small(`${n} study`, { ['e' + el]: 0.12 }), el }, mid), f = add(P(245, 72), { kind: 'small', ...small('Easy breath', { cost: -0.06, mp: 10 }), el }, e), peak = STUDIES[el]; add(P(340, 90), { kind: 'notable', ...top(peak), fx: { ['e' + el]: 0.16, ...peak.fx }, el }, f);
+  };
+  for (let el=0; el<4; el++) magic(el);
+  // Preserve all existing indices, including the six later classes.
+  classes(6, PATHS.length);
+  for (let el=4; el<ELEMENTS.length; el++) magic(el);
+  for (const q of extra) { at = q.at; turn = REGIONS[at].turn; left = 0; corner(q.arm, q.from, q.r, q.side); }
+  return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
 export const TREE: readonly TreeNode[] = build();

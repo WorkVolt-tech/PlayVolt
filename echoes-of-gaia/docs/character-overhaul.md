@@ -301,3 +301,13 @@ The owner looked at 0.31.0 and said: the other classes are missing, and the six 
 - **How it works.** Spirits and machines are bolts that stay (`servant` in `src/sim/sim.ts`, numbers in `SERVE`), so friends see them without anything new on the wire but a kind. A shape is a field of the player (`SHAPES` in `src/sim/player.ts`), moves the same on both sides, and travels in the flags of the snapshot. Songs are heard, not handed out: whoever is near enough has the effect. Every new rule has a test in `tests/classes.test.ts`.
 - **Balance** with bots: eighteen builds at levels 10, 25 and 45 win every ordinary fight, the new classes among the old in time and damage taken. More to choose from makes the best possible mix for one weapon about 6% stronger than in 0.31.0.
 - **Saves** are version 18, the protocol is 24. The new nodes stand at the end of the list and no link changed, so heroes keep every node.
+
+## Balanced attributes and elemental paths: 0.33.0 (preview)
+
+Each attribute now holds four weapon specializations, two on each side of its path. Magic (Staff, Wand, Spirit lantern, Hex cards), Might (Greatsword, Axe, Hammer, Hand cannon), Agility (Twin knives, Pistol, Gauntlet, Whip), Finesse (Bow, Crossbow, Rifle, Revolver), Survival (Spear, Scythe, Trident, Quarterstaff), Defense (Sword, Battle bell, Repeater, War shield). Survival and Defense both draw on Vigor. Every weapon has a full mastery progression; new IDs are appended to preserve saved gear and weapon mastery.
+
+Whip is a tapered leather weapon with windup, lash, crack and recovery, and a flexible world-space cord rather than a rigid thrust. Gauntlet and Battle bell no longer imply a fixed element. Magic weapons inherit the last spell, or the strongest elemental affix on their equipped weapon before any spell is cast. Physical finishers can use an equipped elemental affix if their tree does not specify an element.
+
+Eight elements: existing Verdant, Ember, Rime and Gloam joined by Gale, Stone, Tide and Radiance. Each has two spells, three lasting skills, and three study nodes. Two affinities awaken through fighting in each region. All paths use the same skill point pool, three active spell slots are unchanged. New nodes and affixes append without changing old IDs; version 19 saves and protocol 25.
+
+Preview-only change; live service and production branch remain on the previous release.

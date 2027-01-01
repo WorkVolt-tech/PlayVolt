@@ -1,6 +1,6 @@
 // Gear, materials and crafting. An item is a few small numbers; everything it does follows from the tables here.
 // Items are never changed in place. Bases, bonuses, powers and gems are saved by their place in these lists: only append.
-import { WEAPONS } from './weapons.ts'; import type { Fx, Rule } from './tree.ts';
+import { ELEMENTS } from './skills.ts'; import { WEAPONS } from './weapons.ts'; import type { Fx, Rule } from './tree.ts';
 export interface Item {
   /** Unique within one hero. */ i: number; /** Base: place in BASES. */ b: number; /** Rarity. */ r: number; lv: number;
   /** Bonuses, each with how well it rolled, 0 to 100. */ a: [id: number, roll: number][]; /** Sockets: a gem, or -1. */ g: number[]; /** How often it has been improved. */ u: number; /** Power, or -1. */ p: number; /** Kept safe from salvaging. */ k?: 1;
@@ -20,12 +20,13 @@ export const BASES: readonly Base[] = [
   armour(2, 0, 'Moonthread Mantle', { cost: -0.05, mp: 8 }), armour(2, 1, 'Stalker Pelt', { dodge: -0.06, run: 0.015 }), armour(2, 2, 'Bastion Drape', { def: 0.06, block: -0.07 }), armour(2, 3, 'Wildgrown Cape', { hp: 0.04, heal: 0.06 }),
   armour(3, 0, 'Moonthread Wraps', { spl: 0.05, cd: -0.015 }), armour(3, 1, 'Stalker Grips', { pace: 0.025, crit: 0.012 }), armour(3, 2, 'Bastion Gauntlets', { dmg: 0.03, poi: 0.07 }), armour(3, 3, 'Wildgrown Gloves', { dmg: 0.045 }),
   armour(4, 0, 'Moonthread Slippers', { reg: 0.07, cost: -0.02 }), armour(4, 1, 'Stalker Boots', { run: 0.025, sta: 0.05 }), armour(4, 2, 'Bastion Greaves', { def: 0.05, hp: 0.02 }), armour(4, 3, 'Wildgrown Boots', { sta: 0.08, hp: 0.02 }),
-  ...WEAPONS.map((w, i): Base => ({ name: w.name, slot: HANDS, make: -1, weapon: i, fx: { ['w' + i]: 0.14, ...(w.way === 'magic' ? { spl: 0.03 } : {}) } })),
+  ...WEAPONS.slice(0, 21).map((w, i): Base => ({ name: w.name, slot: HANDS, make: -1, weapon: i, fx: { ['w' + i]: 0.14, ...(w.way === 'magic' ? { spl: 0.03 } : {}) } })),
   armour(0, 4, 'Ringwrought Visor', { hp: 0.03, crit: 0.015 }), armour(1, 4, 'Ringwrought Coat', { hp: 0.06, def: 0.06 }), armour(2, 4, 'Ringwrought Chain', { cost: -0.03, dodge: -0.04 }), armour(3, 4, 'Ringwrought Grips', { dmg: 0.035, spl: 0.035 }), armour(4, 4, 'Ringwrought Treads', { sta: 0.06, run: 0.02 }),
+  ...WEAPONS.slice(21).map((w, i): Base => ({ name: w.name, slot: HANDS, make: -1, weapon: i + 21, fx: { ['w' + (i + 21)]: 0.14 } })),
 ];
-export const ARMOUR = 20, baseOfWeapon = (w: number) => ARMOUR + w;
+export const ARMOUR = 20, baseOfWeapon = (w: number) => BASES.findIndex(b => b.weapon === w);
 /** The Ringwrought piece for a slot. */
-export const ringwrought = (slot: number) => ARMOUR + WEAPONS.length + slot;
+export const ringwrought = (slot: number) => ARMOUR + 21 + slot;
 /** slots: h head, c chest, k cloak, g hands, f feet, w weapon. top: what the best roll gives at the highest level. A key of 'own' and the like stands for the weapon it is on. */
 export interface Bonus { word: string; key: string; top: number; slots: string }
 export const BONUSES: readonly Bonus[] = [
@@ -36,6 +37,7 @@ export const BONUSES: readonly Bonus[] = [
   { word: 'Ready', key: 'cd', top: -0.035, slots: 'hkw' }, { word: 'Thrifty', key: 'cost', top: -0.05, slots: 'hcf' }, { word: 'Tireless', key: 'sta', top: 0.08, slots: 'ckf' }, { word: 'Steadfast', key: 'block', top: -0.1, slots: 'cg' }, { word: 'Light', key: 'dodge', top: -0.07, slots: 'kf' }, { word: 'Fleet', key: 'run', top: 0.02, slots: 'f' },
   { word: 'Mending', key: 'heal', top: 0.12, slots: 'hck' }, { word: 'Weighty', key: 'poi', top: 0.1, slots: 'gw' }, { word: 'Sweeping', key: 'area', top: 0.06, slots: 'w' }, { word: 'Eager', key: 'chg', top: -0.07, slots: 'gw' }, { word: 'Far-eyed', key: 'shot', top: 0.08, slots: 'hg' }, { word: 'Finder\'s', key: 'luck', top: 0.12, slots: 'hkf' },
   { word: 'Honed', key: 'own', top: 0.12, slots: 'w' }, { word: 'Piercing', key: 'edge', top: 0.05, slots: 'w' }, { word: 'Swift', key: 'tempo', top: 0.04, slots: 'w' },
+  { word: 'Windswept', key: 'e4', top: 0.12, slots: 'hkgw' }, { word: 'Stoneforged', key: 'e5', top: 0.12, slots: 'hkgw' }, { word: 'Tidal', key: 'e6', top: 0.12, slots: 'hkgw' }, { word: 'Radiant', key: 'e7', top: 0.12, slots: 'hkgw' },
 ];
 /** What makes a legendary piece one: a rule from the trees, open to everyone. */
 export interface Power { of: string; rule: Rule; text: string }
@@ -70,6 +72,8 @@ export const baseFx = (it: Item): Fx => Object.fromEntries(Object.entries(baseOf
 const memo = new WeakMap<Item, Fx>();
 /** Everything an item adds up to, in the same terms as the tree. */
 export function fxOf(it: Item): Fx { let f = memo.get(it); if (f) return f; f = { ...baseFx(it) }; const add = (k: string, v: number) => { f![k] = (f![k] ?? 0) + v; }; it.a.forEach((_, n) => add(...bonusOf(it, n))); for (const g of it.g) if (g >= 0) { const G = GEMS[Math.floor(g / 3)]; add(G.key, G.by[g % 3]); } memo.set(it, f); return f; }
+/** The strongest elemental affix on a weapon; a plain or non-elemental item is neutral. */
+export function weaponElement(it: Item | null | undefined): number { if (!it || weaponIn(it) < 0) return -1; const f = fxOf(it); let best = -1, power = 0; for (let i=0; i<ELEMENTS.length; i++) if ((f['e'+i] ?? 0) > power) { best = i; power = f['e'+i]; } return best; }
 export const nameOf = (it: Item) => (it.p >= 0 ? `${baseOf(it).name} of ${POWERS[it.p].of}` : it.a.length ? `${BONUSES[it.a[0][0]].word} ${baseOf(it).name}` : baseOf(it).name) + (it.u ? ` +${it.u}` : '');
 // ---- making them
 export type Dice = () => number;
