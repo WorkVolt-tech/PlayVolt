@@ -201,3 +201,29 @@ Testers play 0.19.0: save version 10, protocol 13. This branch: save version 14,
 
 **In step.** With 50 ms of delay each way, all seven moves are predicted without a correction, and a friend is shown the same act, moment and place at every shared tick (`tests/upgrade.integration.ts`).
 **Also mended.** Solo play stands still under a menu and did not draw again when the window changed size, so turning a phone blanked the world behind it.
+
+## Phase 8, balance and performance: built, 0.27.0
+
+Measured with bots (`scripts/balance.ts`) and in software graphics (`scripts/perf.ts`). Neither replaces people or real phones.
+
+**Twelve kinds of hero** (Spellblade, Berserker, Paladin, Druid, Assassin, Beast Hunter, Mage, Guardian, Sharpshooter, Duelist, Gatherer, and a Wanderer whose points are spent at random), each with its own tree, weapon and gear of its level:
+- Packs of three: all twelve win 24 of 24 at levels 5, 10, 25 and 50. Seconds a fight: 4.6 to 10.3, 4.2 to 7.3, 3.0 to 4.7, 2.6 to 4.4. The Sharpshooter and the Duelist start slowest.
+- The four elders, 8 fights each, and the Quenchmother, 3 fights each: ten win everything without falling to her. Mage 30 of 32 and 3 of 3, falling three times in two of the three. Wanderer 31 of 32 and 2 of 3.
+- Against the live 0.19.0 with tuned trees, fights last as long and cost as much at every level. Late fights are easy for a skilled bot, then as now: 2% of health at level 50.
+
+**Two keystones were traps.** Steady Hand did less than no keystone at all at level 50 (1.40 against 1.97), and Swarm of Cuts did nothing, because attacks were already as quick as the rules allow.
+- Steady Hand: no critical hits, but every hit carries what they would have added, and 10% more.
+- Swarm of Cuts: 18% quicker, 15% weaker, and it alone lifts the limit on speed (shortest time between attacks 0.60 of normal, others 0.68).
+- Now each of the four damage keystones alone adds 4 to 11% at level 50, for all 21 weapons. Two of them together is the most a hero can have. Swarm of Cuts with Steady Hand or Glass Edge is the strongest pair for damage.
+
+**Fault found, also live in 0.19.0.** Briar Line at rank 2 or higher could hold an elder or the Quenchmother *for ever*: the time was shortened for heavy creatures to a number that was not whole, so it never counted down to nothing. She stood still, and the fight could not end for a hero who kept away. Whole ticks now, and a test for every kind and rank.
+
+**The bots that glided into the first elder** (phase 6) were mostly the bots: one that holds its course wins 19 of 32, one that rolls 24 of 32. Nothing changed.
+
+**Performance**, same browser, phone layout, processor slowed four times, 0.19.0 against 0.27.0 (two runs each):
+- Our own work in a frame, median: 24 to 26 ms before, 5 to 7 ms now. People are drawn by a worker, away from the game's thread. The slowest frames in a hundred are 30 to 45 ms before, 8 to 34 ms now.
+- Script memory 183 to 189 MB before, 80 MB now. Download 508 KB before, 622 KB now. Title after 2.6 to 2.7 s in both. From Start to playing 0.7 s before, 0.9 to 1.0 s now.
+- The slow-down does not reach the worker, so how soon a new pose is ready on a slow phone is measured apart, by making each picture 50 ms slower. The share of moments in which the hero shows a stand-in pose: 22 to 19% running to and fro, 69 to 55% running in circles, 18 to 14% fighting, 0.26.0 against 0.27.0. Whole frames are now drawn before the halves between them, the nearest pose stands in rather than an older one, likely moves are drawn while nothing else is wanted, and a device with six or more cores gets two workers (`src/client/art/figure/reel.ts`). On a slow phone quick turns can still look less fluid.
+- Room server, four players fighting: 0.07 to 0.08 ms a tick (99 in 100 under 0.34 ms) and 13 KB/s to each player before packing, both the same as 0.19.0.
+
+**Tests.** `tests/characters.test.ts` (no damage keystone is a trap or the only choice), `tests/progress.test.ts` (nothing is held for ever).

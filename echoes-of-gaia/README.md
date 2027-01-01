@@ -36,6 +36,7 @@ Rules that keep this healthy:
 - Villagers and trade are in `src/sim/folk.ts` (append only), what a hero has lived through in `src/sim/story.ts`. Everything anyone says is in `src/tale/`, apart from the rules, and must agree with them.
 - What a creature is made of follows from the world seed, its id and its level (`natureOf` in `src/sim/creatures.ts`), so it is never sent.
 - Weather is a pure function of the shared clock (`src/sim/weather.ts`), so it needs no network traffic.
+- Balance: `node scripts/balance.ts builds <level>`, `elders <0-3>` or `best <level> [plain]`. Cost of a frame, start and memory of a test build: `node scripts/perf.ts <folder> [slow-down]`.
 - `node scripts/shots.ts [places|weather|fight|warn|party|tricky]` takes pictures for looking at by eye. `node scripts/shots-skills.ts [spells|charged|ults|moves|secret|menus]` does the same for every spell, charged attack, ultimate and class move, and for a secret hollow, `node scripts/shots-coop.ts [s m l d]` for the co-op screens, `node scripts/shots-hero.ts [width]` for creation, tree and hero pages, `node scripts/shots-gear.ts [width...]` for the gear pages, `node scripts/shots-beasts.ts [width...]` for kindred and companions, `node scripts/shots-mounts.ts [width...]` for wild animals and riding, and `node scripts/shots-facing.ts [weapon]` for the eight facings.
 
 `VITE_WILDREACH_TRIAL=1` adds ready-made heroes for looking at the dungeon. For previews only.

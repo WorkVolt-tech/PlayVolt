@@ -113,6 +113,10 @@ export const rank = (b: Build, id: string) => b.t[skillAt(id)];
 export const rules = (b: Build) => statsOf(b).rules;
 /** Attributes from level, tree and gear. */
 export function attributes(b: Build): number[] { const at = ATTRS.map(() => BASE + GROW * (b.lv - 1)); for (const id of b.n) for (const i of [0, 1, 2, 3, 4]) at[i] += TREE[id].fx['a' + i] ?? 0; for (const it of b.g) if (it) { const f = fxOf(it); for (const i of [0, 1, 2, 3, 4]) at[i] += f['a' + i] ?? 0; } return at.map(n => Math.floor(n + 1e-6)); }
+/** Attacks never get shorter than this share of their plain length. */
+export const QUICKEST = 0.68, SWARM_QUICKEST = 0.6;
+/** What Steady Hand adds on top of what critical hits would have brought. */
+export const STEADY_HAND = 1.1;
 /** How a hero has grown: 0 for evenly, else the strongest attribute plus one. */
 export const leaning = (b: Build) => { const at = attributes(b), top = Math.max(...at); return top - Math.min(...at) < 10 ? 0 : 1 + at.indexOf(top); };
 /** Share of extra damage a weapon gets from attributes. */
@@ -121,10 +125,11 @@ export const fitOf = (at: number[], w: number, thinking = false) => { const [p, 
 export function statsOf(b: Build): Stats {
   let s = memo.get(b); if (s) return s; const g = growth(b.lv), at = attributes(b), up = at.map(n => n - EVEN), sum: Fx = {}, rules = new Set<Rule>(), imbue = WEAPONS.map(() => -1), wake = WEAPONS.map(() => -1), links: Link[] = [], taken = new Set([...b.n, ...(b.k < 0 ? [] : openOf(b))]);
   for (const id of taken) { const n = TREE[id]; for (const k in n.fx) sum[k] = (sum[k] ?? 0) + n.fx[k]; if (n.rule && (n.rule === 'deft' ? n.of === b.k || rolls(n.of!) && rolls(b.k) : n.rule !== 'deep' || n.of === b.c)) rules.add(n.rule); if (n.imbue) imbue[n.imbue[0]] = n.imbue[1]; if (n.wake) wake[n.wake[0]] = n.wake[1]; if (n.link) links.push(n.link); } for (const it of b.g) if (it) { const fx = fxOf(it); for (const k in fx) sum[k] = (sum[k] ?? 0) + fx[k]; if (it.p >= 0) rules.add(POWERS[it.p].rule); } const set = wornOf(b.g, 4); if (set >= SETS_AT[0]) rules.add('deft'); if (set >= SETS_AT[1]) rules.add('deep'); const f = (k: string) => sum[k] ?? 0, has = (r: Rule) => rules.has(r);
+  const crit = b.m.map((r, i) => Math.min(0.75, 0.08 + (r >= 25 ? 0.05 : 0) + 0.0008 * up[1] + f('crit') + f('c' + i))), critMul = b.m.map(r => (r >= 10 ? 1.75 : 1.6) + 0.004 * up[3] + f('cdm'));
   s = {
     at, rules, imbue, wake, links, after: WEAPONS.map((_, i) => f('x' + i)), hp: Math.round(100 * g * (1 + 0.04 * rank(b, 'roots') + 0.003 * up[4] + f('hp'))), mp: Math.round(100 + 8 * rank(b, 'mind') + 0.6 * Math.max(0, up[2]) + f('mp')), atk: 12 * g, def: (10 + armour(b.lv)) * (1 + 0.003 * up[4] + f('def')), regen: 4 * Math.max(0.3, 1 + 0.15 * rank(b, 'dusk') + f('reg') - (has('keeper') ? 0.2 : 0)),
-    dmg: b.m.map((r, i) => Math.max(0.3, 1 + 0.01 * (r - 1) + (r >= 25 ? 0.1 : 0) + 0.03 * rank(b, 'kindling') + fitOf(at, i, has('thinking')) + f('dmg') + f('w' + i) + (WEAPONS[i].way === 'shot' ? f('shot') : 0)) * (has('sure') ? 1.22 : 1)),
-    crit: b.m.map((r, i) => has('sure') ? 0 : Math.min(0.75, 0.08 + (r >= 25 ? 0.05 : 0) + 0.0008 * up[1] + f('crit') + f('c' + i))), critMul: b.m.map(r => (r >= 10 ? 1.75 : 1.6) + 0.004 * up[3] + f('cdm')), pace: b.m.map((r, i) => Math.max(0.68, 1 - (r >= 5 ? 0.08 : 0) - f('pace') - f('p' + i))),
+    dmg: b.m.map((r, i) => Math.max(0.3, 1 + 0.01 * (r - 1) + (r >= 25 ? 0.1 : 0) + 0.03 * rank(b, 'kindling') + fitOf(at, i, has('thinking')) + f('dmg') + f('w' + i) + (WEAPONS[i].way === 'shot' ? f('shot') : 0)) * (has('sure') ? (1 + crit[i] * (critMul[i] - 1)) * STEADY_HAND : 1)),
+    crit: has('sure') ? crit.map(() => 0) : crit, critMul, pace: b.m.map((r, i) => Math.max(has('swarm') ? SWARM_QUICKEST : QUICKEST, 1 - (r >= 5 ? 0.08 : 0) - f('pace') - f('p' + i))),
     spell: Math.max(0.5, 1 + 0.004 * up[2] + f('spl')), el: [0, 1, 2, 3].map(i => 1 + f('e' + i)), cd: Math.max(0.5, 1 + f('cd') - 0.001 * Math.max(0, up[3])), cost: Math.max(0.4, 1 + f('cost')), sta: 1 + f('sta'), block: Math.max(0.3, (1 + f('block')) * (has('ghost') ? 2 : 1)), dodge: Math.max(0.4, 1 + f('dodge')), run: 1 + f('run'),
     heal: 1 + f('heal'), poise: 1 + 0.003 * Math.max(0, up[0]) + f('poi'), area: 1 + f('area'), charge: Math.max(0.6, 1 + f('chg')), hurt: 1 + f('hurt'), mastery: 1 + f('mas'), fly: 1 + f('fly'), luck: f('luck'), pet: Math.max(0.3, 1 + f('pet')), petHurt: Math.max(0.3, 1 + f('pdf')), tame: f('tame'), ride: 1 + f('ride'), find: f('find'),
   };

@@ -118,7 +118,7 @@ export function rouse(m: Mind, e: Enemy, foe: number) { for (const o of m.enemie
 export function stepEnemy(m: Mind, e: Enemy) {
   if (e.clad && wetAt(e.x, e.y, m.world.gates)) m.quench(e);
   const s = specOf(e), w = m.world, boss = isBoss(e); e.t++; if (e.hit) e.hit--; if (e.cd > -600) e.cd--;
-  if (e.slow) { if (!--e.slow) e.chill = 0; } if (e.root) e.root--; if (e.ice) e.ice--; if (e.mark) e.mark--; if (e.lure) e.lure--;
+  if (e.slow) { if (!--e.slow) e.chill = 0; } if (e.root) e.root = Math.max(0, e.root - 1); if (e.ice) e.ice--; if (e.mark) e.mark--; if (e.lure) e.lure--;
   if (e.poise < s.poise && m.tick - e.last > 3 * HZ) e.poise = s.poise;
   if (e.root) e.kx = e.ky = 0; if (e.kx || e.ky) { w.move(e, e.kx * DT, e.ky * DT, BODY); e.kx *= 0.86; e.ky *= 0.86; if (Math.abs(e.kx) + Math.abs(e.ky) < 0.2) e.kx = e.ky = 0; }
   if (!committed(e) && !e.home && (m.tick + e.n) % 6 === 0) look(m, e);

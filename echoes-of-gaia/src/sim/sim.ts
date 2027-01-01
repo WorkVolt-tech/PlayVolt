@@ -353,7 +353,7 @@ export class Sim implements Mind, Pack {
         if (flows === 1 || flows === 3 || (flows === 4 && this.tick - (this.beat.get(p.id) ?? -99) > 4)) { stir(p); this.beat.set(p.id, this.tick); } if (how.fin && st.links.some(l => l.from === fightOf(w))) { p.relay = fightOf(w); p.relayT = RELAY; }
         if (id === 'cards' && p.b.m[w] >= 20 && ++e.cards % 3 === 0) this.after(1, () => this.blast(p, e, 1.3, 0.4, { weapon: w, el, knock: 3, poise: 1, extra: true }, 'card'));
       } } if (how.leech) this.heal(p, n * how.leech);
-    if (how.burn) this.ignite(e, p, how.burn * bond); if (how.slow) e.slow = Math.max(e.slow, how.slow); if (how.root) e.root = Math.max(e.root, how.root * (heavy ? 0.6 : 1));
+    if (how.burn) this.ignite(e, p, how.burn * bond); if (how.slow) e.slow = Math.max(e.slow, how.slow); if (how.root) e.root = Math.max(e.root, Math.round(how.root * (heavy ? 0.6 : 1)));
     if (id === 'axe' && p.b.m[w] >= 20) { e.cut = BLEED.time; e.cutBy = p.id; e.cutDmg = Math.max(e.cutDmg, p.atk * st.dmg[w] * BLEED.mul); }
     if (e.hp <= 0) { this.defeat(e, p, w); return; } if (e.foe0 >= 0) this.weaken(e);
     if (e.mood === 'idle') { notice(this, e, p.id); rouse(this, e, p.id); } e.foe = p.id; e.home = false;
