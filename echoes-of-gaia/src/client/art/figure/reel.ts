@@ -1,8 +1,8 @@
-// The pictures of one figure that are in use. There are far too many moments to keep them all, so a fixed number of
+// The pictures of one figure, or of one kind of creature, that are in use. There are far too many moments to keep them all, so a fixed number of
 // places holds the ones seen most lately. Workers draw ahead, whole frames before the halves between them; until a picture
 // arrives, the nearest one stands in.
 import type * as THREE from 'three'; import { Cells } from '../sheets.ts'; import { CELL } from './cell.ts'; import { ROUND } from './people.ts'; import { ANIM, type Anim } from '../hero.ts'; import { paint, type Done, type Order } from './worker.ts'; import Artist from './worker.ts?worker&inline';
-type Doing = Anim | 'work'; const LONG: Record<Doing, number> = { ...ANIM, work: ROUND }, NAMES = Object.keys(LONG) as Doing[], reels = new Map<string, Reel>(), asks = new Map<number, [Order, (d: Done) => void]>(); let crew: Worker[] | null | undefined, turn = 0, serial = 0;
+type Doing = Anim | 'work'; const LONG: Record<Doing, number> = { ...ANIM, work: ROUND }, NAMES = Object.keys(LONG) as Doing[], reels = new Map<string, { take(d: Done): void; lost(): void }>(), asks = new Map<number, [Order, (d: Done) => void]>(); let crew: Worker[] | null | undefined, turn = 0, serial = 0;
 /** Some pages forbid workers. Then pictures are drawn here, within a small share of each frame. */
 const artists = () => {
   if (crew === undefined) try {
@@ -48,5 +48,27 @@ export class Reel extends Cells {
     let n = 0; for (const [key, d] of this.inbox) { if (n >= most) break; n++; this.inbox.delete(key); let s = 0; for (let i = 0; i < this.held.length; i++) if (i !== this.shown && (s === this.shown || this.used[i] < this.used[s])) s = i; if (this.held[s] >= 0) this.at.delete(this.held[s]); this.held[s] = key; this.at.set(key, s); this.used[s] = ++this.clock; this.put(r, s, d); } return n;
   }
   readonly ready = false;
+  dispose() { super.dispose(); reels.delete(this.id); }
+}
+/** One kind of creature in one coat. Many may share it, so what each of them needs is asked for together. */
+export class Herd extends Cells {
+  readonly id = String(++serial); private of: string; private px: number; private frames: readonly (readonly [Order['a'], number, number])[]; /** Where each frame is, or -1, and which frame each place holds. */ private at: Int16Array; private held: Int16Array; private used: Float64Array; private clock = 0; private wants: number[] = []; private sent = new Set<number>(); private inbox = new Map<number, Done>(); /** Pictures drawn, asked for and not there in time. For tests. */ drawn = 0; asked = 0; late = 0;
+  /** of: from creatureOf. cell: units to a picture. frames: [what it does, moment, direction]. side: places across and down. */
+  constructor(of: string, cell: number, frames: readonly (readonly [Order['a'], number, number])[], side: number, px: number) { super(cell * px, side, side); this.of = of; this.px = px; this.frames = frames; this.at = new Int16Array(frames.length).fill(-1); this.held = new Int16Array(side * side).fill(-1); this.used = new Float64Array(side * side); reels.set(this.id, this); }
+  private last = 0; /** Asked for a moment ago, so somebody is waiting for it. */ get fresh() { return performance.now() - this.last < 3000; }
+  private order(key: number): Order { const [a, t, d] = this.frames[key]; return { id: this.id, key, of: this.of, a, t, yaw: d * Math.PI / 4, arm: 0, px: this.px }; }
+  private want(i: number, now = false) { if (this.at[i] >= 0 || this.sent.has(i) || this.inbox.has(i)) return; const j = this.wants.indexOf(i); if (j >= 0) { if (!now) return; this.wants.splice(j, 1); } if (now) this.wants.unshift(i); else if (this.wants.length < 40) this.wants.push(i); }
+  soon() { this.last = performance.now(); this.frames.forEach(([a, k], i) => { if (a === 'idle' && !k) this.want(i); }); this.pump(); }
+  /** Where the picture of frame i is, or the nearest there is until it has been drawn. -1: nothing has been yet. */
+  show(i: number): number {
+    this.asked++; this.last = performance.now(); let s = this.at[i]; if (s < 0) { const [a, k, d] = this.frames[i]; let best = 1e9; this.late++; this.want(i, true); for (let j = 0; j < this.frames.length; j++) { const [b, l, e] = this.frames[j]; if (a === b && d === e) this.want(j); if (this.at[j] < 0) continue; const far = Math.abs(d - e) * 100 + (a === b ? Math.abs(k - l) : b === 'idle' ? 20 + l : 60 + l); if (far < best) { best = far; s = this.at[j]; } } this.pump(); } if (s >= 0) this.used[s] = ++this.clock; return s;
+  }
+  private pump() { const c = artists(); if (c) while (this.sent.size <= c.length && this.wants.length) { const k = this.wants.shift()!; this.sent.add(k); artist()!.postMessage(this.order(k)); } }
+  /** Draws here when there is no worker. */
+  work(ms: number) { if (artists()) { this.pump(); return; } const end = performance.now() + ms; do { const k = this.wants.shift(); if (k === undefined) break; this.take(paint(this.order(k))); } while (performance.now() < end); }
+  lost() { const l = [...this.sent]; this.sent.clear(); this.wants.unshift(...l); }
+  take(d: Done) { this.sent.delete(d.key); if (this.at[d.key] < 0) this.inbox.set(d.key, d); this.drawn++; this.pump(); }
+  /** Sends what has been drawn to the graphics card, at most so many pictures. Returns how many went. */
+  send(r: THREE.WebGLRenderer, most: number) { let n = 0; for (const [key, d] of this.inbox) { if (n >= most) break; n++; this.inbox.delete(key); let s = 0; for (let i = 1; i < this.held.length; i++) if (this.used[i] < this.used[s]) s = i; if (this.held[s] >= 0) this.at[this.held[s]] = -1; this.held[s] = key; this.at[key] = s; this.used[s] = ++this.clock; this.put(r, s, d); } return n; }
   dispose() { super.dispose(); reels.delete(this.id); }
 }

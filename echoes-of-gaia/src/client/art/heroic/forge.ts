@@ -1,5 +1,5 @@
 // What heroes are made of. Villagers keep using ../figure alone, so nothing here can change how they look.
-import { mat, rgb, type RGB, type V3 } from '../sculpt.ts'; import { Easel, add, cross, lerp, sub, unit, type Ring, type Skin } from '../figure/easel.ts';
+import { mat, rgb, type RGB, type V3 } from '../sculpt.ts'; import { Toon, add, cross, lerp, sub, unit, type Ring, type Skin } from '../figure/easel.ts';
 import { onTrunk, shapeOf, type Shape } from '../figure/body.ts'; import type { Stance } from '../figure/motion.ts'; import { trim } from '../figure/wear.ts';
 export type { RGB, V3 };
 const mix = (a: RGB, b: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(lerp(a[i], b[i], k))) as unknown as RGB;
@@ -17,20 +17,16 @@ export interface Air { wind: number; phase: number; T: number }
 /** Everything a garment needs to know about who wears it. */
 export interface Hero { g: HeroEasel; b: Shape; s: Stance; skin: Skin; hair: Skin; main: Skin; second: Skin; hide: Skin; lining: Skin; grips: [V3 | null, V3 | null]; air: Air; sex: number; /** The make worn on head, chest, back, hands and feet, or -1. */ on: readonly number[] }
 
-/** Long legs, square shoulders and a narrow waist. Girth still follows the build someone chose. */
+/** Square shoulders and a narrow waist on legs a little short for a hero. Girth still follows the build someone chose. */
 const bodies = new Map<number, Shape>();
-export function heroShape(sex: number, build: number): Shape { const id = sex * 3 + build; let s = bodies.get(id); if (!s) { const b = shapeOf(sex, build); s = { ...b, hip: b.hip + 1.6, thigh: b.thigh + 0.8, shin: b.shin + 0.8, sh: b.sh + (sex ? 0.25 : 0.45), torso: b.torso.map(([z, x, f, r]) => [z, x * (z > 2.5 && z < 6 ? 0.93 : z > 8.5 && z < 12.5 ? sex ? 1.03 : 1.06 : 1), f * (z > 2.5 && z < 6 ? 0.94 : 1), r] as const) }; bodies.set(id, s); } return s; }
+export function heroShape(sex: number, build: number): Shape { const id = sex * 3 + build; let s = bodies.get(id); if (!s) { const b = shapeOf(sex, build); s = { ...b, hip: b.hip + 1.6, thigh: b.thigh + 0.8, shin: b.shin + 0.8, sh: b.sh + (sex ? 0.25 : 0.45), torso: b.torso.map(([z, x, f, r]) => [z, x * (z > 2.5 && z < 6 ? 0.93 : z > 8.5 && z < 12.5 ? sex ? 1.03 : 1.06 : 1), f * (z > 2.5 && z < 6 ? 0.94 : 1), r] as const) }; s = { ...s, hip: s.hip * LEG, thigh: s.thigh * LEG, shin: s.shin * LEG, upper: s.upper * ARM, fore: s.fore * ARM, hand: s.hand * HAND, foot: s.foot * FOOT, head: s.head + (HEAD - 1.12) * 3.1 }; bodies.set(id, s); } return s; }
 
-/** Adds what makes heroes stand out in any light: a bright edge towards the sun, a cool one away from it, and a deeper outline. */
-export class HeroEasel extends Easel {
-  override render(outline = true) {
-    const r = super.render(outline), { color, normal } = r, w = Math.round(Math.sqrt(color.length / 4)), h = w, was = color.slice(), empty = (o: number) => was[o * 4 + 3] === 0; const edge = (o: number, d: number) => { const p = o + d; if (p < 0 || p >= w * h) return true; if (empty(p)) return true; return normal[p * 4] === 128 && normal[p * 4 + 1] === 128 && normal[p * 4 + 2] === 255; };
-    for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = y * w + x, i = o * 4; if (was[i + 3] !== 255) continue; const line = normal[i] === 128 && normal[i + 1] === 128 && normal[i + 2] === 255; if (line) { color[i] = was[i] * 0.55 + 5; color[i + 1] = was[i + 1] * 0.5 + 3; color[i + 2] = was[i + 2] * 0.62 + 10; continue; }
-      const nx = (normal[i] - 128) / 127, ny = (normal[i + 1] - 128) / 127, sun = -nx * 0.62 + ny * 0.78; let k = 0, c: RGB = [255, 244, 206]; if (sun > 0.25 && (edge(o, -1) || edge(o, -w))) k = 0.34 * Math.min(1, sun + 0.2); else if (nx > 0.35 && edge(o, 1)) { k = 0.2; c = [120, 176, 255]; }
-      if (k) for (let e = 0; e < 3; e++) color[i + e] = lerp(was[i + e], c[e], k); }
-    return r;
-  }
-}
+/** Heroes are cartoons: flat, clean tones, like the creatures they meet. */
+export class HeroEasel extends Toon {}
+/** Heads are drawn larger than life, so that faces can be read on a phone. Villagers keep a smaller one. */
+export const HEAD = 1.42;
+/** Arms, legs, hands and feet against a villager's. */
+const LEG = 0.88, ARM = 0.95, HAND = 1.15, FOOT = 1.1;
 // ---- shapes that several garments share
 export const row = (n: number, f: (k: number, i: number) => V3): V3[] => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
 /** Folds: a few deep ones, not many faint ones, so they still read from the game's distance. */

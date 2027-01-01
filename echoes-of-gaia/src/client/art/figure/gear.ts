@@ -6,9 +6,9 @@ const rag = (a: number) => Math.sin(a * 43) * 0.09 + Math.sin(a * 97 + 1) * 0.08
 export const fur = (m: Skin): Skin => ({ ...m, paint: (a, t) => ({ tone: rag(a * 3 + t * 0.7) + Math.sin(t * 21 + a * 60) * 0.06 }) });
 /** A leaf from its stem to its tip. up: which way its face looks. */
 export const leaf = ({ g }: Fit, a: V3, b: V3, up: V3, w: number, m: Skin) => { const d = unit(sub(b, a)), x = unit(cross(d, up)), y = cross(x, d), at = (k: number, q: number): Ring => ({ c: add(add(a, sub(b, a), k), y, Math.sin(k * 3.1) * w * 0.3), x, y, rx: w * q, rf: 0.22, rb: 0.22 }); g.next().loft([at(0, 0.25), at(0.35, 1), at(0.7, 0.75), at(1, 0.06)], { ...m, paint: q => { const c = Math.abs(Math.cos(q * 6.2832)); return { tone: c < 0.16 ? -0.14 : 0 }; } }, 2, 8); };
-/** Everything needed to put something on a head. */
-export function atop({ g, s }: Fit) {
-  const H = HEAD, h = (x: number, y: number, z: number): V3 => s.head(x * H, y * H, z * H), O = h(0, 0, 0), ax = unit(sub(h(1, 0, 0), O)), ay = unit(sub(h(0, 1, 0), O)), az = unit(sub(h(0, 0, 1), O)), T = Math.min(0, s.trail);
+/** Everything needed to put something on a head. H: how large the head is drawn. */
+export function atop({ g, s }: Fit, H = HEAD) {
+  const h = (x: number, y: number, z: number): V3 => s.head(x * H, y * H, z * H), O = h(0, 0, 0), ax = unit(sub(h(1, 0, 0), O)), ay = unit(sub(h(0, 1, 0), O)), az = unit(sub(h(0, 0, 1), O)), T = Math.min(0, s.trail);
   /** A shell over the skull, down to a line that depends on the side it looks at. a: 0 its right, a quarter turn ahead. */
   const shell = (m: Skin, o: number, line: (y: number) => number, tall = 3.4) => { const rows: V3[][] = [], N = 11, C = 30; for (let i = 0; i <= N; i++) rows.push(Array.from({ length: C }, (_, c) => { const a = c / C * 6.2832, x = Math.cos(a), y = Math.sin(a), top = 0.55 + tall + o, z = lerp(top, line(y), (i / N) ** 1.35), k = z > 0.55 ? Math.sqrt(Math.max(0, 1 - ((z - 0.55) / (tall + o)) ** 2)) ** 0.9 : 1 - (0.55 - z) * 0.035; return h(Math.sign(x) * Math.abs(x) ** 0.92 * k * (2.72 + o), Math.sign(y) * Math.abs(y) ** 0.92 * k * (y > 0 ? 2.85 + o * 0.8 : 3.36 + o), z); })); g.next().mesh(rows, m, true, (i, c) => [c / C, i / N, 0]); return rows; }, around = (z: number, o: number, m: Skin, w: number, lift = 0) => trim(g, Array.from({ length: 29 }, (_, i) => { const a = i / 28 * 6.2832, y = Math.sin(a); return h(Math.cos(a) * (2.72 + o), y * (y > 0 ? 2.85 + o * 0.8 : 3.36 + o), z + Math.max(0, y) ** 4 * lift); }), m, w);
   /** A brim. rise: how much each point of it stands up at its edge. */

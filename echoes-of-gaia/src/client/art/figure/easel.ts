@@ -15,6 +15,8 @@ export const unit = (a: V3): V3 => { const n = Math.sqrt(a[0] * a[0] + a[1] * a[
 export const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 export const lerp3 = (a: V3, b: V3, k: number): V3 => [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)];
 const LIGHT = unit([-0.5, 0.7, 0.55]), HALF = unit([LIGHT[0], LIGHT[1], LIGHT[2] + 1]), SS = 2, INK: RGB = [26, 18, 38], LEVELS = 11;
+/** The five tones of a cartoon. */
+const step = (v: number) => v < 0.3 ? 0.28 : v < 0.5 ? 0.42 : v < 0.86 ? 0.56 : v < 1.02 ? 0.7 : 0.86;
 const spline = (a: number, b: number, c: number, d: number, t: number) => b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
 
 /** What a figure is made of, for drawing one thing alone and for finding out what hides what. */
@@ -25,6 +27,7 @@ export class Easel extends Sculpt {
   private box = [1e9, 1e9, -1e9, -1e9]; private U: number;
   /** Bends all space, for a tumble or a fall. */ warp: ((p: V3) => V3) | null = null;
   /** Thins rods and balls, but not their length. Weapons were drawn for stouter hands. */ slim = 1;
+  /** Cartoon shading: five flat tones with clean steps, and softer painted folds. Heroes and creatures have it, villagers do not. */ toon = false;
   constructor(w: number, h: number, ox: number, oy: number, tilt = 0.36, px = 1) { super(1, 1, ox, oy, tilt, px); (this as { w: number }).w = w; (this as { h: number }).h = h; this.U = px * SS; this.W = w * SS; this.H = h * SS; const n = this.W * this.H; this.z = new Float32Array(n).fill(-1e9); this.who = new Int16Array(n).fill(-1); this.of = new Uint8Array(n); this.n = new Float32Array(n * 3); this.uv = new Float32Array(n * 3); }
   private kind(m: Mat) { m = this.swap?.get(m) ?? m; let i = this.kinds.indexOf(m as Skin); if (i < 0) i = this.kinds.push(m as Skin) - 1; return i; }
   /** A surface given as rows of points. wrap: each row closes on itself. marks: the painter's coordinates. */
@@ -80,17 +83,19 @@ export class Easel extends Sculpt {
       const K = kinds[of[top]]; let nx = 0, ny = 0, nz = 0, t = 0, cr = 0, cg = 0, cb = 0, cv = 0, m = 0;
       for (const i of near) { if (who[i] !== part) continue; m++; const j = i * 3; nx += n[j]; ny += n[j + 1]; nz += n[j + 2]; if (K.paint) { const p = K.paint(uv[j], uv[j + 1], uv[j + 2]); if (p) { t += p.tone ?? 0; if (p.color) { const v = p.cover ?? 1; cr += p.color[0] * v; cg += p.color[1] * v; cb += p.color[2] * v; cv += v; } } } }
       const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], cast = K.glow ? 0 : shade(x * 2, y * 2, z[top]); let ao = 0; for (let q = 0; q < 5; q++) { const i = x * 2 + aox[q] * pix | 0, j = y * 2 + aoy[q] * pix | 0; if (i < 0 || j < 0 || i >= W || j >= H) continue; const e = z[j * W + i] - z[top]; if (e > 0.5 * pix && e < 8 * pix) ao++; }
-      let s = 0.44 + lit * 0.42 + t / m - cast * 0.2 * Math.max(0.35, lit + 0.4) - ao * 0.035 + Math.max(0, 0.55 - nz) * Math.max(0, ny) * 0.22; if (K.gloss) { const g = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]); s += K.gloss * (Math.pow(g, 22) * 0.55 * (1 - cast) - 0.1 + Math.max(0, -ny) * Math.max(0, 0.6 - nz) * 0.3); }
+      let s = 0.44 + lit * 0.42 + t / m * (this.toon ? 0.7 : 1) - cast * 0.2 * Math.max(0.35, lit + 0.4) - (this.toon ? 0 : ao * 0.035) + Math.max(0, 0.55 - nz) * Math.max(0, ny) * 0.22; if (K.gloss) { const g = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]); s += K.gloss * (Math.pow(g, 22) * 0.55 * (1 - cast) - 0.1 + Math.max(0, -ny) * Math.max(0, 0.6 - nz) * 0.3); }
       tone[o] = s; own[o] = part; kind[o] = of[top]; deep[o] = z[top]; if (cv) { const v = Math.max(cv, 1e-6); tint[o4] = cr / v; tint[o4 + 1] = cg / v; tint[o4 + 2] = cb / v; tint[o4 + 3] = cv / m; } normal[o4] = 128 + nx * 127; normal[o4 + 1] = 128 + ny * 127; normal[o4 + 2] = 128 + nz * 127;
     }
     const over = (o: number, k: number) => k >= 0 && own[k] >= 0 && own[k] !== own[o] && deep[k] - deep[o] > 0.8 * pix;
     for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
       const o = y * w + x, i = o * 4, L = x > 0 ? o - 1 : -1, R = x < w - 1 ? o + 1 : -1, T = y > 0 ? o - w : -1, B = y < h - 1 ? o + w : -1;
-      if (own[o] < 0) { if (!outline) continue; const k = L >= 0 && own[L] >= 0 ? L : R >= 0 && own[R] >= 0 ? R : T >= 0 && own[T] >= 0 ? T : B >= 0 && own[B] >= 0 ? B : -1; if (k < 0) continue; const c = kinds[kind[k]].ramp[0]; for (let e = 0; e < 3; e++) color[i + e] = INK[e] * 0.6 + c[e] * 0.32; color[i + 3] = 255; continue; }
-      const K = kinds[kind[o]]; let s = Math.floor(tone[o] * LEVELS + 0.5) / LEVELS; if (!K.glow && (over(o, L) || over(o, R) || over(o, T) || over(o, B))) s -= 0.3;
+      if (own[o] < 0) { if (!outline) continue; const k = L >= 0 && own[L] >= 0 ? L : R >= 0 && own[R] >= 0 ? R : T >= 0 && own[T] >= 0 ? T : B >= 0 && own[B] >= 0 ? B : -1; if (k < 0) continue; const c = kinds[kind[k]].ramp[0]; for (let e = 0; e < 3; e++) color[i + e] = this.toon ? INK[e] * 0.5 + c[e] * 0.34 : INK[e] * 0.6 + c[e] * 0.32; color[i + 3] = 255; continue; }
+      const K = kinds[kind[o]]; let s = this.toon ? step(tone[o] + 0.03) : Math.floor(tone[o] * LEVELS + 0.5) / LEVELS; if (!K.glow && (over(o, L) || over(o, R) || over(o, T) || over(o, B))) s -= 0.3;
       const ramp = K.ramp, at = Math.max(0, Math.min(0.999, s)) * (ramp.length - 1), q = Math.floor(at), a = ramp[q], b = ramp[q + 1] ?? a, v = tint[i + 3], g = 0.62 + Math.max(0, Math.min(1, s)) * 0.55; for (let e = 0; e < 3; e++) color[i + e] = lerp(lerp(a[e], b[e], at - q), tint[i + e] * g, v); color[i + 3] = K.glow ? GLOW : 255;
     }
     for (const [p, c, a, b, glow] of this.spots) { const [px, py, pz] = this.place(p), d = py * this.ct + pz * this.st, X = Math.round(this.ox + px - a * this.px / 2), Y = Math.round(this.oy - (pz * this.ct - py * this.st) - b * this.px / 2); for (let j = Y; j < Y + b * this.px; j++) for (let i = X; i < X + a * this.px; i++) if (i >= 0 && j >= 0 && i < w && j < h && own[j * w + i] >= 0 && deep[j * w + i] < d + 1.6 * this.px) color.set([...c, glow ? GLOW : 255], (j * w + i) * 4); }
     return { color, normal };
   }
 }
+/** An easel for cartoons. */
+export class Toon extends Easel { override toon = true; }

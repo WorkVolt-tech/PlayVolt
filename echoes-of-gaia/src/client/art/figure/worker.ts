@@ -1,9 +1,12 @@
-// Draws people away from the game's own thread, so a new pose never costs a frame.
-import { drawHero } from '../heroic/hero.ts'; import { drawVillager, type Doing } from './people.ts'; import { readLook } from '../../../sim/looks.ts'; import type { Anim } from '../hero.ts'; import { picture } from '../picture.ts';
-/** of: a hero's look from lookOf, or a villager's place in FOLK. */
-export interface Order { id: string; key: number; of: string | number; a: Anim | 'work'; t: number; yaw: number; arm: number; px: number } export interface Done { id: string; key: number; color: Uint8ClampedArray; normal: Uint8Array }
+// Draws people and creatures away from the game's own thread, so a new pose never costs a frame.
+import { drawHero } from '../heroic/hero.ts'; import { drawVillager, type Doing } from './people.ts'; import { readLook } from '../../../sim/looks.ts'; import type { Anim } from '../hero.ts'; import { sculptBeast, type BeastAnim, type Coat } from '../creatures.ts'; import { sculptMount, type MountAnim } from '../mounts.ts'; import { sculptMother, type MotherAnim } from '../quenchmother.ts'; import type { Biome } from '../../../sim/atlas.ts'; import type { Easel } from './easel.ts'; import { picture } from '../picture.ts';
+/** of: a hero's look from lookOf, a villager's place in FOLK, or a creature from creatureOf. */
+export interface Order { id: string; key: number; of: string | number; a: Anim | 'work' | BeastAnim | MountAnim | MotherAnim; t: number; yaw: number; arm: number; px: number } export interface Done { id: string; key: number; color: Uint8ClampedArray; normal: Uint8Array }
+/** A creature as a word, told apart from a hero's look by its first letter. */
+export const creatureOf = { beast: (b: Biome, coat: number) => `@b/${b}/${coat}`, mount: (m: number, coat: number, tack: boolean) => `@m/${m}/${coat}/${tack ? 1 : 0}`, mother: (clad: number) => `@q/${clad}` };
+const creature = (w: string, a: string, t: number, yaw: number, px: number): Easel => { const [k, x, y, z] = w.split('/'); return k === '@b' ? sculptBeast(x as Biome, a as BeastAnim, t, yaw, Number(y) as Coat, undefined, px) : k === '@m' ? sculptMount(Number(x), a as MountAnim, t, yaw, Number(y), z === '1', px) : sculptMother(a as MotherAnim, t, yaw, x === '1', px); };
 /** Anyone, in one pose. */
-export const easelOf = (o: Pick<Order, 'of' | 'a' | 't' | 'yaw' | 'arm' | 'px'>) => { if (typeof o.of === 'number') return drawVillager(o.of, o.a as Doing, o.t, o.yaw, o.px); const { who, cls, worn } = readLook(o.of); return drawHero(who, o.a as Anim, o.t, o.yaw, o.arm, Math.max(0, cls), o.px, worn); };
+export const easelOf = (o: Pick<Order, 'of' | 'a' | 't' | 'yaw' | 'arm' | 'px'>) => { if (typeof o.of === 'number') return drawVillager(o.of, o.a as Doing, o.t, o.yaw, o.px); if (o.of[0] === '@') return creature(o.of, o.a, o.t, o.yaw, o.px); const { who, cls, worn } = readLook(o.of); return drawHero(who, o.a as Anim, o.t, o.yaw, o.arm, Math.max(0, cls), o.px, worn); };
 /** A pose for the world, or a drawing for a menu (no id), which counts its rows from the top and shows no light. */
 export function paint(o: Order): Done { const e = easelOf(o), r = e.render(); return { id: o.id, key: o.key, ...(o.id ? picture(r, e.w) : { color: r.color, normal: new Uint8Array(0) }) }; }
 if (typeof document === 'undefined' && typeof self !== 'undefined' && 'postMessage' in self) self.onmessage = (e: MessageEvent<Order>) => { const d = paint(e.data); (self as unknown as Worker).postMessage(d, [d.color.buffer, d.normal.buffer] as Transferable[]); };
