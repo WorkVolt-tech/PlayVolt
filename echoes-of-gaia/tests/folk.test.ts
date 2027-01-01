@@ -1,4 +1,4 @@
-import { PLAIN } from '../src/sim/looks.ts'; import test from 'node:test'; import assert from 'node:assert/strict';
+import { readFileSync, readdirSync } from 'node:fs'; import { PLAIN } from '../src/sim/looks.ts'; import test from 'node:test'; import assert from 'node:assert/strict';
 import { FOLK, HETTIE, JUNO, STALLS, TALK, folkAt, folkNear, waresOf, wayTo } from '../src/sim/folk.ts'; import { World, waystoneAt } from '../src/sim/world.ts'; import { LANDMARKS } from '../src/sim/atlas.ts'; import { DAY } from '../src/sim/time.ts'; import { MOST } from '../src/sim/items.ts'; import { newStory, readStory } from '../src/sim/story.ts'; import { LINES } from '../src/tale/folk.ts'; import { greeting } from '../src/ui/logic.ts'; import { Sim } from '../src/sim/sim.ts'; import { newPlayer } from '../src/sim/player.ts'; import { Room } from '../src/net/room.ts'; import { readSave, toSave } from '../src/sim/save.ts';
 const w = new World(7), hour = (h: number) => h * DAY / 24;
 test('every way a villager walks is free of walls, water and cliffs', () => {
@@ -32,9 +32,13 @@ test('the story is saved, and broken or older saves start it fresh', () => {
   for (const bad of [null, 4, [], { met: -1 }, { met: 1e12, sold: 'x' }, { met: 1.5, sold: [-1, 0, 'a'] }]) assert.deepEqual(readStory(bad), newStory());
 });
 test('everybody has something to say, and the main six have a word for every class', () => {
-  assert.equal(LINES.length, FOLK.length); for (const l of LINES) { assert.ok(l.first.length && l.hello.length >= 3 && l.topics.length >= 2 && l.bye); if (l.cls) assert.equal(l.cls.length, 6); for (const t of [...l.first, ...l.hello, l.night, ...(l.cls ?? []), ...l.topics.flatMap(q => q.says)]) assert.ok(t.length < 290, `${t.length}: ${t}`); } assert.equal(LINES.filter(l => l.cls).length, 6); FOLK.forEach((f, i) => assert.equal(Boolean(f.trade), LINES[i].door === 'See the stall'));
+  assert.equal(LINES.length, FOLK.length); for (const l of LINES) { assert.ok(l.first.length && l.hello.length >= 3 && l.topics.length >= 2 && l.bye); if (l.moves) assert.equal(l.moves.length, 6); for (const t of [...l.first, ...l.hello, l.night, ...(l.moves ?? []), ...l.topics.flatMap(q => q.says)]) assert.ok(t.length < 290, `${t.length}: ${t}`); } assert.equal(LINES.filter(l => l.moves).length, 6); FOLK.forEach((f, i) => assert.equal(Boolean(f.trade), LINES[i].door === 'See the stall'));
 });
 test('in a room, a villager may walk on while someone still talks and trades', () => {
   let n = 0; const r = new Room(7, () => 'token-' + n++), id = r.join('P', () => {})!.id, p = r.sim.players.get(id)!, who = HETTIE, steps = (k: number) => { for (let i = 0; i < k; i++) r.step(); }; r.command(id, { c: 'born', first: 0, look: PLAIN }); steps(6); const q = folkAt(JUNO, r.clock); Object.assign(p, { x: q.x, y: q.y + 1 }); assert.ok(r.command(id, { c: 'talk', who: JUNO })); assert.equal(p.story.met, 1 << JUNO); steps(6);
   const h = folkAt(who, r.clock); Object.assign(p, { x: h.x, y: h.y + 2 }); p.mats = p.mats.map(() => 99); assert.ok(r.command(id, { c: 'talk', who })); steps(6); r.clock += 5; assert.ok(r.command(id, { c: 'buy', who, n: 0, day: 0 })); for (const bad of [{ c: 'talk' }, { c: 'talk', who: '3' }, { c: 'buy', who, n: 'x', day: 0 }, { c: 'buy' }]) { steps(6); assert.ok(!r.command(id, bad as never)); }
+});
+test('no name of a class from before is left in the source, so none can be read in the game', () => {
+  const all = (d: URL): URL[] => readdirSync(d, { withFileTypes: true }).flatMap(f => f.isDirectory() ? all(new URL(f.name + '/', d)) : [new URL(f.name, d)]);
+  for (const f of all(new URL('../src/', import.meta.url))) assert.ok(!/waykeeper|emberthane|thornstrider|runesinger|gloamdancer|rimewarden/i.test(readFileSync(f, 'utf8')), f.pathname);
 });

@@ -34,11 +34,11 @@ export const COMBOS: readonly Combo[] = [
   { name: 'Held Breath', text: 'Each hit you block makes your next attack 35% stronger, up to three times', flow: [3, 480] },
 ];
 export const specialOf = (k: number): Special | null => MOVES[k]?.id ?? null;
-/** The six classes of before. Move and combo number i were theirs. They live on as the names of six old schools, in saves from that time, and in ready-made heroes. */
-export interface Style { name: string; /** Its element. */ el: number; /** The weapons it knew best, by index: one that strikes, one of magic, one that shoots. */ weapons: [number, number, number] }
+/** The six classes of before. Move and combo number i were theirs. They live on without a name, in saves from that time and as six ready-made heroes. */
+export interface Style { /** Its element. */ el: number; /** The weapons it knew best, by index: one that strikes, one of magic, one that shoots. */ weapons: [number, number, number] }
 export const STYLES: readonly Style[] = [
-  { name: 'Waykeeper', el: 0, weapons: [0, 9, 10] }, { name: 'Emberthane', el: 1, weapons: [5, 8, 15] }, { name: 'Thornstrider', el: 0, weapons: [1, 18, 4] },
-  { name: 'Runesinger', el: 1, weapons: [7, 16, 17] }, { name: 'Gloamdancer', el: 3, weapons: [3, 19, 12] }, { name: 'Rimewarden', el: 2, weapons: [2, 20, 13] },
+  { el: 0, weapons: [0, 9, 10] }, { el: 1, weapons: [5, 8, 15] }, { el: 0, weapons: [1, 18, 4] },
+  { el: 1, weapons: [7, 16, 17] }, { el: 3, weapons: [3, 19, 12] }, { el: 2, weapons: [2, 20, 13] },
 ];
 /** The school a move comes from. */
 export const schoolOf = (k: number) => rolls(k) ? 0 : Math.max(0, k);

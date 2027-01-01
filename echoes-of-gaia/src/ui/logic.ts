@@ -89,8 +89,8 @@ export function goalOf(s: Story, mats: readonly number[], x: number, y: number, 
   return { id, name: taleOf(id).name, text: taleOf(id).goals[l[1]], n: t.k === 'bring' ? Math.min(t.n, mats[t.at]) : l[2], need, ...(at ? { x: at.x, y: at.y } : {}), far, way: at ? far < 4 ? 'Right here' : `${Math.round(far)} paces ${bearing(at.x - x, at.y - y)}` : '', wait: 'night' in t && Boolean(t.night) && !isNight(hourAt(clock)) };
 }
 /** What someone opens with: an introduction the first time, then a greeting that changes with the day. */
-export function greeting(who: number, s: Story, /** The move in use, or -1 to leave it unsaid. They speak of the old school it comes from. */ move: number, day: number, hour: number): string[] {
-  const L = LINES[who], own = move >= 0 && L.cls ? [L.cls[schoolOf(move)]] : []; if (!(s.met >> who & 1)) return [...L.first, ...own]; if (hour >= 21 || hour < 5) return [L.night];
+export function greeting(who: number, s: Story, /** The move in use, or -1 to leave it unsaid. They have something to say about it. */ move: number, day: number, hour: number): string[] {
+  const L = LINES[who], own = move >= 0 && L.moves ? [L.moves[schoolOf(move)]] : []; if (!(s.met >> who & 1)) return [...L.first, ...own]; if (hour >= 21 || hour < 5) return [L.night];
   const all = [...(afterOf(who, s).hello ?? L.hello), ...own]; return [all[(day * 2 + (hour >= 13 ? 1 : 0) + who) % all.length]];
 }
 

@@ -84,7 +84,7 @@ export function daze(e: Enemy, ticks = DAZE) { setMood(e, 'stun', ticks); e.pois
 /** What a creature may ask of the world around it. */
 export interface Mind {
   world: World; tick: number; players: Map<number, Player>; enemies: Map<string, Enemy>;
-  random(): number; safe(p: Player): boolean; /** Where a creature believes this player is: a Runesinger's image can fool it. */ where(p: Player, e: Enemy): { x: number; y: number }; /** Asks for a turn to attack. */ turn(e: Enemy): boolean;
+  random(): number; safe(p: Player): boolean; /** Where a creature believes this player is: the image left by a back step can fool it. */ where(p: Player, e: Enemy): { x: number; y: number }; /** Asks for a turn to attack. */ turn(e: Enemy): boolean;
   harm(e: Enemy, r: number): void; orb(e: Enemy): void; /** Hot iron meets cold water. */ quench(e: Enemy): void; tell(k: 'alert' | 'crash' | 'land', e: Enemy): void;
 }
 const aim = (e: Enemy, x: number, y: number) => { const l = Math.hypot(x, y); if (l > 1e-6) { e.dx = x / l; e.dy = y / l; } };

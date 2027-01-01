@@ -2,7 +2,7 @@
 import { Sculpt, mat, type V3 } from './sculpt.ts';
 const WOOD = mat('#53331f #83522f #b57a45 #dba868'), LEAF = mat('#2f5b45 #4c8a5c #7cbb76 #b7e29a'), STRING = mat('#cfc4b0 #fff6e4'), RIME = mat('#2f5c94 #5c9ccc #a4dcf4 #f0fcff'), FROST = mat('#78d0ff #d0f4ff #ffffff', { glow: true });
 const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
-/** The wall of ice a Rimewarden braces behind. at: its middle, already in front of them. */
+/** The wall of ice a hero braces behind. at: its middle, already in front of them. */
 export function iceWall(g: Sculpt, at: V3) { g.next(); for (let i = -7; i <= 7; i++) for (let j = -9; j <= 9; j++) { const edge = Math.abs(i) / 7.6 + Math.max(0, -j - 3) * 0.13 + Math.max(0, j - 6) * 0.22; if (edge > 1.02) continue; g.ball(add(at, [i, 1.4 - i * i * 0.035, j]), 1.05, edge > 0.8 || (i + j * 2) % 9 === 0 ? FROST : RIME); } g.next().limb(add(at, [0, 2.4, -6]), add(at, [0, 2.4, 6]), 1, 1, FROST).limb(add(at, [-3.6, 2.2, 2]), add(at, [3.6, 2.2, 2]), 0.9, 0.9, FROST); }
-/** What a Thornstrider hangs from: two great leaves held between the hands. flap: 0 to 1. */
+/** What a gliding hero hangs from: two great leaves held between the hands. flap: 0 to 1. */
 export function wings(g: Sculpt, a: V3, b: V3, flap: number) { const m: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 1, (a[2] + b[2]) / 2 + 7.5 + flap]; for (const [h, d] of [[a, 1], [b, -1]] as const) { const tip: V3 = [h[0] + d * 7, h[1] - 3, h[2] - 2 + flap * 2]; g.next(); for (let i = 0; i <= 8; i++) { const k = i / 8, w = Math.sin(0.35 + k * 2.6) * 5, p: V3 = [m[0] + (tip[0] - m[0]) * k, m[1] + (tip[1] - m[1]) * k, m[2] + (tip[2] - m[2]) * k * k]; g.limb(add(p, [0, 1, 0]), add(p, [0, -w * 1.5, -0.6]), 1.5, 1, LEAF); } g.next().limb(m, tip, 0.9, 0.6, WOOD).limb(h, add(m, [d * 5, 0, -1]), 0.55, 0.55, STRING); } }
