@@ -227,3 +227,18 @@ Measured with bots (`scripts/balance.ts`) and in software graphics (`scripts/per
 - Room server, four players fighting: 0.07 to 0.08 ms a tick (99 in 100 under 0.34 ms) and 13 KB/s to each player before packing, both the same as 0.19.0.
 
 **Tests.** `tests/characters.test.ts` (no damage keystone is a trap or the only choice), `tests/progress.test.ts` (nothing is held for ever).
+
+### After the owner's try on an iPhone 13: 0.27.1
+
+The owner found 0.27.0 good on a PC and **unbearable on an iPhone 13**. The performance figures above were taken in desktop Chromium with a slowed processor. They measured our own script time and missed what the change of pipeline cost the graphics side, so they must not be read as "runs well on phones".
+
+Found in Safari's engine (WebKitGTK, software graphics, touch layout) and by counting graphics calls:
+- **Uploads.** Each new pose went to the graphics card row by row, twice: about 330 uploads a frame while running, against about 107 in 0.19.0. Each pose now goes up in one piece (`art/picture.ts`, `Cells` in `art/sheets.ts`), at most six pictures a frame.
+- **Programs built in mid-play.** Every sword arc and every warning on the ground built its graphics program anew (16 in one short fight, 19 in the next), because the last material using it had been thrown away. They are now built while the game loads and kept (`View.warm`, `View.keep`).
+- **Automatic quality made it worse.** Going to low rebuilt the programs of everything in sight, and a phone held at 30 frames a second by Low Power Mode was pushed down for nothing. Phones now keep one route for every quality, and the game goes back up when going down did not help.
+- **Full-screen copies.** Two passes became one, phones skip multisampling and draw shadows every second frame.
+- **Lost graphics.** When the phone takes the graphics away from a page in the background, everyone is drawn again.
+
+Time between frames in that engine, median / slowest in a hundred, 0.27.0 (one run) against 0.27.1 (two runs): standing 64/72 to 35-38/43-48 ms, running 73/88 to 43-47/63-71, fighting 65/90 to 41-50/59-79, among creatures 76/167 to 47-61/72-151. One program is still built on entering the Ringworks. Graphics were drawn by the processor here. **No real iPhone has been tried by us**, so these show the direction, not the frame rate to expect.
+
+Detail in the art is not the limit: Safari's engine draws a hero in the same time as Chrome's (15 ms against 16), on a thread of its own. `tests/browser.integration.ts phone` keeps all of this from coming back.

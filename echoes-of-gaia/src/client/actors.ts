@@ -15,9 +15,9 @@ const EYE = [Math.sin(PITCH), Math.cos(PITCH)];
 const quad = (cell: number, foot: number) => { const s = cell / PX, g = new THREE.PlaneGeometry(s, s * TALL).translate(0, (foot / cell - 0.5) * s * TALL, 0), n = g.getAttribute('normal'); for (let i = 0; i < n.count; i++) n.setXYZ(i, 0, 0.62, 0.78); return g as THREE.PlaneGeometry; };
 
 export class Actors {
-  private live = new Map<string, Actor>(); private scene: THREE.Scene; private world: World; private sheets = new Map<string, Sheet | Reel>(); private shadeMat: THREE.MeshBasicMaterial; private disc = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
+  private gpu: THREE.WebGLRenderer; private live = new Map<string, Actor>(); private scene: THREE.Scene; private world: World; private sheets = new Map<string, Sheet | Reel>(); private shadeMat: THREE.MeshBasicMaterial; private disc = new THREE.PlaneGeometry(1.5, 1.5).rotateX(-Math.PI / 2);
   private figurePlane = quad(FIG, SOLE + 2.5); private beastPlane = quad(BEAST.cell, BEAST.foot); private mountPlane = quad(MOUNT.cell, MOUNT.foot); private motherPlane = quad(MOTHER.cell, MOTHER.foot); private elderPlane = quad(BEAST.cell * HUGE, BEAST.foot * HUGE);
-  constructor(scene: THREE.Scene, world: World) { this.scene = scene; this.world = world; const [c, g] = canvas(24, 24); g.fillStyle = 'rgba(20,12,40,.42)'; for (let j = -5; j <= 5; j++) { const w = Math.round(Math.sqrt(1 - (j / 5.6) ** 2) * 8); g.fillRect(12 - w, 12 + j, w * 2, 1); } this.shadeMat = new THREE.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false }); }
+  constructor(scene: THREE.Scene, world: World, renderer: THREE.WebGLRenderer) { this.gpu = renderer; this.scene = scene; this.world = world; const [c, g] = canvas(24, 24); g.fillStyle = 'rgba(20,12,40,.42)'; for (let j = -5; j <= 5; j++) { const w = Math.round(Math.sqrt(1 - (j / 5.6) ** 2) * 8); g.fillRect(12 - w, 12 + j, w * 2, 1); } this.shadeMat = new THREE.MeshBasicMaterial({ map: texture(c), transparent: true, depthWrite: false }); }
   private sheet(kind: Kind): Sheet | Reel {
     if ('look' in kind || 'folk' in kind) { const folk = 'folk' in kind, key = folk ? 'v' + kind.folk : `h${kind.look}/${kind.weapon}`; let r = this.sheets.get(key); if (!r) { r = folk ? new Reel(kind.folk) : new Reel(kind.look, kind.weapon); this.trim(); this.sheets.set(key, r); } return r; }
     const key = 'mother' in kind ? 'q' + kind.mother : 'mount' in kind ? `r${kind.mount}${kind.coat}${kind.tack ? 't' : ''}` : kind.beast + kind.coat; let s = this.sheets.get(key);
@@ -29,7 +29,9 @@ export class Actors {
   /** Asks for a creature's sheet that will be needed soon. It is drawn a little each frame. People are drawn picture by picture. */
   soon(kind: Exclude<Kind, { look: string } | { folk: number }>) { this.sheet(kind); }
   /** Continues drawing any sheet that is still incomplete. */
-  work(ms: number) { for (const s of this.sheets.values()) if (s instanceof Reel) s.work(ms / 2); for (const s of this.sheets.values()) if (!s.ready && s instanceof Sheet) { if (s.work(ms)) for (const a of this.live.values()) if (a.sheet === s) for (const m of a.maps) { m.clearUpdateRanges(); m.needsUpdate = true; } return; } }
+  work(ms: number) { let most = 6; for (const s of this.sheets.values()) if (s instanceof Reel) { s.work(ms / 2); most -= s.send(this.gpu, most); } for (const s of this.sheets.values()) if (s instanceof Sheet && !s.ready) { s.work(this.gpu, ms); return; } }
+  /** The graphics card forgot everything, as phones do with a game left in the background: draw everyone again. */
+  forget() { for (const [k, a] of this.live) this.remove(k, a); for (const s of this.sheets.values()) s.dispose(); this.sheets.clear(); }
   /** Places an actor for this frame and returns the height it is drawn at. */
   draw(key: string, kind: Kind, x: number, z: number, p: Pose, dt: number): number {
     const ground = this.world.height(x, z), pick = (s: Sheet | Reel) => s instanceof Reel ? s.show(p.fig!.a, p.fig!.t, p.fig!.dir) : p.cell ?? 0; let sheet = this.sheet(kind), shown = pick(sheet), a = this.live.get(key);
@@ -42,8 +44,7 @@ export class Actors {
       const ghost = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({ map, alphaTest: 0.5, color: 'folk' in kind ? '#f0dca8' : hero || kind.seat !== undefined ? GHOST[(kind.seat ?? 0) % 4] : '#ff6a78', transparent: true, opacity: hero ? 0.55 : 0.3, depthFunc: THREE.GreaterDepth, depthWrite: false, fog: false })); ghost.renderOrder = 5;
       a = { body, ghost, shade: new THREE.Mesh(this.disc, this.shadeMat), maps: [map, normalMap], sheet, x, z, y: ground, seen: true }; this.scene.add(a.body, a.ghost, a.shade); this.live.set(key, a);
     }
-    // Twins share one texture, and whichever is drawn first sends it: so each of them is told what is new.
-    const rows = sheet.need(shown); if (rows) for (const q of this.live.values()) if (q.sheet === sheet) for (const m of q.maps) { for (const r of rows) m.addUpdateRange(r.start, r.count); m.needsUpdate = true; }
+    if (sheet instanceof Sheet) sheet.need(this.gpu, shown);
     if (Math.hypot(x - a.x, z - a.z) > 4) a.y = ground; else a.y += (ground - a.y) * Math.min(1, dt * p.settle);
     a.seen = true; a.x = x; a.z = z; const n = p.near ?? 0, elder = 'mother' in kind || ('beast' in kind && kind.coat === ELDER), big = 'mount' in kind || elder, g = n || big ? n + 0.4 : 0; a.body.position.set(x, a.y + p.lift + EYE[0] * n, z + EYE[1] * n); a.ghost.position.set(x, a.y + p.lift + EYE[0] * g, z + EYE[1] * g); a.shade.visible = big || p.near === undefined; a.shade.position.set(x, ground + 0.03, z + 0.08); a.shade.scale.setScalar((elder ? 2.3 : big ? 1.7 : 1) * (1 - Math.min(0.5, p.lift * 0.4)));
     const col = shown % sheet.cols, row = Math.floor(shown / sheet.cols); for (const m of a.maps) { m.repeat.set((p.flip ? -1 : 1) / sheet.cols, 1 / sheet.rows); m.offset.set((col + (p.flip ? 1 : 0)) / sheet.cols, 1 - (row + 1) / sheet.rows); }
