@@ -176,3 +176,28 @@ Moves are two points from the middle, combos three. Each has a node behind it th
 **Bots.** Ringworks boss: 51 of 54 won (52 in 0.24.0). Four elders: 500 of 576 (481 in 0.24.0). A plain adventurer with each of the seven moves does about as well, except that the bots glide straight into the first elder and lose (3 of 32; 12 of 32 with the whole Thornstrider style in 0.24.0). Look at this in phase 8 with people, not bots.
 
 **Tests.** `tests/moves.test.ts` (Wide Berth, every move with every combo), `tests/characters.test.ts` (learned one by one, gifts, taught moves, old heroes), `tests/story.test.ts` (lessons), `tests/ringworks.test.ts` (all moves in the steam), `tests/logic.test.ts` (names on the tree), browser parts `hero` and `admin`.
+
+## Phase 7, moving heroes over and keeping co-op in step: built, 0.26.0
+
+Testers play 0.19.0: save version 10, protocol 13. This branch: save version 14, protocol 19.
+
+**What an old hero keeps.** Level, experience, weapon mastery, magic skills and their slots, echoes, carried weapons, worn gear, bag, chest, materials, companions, animals, quests, places, chests opened. Their class's move, combo and gift stay without a point. All tree points come back, and the look can be changed once for free. `tests/fixtures/old-heroes.json` holds 30 heroes that the last build of each save version (2 to 13) made and read back with its own code, all six classes for version 10 (`scripts/old-heroes.ts` makes them). `tests/migrate.test.ts` compares every field. Add one for each new save version and never delete any. Version 1 has none: the repository has no build with it in this folder.
+
+**What the player sees.** Once, a "Welcome back" notice with what was kept and how many points there are (`src/ui/Back.tsx`). `Save.past` is the version a hero came over from, until the notice is closed (command `read`).
+
+**Nothing is written over.**
+- The last save of the older version stays beside the new one: `wildreach-solo-v10` on the device, `hero-v10` in the hero's record on the server, also when the hero is handed from room to room. Erasing a hero erases these too.
+- A hero saved by a *newer* build is left alone. A device says so on the title. A server answers `newer` and does not begin a new hero in its place, which is what every server before 0.26.0 does.
+
+**Fault found on the way, also live in 0.19.0.** The room stored a co-op hero only when level, gear worn, skills or places had changed. What was bought, taken apart, tamed or done for a quest after the last such change was lost on going to another room. Now everything that belongs to the hero counts (`gist` in `src/server/wild-room.ts`).
+
+**Release order.** One push to the branch the website and the room server are built from starts both. They finish at different times:
+- Old page, new server: "There is a newer version", Reload. The seat is held.
+- New page, old server: "The co-op server is being updated", Try again. (Before, it asked to reload over and over.)
+- Rooms that are open carry on: a room stored by the 0.19.0 server is taken up with everyone in their seat (`tests/upgrade.integration.ts`; with `OLD_WORKER=` it runs the real older server first).
+
+**There is no way back to 0.19.0 on the server.** It would not read the new heroes and would begin new ones in their place. If something is wrong after the release, repair it and go forward. The older copies make it possible to move a hero over again.
+**A tab left open on 0.19.0** can still write its old hero over the new one on that device, if it goes on being played there. The new one is then in `wildreach-solo-backup`. The live build cannot be taught otherwise. Tell testers to close other tabs.
+
+**In step.** With 50 ms of delay each way, all seven moves are predicted without a correction, and a friend is shown the same act, moment and place at every shared tick (`tests/upgrade.integration.ts`).
+**Also mended.** Solo play stands still under a menu and did not draw again when the window changed size, so turning a phone blanked the world behind it.

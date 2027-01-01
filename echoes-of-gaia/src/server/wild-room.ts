@@ -1,13 +1,14 @@
 // One co-op room: sockets, timing and storage around the shared `Room`, which holds all the rules.
 // The server may stop this object at any moment, so whatever must last is written to storage.
-import { Room, type Checkpoint } from '../net/room.ts'; import { readSave, type Save } from '../sim/save.ts'; import { STYLES } from '../sim/styles.ts'; import { WORLD_SEED } from '../sim/atlas.ts'; import { HZ } from '../sim/player.ts'; import { PROTOCOL, type Down, type Gone } from '../net/protocol.ts';
+import { Room, type Checkpoint } from '../net/room.ts'; import { isNewer, readSave, type Save } from '../sim/save.ts'; import { STYLES } from '../sim/styles.ts'; import { WORLD_SEED } from '../sim/atlas.ts'; import { HZ } from '../sim/player.ts'; import { PROTOCOL, type Down, type Gone } from '../net/protocol.ts';
 import type { Opened } from './hero.ts'; import { stub, type Env, type Socket, type State } from './runtime.ts';
 const mint = () => crypto.randomUUID(), KEY = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 /** All in seconds. A test may shorten them. */
 const TIMES = { /** between checkpoints of a room */ checkpoint: 15, /** between saves of a hero that learned something */ hero: 20, /** before a silent connection is dropped */ silent: 10, /** before a player who does nothing is let go */ idle: 900, /** before a room with nobody connected closes */ empty: 1800, /** to send the first message */ join: 10 };
 /** Messages: a burst after a stall is fine, a steady flood is not. An honest client sends 30 a second. */
 const BURST = 600, RATE = 60, GUESTS = 12;
-const gist = (s: Save) => JSON.stringify([s.b, s.found, s.ways, s.home]);
+/** Everything a hero has or did. Left out: what changes by the second and does not matter in another room. */
+const gist = ({ x: _x, y: _y, hp: _h, clock: _c, vigor: _v, fall, ...s }: Save) => JSON.stringify([s, fall > 0]);
 
 export class WildRoom {
   private state: State; private env: Env; private times = TIMES; private room: Room | null = null; private code = ''; /** Everyone plays a ready-made hero, and nothing is written to anyone's own hero. */ private visit = false; private sockets = new Map<number, Socket>();
@@ -37,7 +38,7 @@ export class WildRoom {
   private listen(ws: Socket) {
     ws.accept(); let id = -1, joining = false, open = true, budget = BURST, seen = Date.now(); this.waiting++; let waits = true;
     const settle = () => { if (waits) { waits = false; this.waiting--; clearTimeout(early); } }, early = setTimeout(() => { settle(); if (id < 0) close(1000, 'Nobody joined'); }, this.times.join * 1000);
-    const send = (m: Down) => { try { ws.send(JSON.stringify(m)); } catch { /* the close event handles it */ } }, close = (c: number, why: string) => { try { ws.close(c, why); } catch { /* already closed */ } }, gone = (why: Gone) => { send({ t: 'gone', why }); close(1000, why); };
+    const send = (m: Down) => { try { ws.send(JSON.stringify(m)); } catch { /* the close event handles it */ } }, close = (c: number, why: string) => { try { ws.close(c, why); } catch { /* already closed */ } }, gone = (why: Gone) => { send({ t: 'gone', why, v: PROTOCOL }); close(1000, why); };
     const bye = () => { open = false; settle(); if (id >= 0 && this.sockets.get(id) === ws) this.away(id); id = -1; };
     ws.addEventListener('message', e => {
       const now = Date.now(); budget = Math.min(BURST, budget + (now - seen) * RATE / 1000) - 1; seen = now;
@@ -67,7 +68,7 @@ export class WildRoom {
       let hero: Opened | null = null, use = token; const body = JSON.stringify({ room: this.code, name });
       if (key) { const r = await stub(this.env.HEROES, key).fetch('https://hero/open', { method: 'POST', body, headers: { 'X-Hero': key } }); if (r.ok) hero = await r.json() as Opened; else if (r.status !== 404) throw new Error('hero ' + r.status); }
       if (!hero) { use = mint(); const r = await stub(this.env.HEROES, use).fetch('https://hero/create', { method: 'POST', body }); if (!r.ok) throw new Error('hero ' + r.status); }
-      room = this.room; if (!room) return 'missing';
+      room = this.room; if (!room) return 'missing'; if (isNewer(hero?.save)) return 'newer';                // never start afresh over a hero we cannot read
       const save = readSave(hero?.save) ?? undefined; if (save) this.stored.set(use, gist(save));
       const seat = open() ? room.join(name || hero?.name || '', send, { token: use, save, visit: true }) : null; if (seat) void this.persist(); return seat;
     } finally { this.coming.delete(token); }

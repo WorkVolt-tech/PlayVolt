@@ -16,6 +16,7 @@ export interface Player {
   hop: [number, number, number, number, number] | null;   // from x,y to x,y over n ticks
   winded: boolean;                        // stamina hit zero: no sprint until it recovers
   hp: number; maxHp: number; sta: number; atk: number; def: number;
+  /** Save version this hero came over from, until the player has read what became of them. Otherwise 0. */ past: number;
   b: Build; /** Which of the three carried weapons is in hand. */ arm: 0 | 1 | 2; mp: number; maxMp: number;
   /** Ticks until each skill can be cast again. Replaced, never changed in place, because a prediction may share it. */ cds: number[];
   spell: number; casts: number; /** A spell pressed a moment too early, and for how long it still counts. */ want: number; wantT: number;
@@ -63,7 +64,7 @@ export const MOVE = { walk: 5.2, sprint: 8.2, drain: 14, regen: 22, recover: 30,
 
 export function newPlayer(id: number, name: string): Player {
   const a = arrivalAt(0, id);
-  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, loads: COUNTER.loads, reload: 0, primed: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
+  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, loads: COUNTER.loads, reload: 0, primed: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, past: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
 }
 export const weaponOf = (p: Player): Weapon => WEAPONS[p.b.w[p.arm]], rankOf = (p: Player) => p.b.m[p.b.w[p.arm]];
 /** Can we raise a guard now? Striking weapons need stamina, shooting ones a loaded shot. A force field always comes up. */

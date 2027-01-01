@@ -31,7 +31,8 @@ export class View {
     this.composer = new EffectComposer(r, new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 2 })); this.composer.addPass(new RenderPass(this.scene, this.cam)); this.composer.addPass(this.bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.3, 0.5, 1.15)); this.composer.addPass(this.grade = new ShaderPass(Grade)); this.composer.addPass(new OutputPass()); this.resize();
   }
   get size() { return { w: this.el.clientWidth || innerWidth, h: this.el.clientHeight || innerHeight }; }
-  resize() { const { w, h } = this.size, r = Math.min(devicePixelRatio, [0.75, 1, 1.5][this.quality]); this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(r); this.composer.setSize(w, h); this.grade.uniforms.px.value.set(1 / w, 1 / h); this.cam.aspect = w / h; this.cam.fov = w < h ? 36 : 26; this.cam.updateProjectionMatrix(); }
+  /** The picture was wiped by a change of size and has to be drawn again, even while the game stands still. */ stale = false;
+  resize() { this.stale = true; const { w, h } = this.size, r = Math.min(devicePixelRatio, [0.75, 1, 1.5][this.quality]); this.renderer.setPixelRatio(r); this.renderer.setSize(w, h, false); this.composer.setPixelRatio(r); this.composer.setSize(w, h); this.grade.uniforms.px.value.set(1 / w, 1 / h); this.cam.aspect = w / h; this.cam.fov = w < h ? 36 : 26; this.cam.updateProjectionMatrix(); }
   setQuality(q: Quality) { if (q !== this.quality) { this.quality = q; this.resize(); } }
   /** Jump the camera instead of gliding, and load everything around the new spot. */
   cut(x: number, z: number) { this.focus.set(x, this.world.height(x, z), z); this.look.x = this.look.z = 0; this.stream(x, z, Infinity); }

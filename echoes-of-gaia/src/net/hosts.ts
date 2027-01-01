@@ -1,7 +1,7 @@
 // Where the room runs. The game talks to a Host and cannot tell solo from co-op.
 import { World } from '../sim/world.ts'; import type { Save } from '../sim/save.ts'; import { WORLD_SEED } from '../sim/atlas.ts';
 import { Prediction } from './prediction.ts'; import { Room } from './room.ts'; import { PROTOCOL, type Command, type Down, type Gone, type Up } from './protocol.ts';
-export type Status = 'connecting' | 'ready' | 'reconnecting' | 'lost' | Gone;
+export type Status = 'connecting' | 'ready' | 'reconnecting' | 'lost' | /** This page is newer than the server. */ 'behind' | Gone;
 export interface Host { /** A visit that leaves no trace on this device. */ readonly fleeting: boolean; readonly world: World; readonly net: Prediction; readonly code: string | null; readonly practice: boolean; /** Lets this player use the editor. Only solo play can grant it on this device. */ allowEditor(): void; readonly editor: boolean; undoable(): number; readonly status: Status; /** Nothing has arrived for a moment. */ readonly weak: boolean; onStatus: (s: Status) => void; step(): void; command(c: Command): void; save(): Save | null; close(leave: boolean): void }
 
 export class SoloHost implements Host {
@@ -47,7 +47,7 @@ export class OnlineHost implements Host {
     ws.onmessage = e => {
       if (ws !== this.ws) return; const m = JSON.parse(e.data as string) as Down; this.heard = performance.now();
       if (m.t === 'seat') { this.token = m.token; this.tries = 0; this.onSeat(m.token); this.set('ready'); }
-      else if (m.t === 's') this.net.receive(m); else { this.closed = true; this.set(m.why); }
+      else if (m.t === 's') this.net.receive(m); else { this.closed = true; this.set(m.why === 'old' && (m.v ?? 0) < PROTOCOL ? 'behind' : m.why); }
     };
     ws.onclose = () => { if (ws === this.ws) this.broken(); };
   }

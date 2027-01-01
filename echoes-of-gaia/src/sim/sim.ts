@@ -48,7 +48,7 @@ const haven = (x: number, y: number) => LANDMARKS.some(l => Math.hypot(l.x - x, 
 export type PetChange = { c: 'charm'; tier: number } | { c: 'side' | 'free'; id: number } | { c: 'name'; id: number; name: string };
 /** Animals to ride. id names one of ours. */
 export type SteedChange = { c: 'saddle' } | { c: 'mount' | 'loose'; id: number } | { c: 'call'; id: number; name: string };
-export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; first: number; look: readonly number[] } | { c: 'move' | 'combo'; n: number } | { c: 'dress'; look: readonly number[] } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' } | GearChange | PetChange | SteedChange | FolkChange | QuestChange | AdminChange;
+export type Change = { c: 'learn'; i: number } | { c: 'slot'; slot: number; i: number } | { c: 'equip'; hand: number; weapon: number } | { c: 'respec' } | { c: 'born'; first: number; look: readonly number[] } | { c: 'move' | 'combo'; n: number } | { c: 'dress'; look: readonly number[] } | { c: 'grow'; path: number[] } | { c: 'prune'; id: number } | { c: 'uproot' } | /** The player has read what a new version did to their hero. */ { c: 'read' } | GearChange | PetChange | SteedChange | FolkChange | QuestChange | AdminChange;
 /** Villagers. n: place among today's wares. day: as the buyer saw it, since wares change overnight. */
 export type FolkChange = { c: 'talk'; who: number } | { c: 'buy'; who: number; n: number; day: number };
 /** Quests. step: the one that was heard out, so a late or repeated message does nothing; -1 takes an offer. */
@@ -133,7 +133,7 @@ export class Sim implements Mind, Pack {
   forgetEdits(id: number) { this.before.delete(id); }
   /** Learning, quick slots, weapons and starting the skills over. Every request is checked against the rules here. */
   change(id: number, c: Change): boolean {
-    const p = this.players.get(id); if (!p || p.act === 'down') return false; const g = this.gear(p, c) ?? this.kennel(p, c) ?? this.stall(p, c) ?? this.speak(p, c) ?? this.errand(p, c); if (g !== null) return g; let b: Build | null = null;
+    const p = this.players.get(id); if (!p || p.act === 'down') return false; if (c.c === 'read') { p.past = 0; return true; } const g = this.gear(p, c) ?? this.kennel(p, c) ?? this.stall(p, c) ?? this.speak(p, c) ?? this.errand(p, c); if (g !== null) return g; let b: Build | null = null;
     if (c.c === 'learn') b = learn(p.b, c.i); else if (c.c === 'slot') b = setSlot(p.b, c.slot, c.i); else if (c.c === 'equip') { if (this.fighting(p)) return false; b = equip(p.b, c.hand, c.weapon); } else if (c.c === 'grow') b = grow(p.b, c.path);
     else if (c.c === 'born') { b = born(this.practice ? { ...p.b, k: -1, n: [] } : p.b, c.first, c.look); /* Practice opens every move and combo, and gives back the points they cost. */ if (b && this.practice) { const all = everyArt(); b = { ...b, n: all, x: [0, all.length, 0] }; } if (b) { become(p, b); p.hp = p.maxHp; p.mp = p.maxMp; if (this.practice) this.stock(p); } }
     else if (c.c === 'move' || c.c === 'combo') { if (p.act !== 'idle' || p.air || p.land || this.fighting(p)) return false; b = c.c === 'move' ? useMove(p.b, c.n) : useCombo(p.b, c.n); if (b) { p.flow = p.flowT = p.foot = p.after = p.mirror = 0; } }

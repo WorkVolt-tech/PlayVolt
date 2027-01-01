@@ -1,7 +1,7 @@
 import type { Change, Ev, Mood } from '../sim/sim.ts'; import type { Act, Player } from '../sim/player.ts'; import type { Build } from '../sim/progress.ts'; import type { BeastMood } from '../sim/beasts.ts'; import type { WildMood } from '../sim/herds.ts';
 export const SNAP_EVERY = 3, VIEW = 22, CAPACITY = 4;         // 20 snapshots a second; events and enemies within VIEW tiles
 /** Raise this whenever a message or a rule both sides run changes. An older client is asked to reload. */
-export const PROTOCOL = 18;
+export const PROTOCOL = 19;
 export const HOLD_SECONDS = 300;                              // a locked phone or lost connection keeps its seat this long
 /** id, name, x, y, fx, fy, gait, act, t, combo, hp, max hp, aid, weapon in hand (armOf), spell being cast, level, 1 warded, 2 in the air and 4 a master of that weapon, class, colours and gear (lookOf), what they ride (rideLook) */
 export type PeerRow = [number, string, number, number, number, number, 0 | 1 | 2, Act, number, number, number, number, number, number, number, number, number, string, number];
@@ -27,7 +27,7 @@ export type InputRow = [seq: number, mx: number, my: number, btn: number];
 /** Client to server. */
 export type Up = { t: 'join'; v: number; name: string; /** Our hero's key, from an earlier seat. */ token?: string; /** Class of the ready-made hero to play, in a room made for a visit. */ visit?: number } | { t: 'i'; b: InputRow[]; /** Tick of the world on screen, so the server can judge hits by it. */ v: number } | { t: 'cmd'; cmd: Command } | { t: 'leave' };
 /** Why the server let us go for good. */
-export type Gone = 'full' | 'missing' | 'replaced' | 'idle' | 'old' | /** This room is for ready-made heroes: choose one first. */ 'visit';
+export type Gone = 'full' | 'missing' | 'replaced' | 'idle' | 'old' | /** Saved by a newer build than this server runs, so it stays untouched. */ 'newer' | /** This room is for ready-made heroes: choose one first. */ 'visit';
 /** Server to client. */
-export type Down = Snap | { t: 'seat'; id: number; /** Names our hero on the server. Whoever holds it plays that hero, so it is never shown to others. */ token: string; seed: number } | { t: 'gone'; why: Gone };
+export type Down = Snap | { t: 'seat'; id: number; /** Names our hero on the server. Whoever holds it plays that hero, so it is never shown to others. */ token: string; seed: number } | { t: 'gone'; why: Gone; /** What the server speaks. Servers before 19 do not say. */ v?: number };
 export { DAY, START_CLOCK } from '../sim/time.ts';

@@ -126,6 +126,8 @@ export const STATUS: Partial<Record<Status, [title: string, detail: string]>> = 
   replaced: ['Playing somewhere else', 'Your hero was opened in another tab or room.'],
   idle: ['You were away a while', 'Your hero left the island so nothing could happen to them. Nothing is lost.'],
   old: ['There is a newer version', 'Reload the page to keep playing with your friends.'],
+  behind: ['The co-op server is being updated', 'Your hero is safe. Try again in a minute or two. Solo play works in the meantime.'],
+  newer: ['The co-op server is being updated', 'Your hero was last played in a newer version than this server runs, so it is left exactly as it is. Try again in a few minutes.'],
   visit: ['A visit to the Ringworks', 'Everyone in this room plays a ready-made hero. Go back and join with the code to choose yours.'],
 };
 /** What differs in a visit, where no hero is kept. */
@@ -138,6 +140,11 @@ export const TRIP_STATUS: Partial<Record<Status, [title: string, detail: string]
 export const refusalText = (why: Refusal, s: Skill, short: number) => ({ full: 'Highest rank', asleep: 'Asleep', depth: `${short} more ${short === 1 ? 'point' : 'points'} here first`, first: s.req ? `Learn ${SKILLS[skillAt(s.req)].name} first` : '', points: 'No points left' })[why];
 // ---- moves, combos, attributes and the tree
 export const ATTR_TEXT = ['Heavier blows. Creatures are dazed sooner.', 'A surer hand. More critical hits.', 'Stronger spells and more mana.', 'Critical hits do more. Spells are ready sooner.', 'More health, and less damage taken.'];
+/** Shown once to a hero from an older version. */
+export const BACK = { title: 'Welcome back', free: 'There are no classes any more. Every hero is an adventurer who can learn anything, and yours has kept what it earned.', later: 'Moves, combos and the skill tree have changed. Your hero has kept what it earned.',
+  kept: (lv: number) => `Level ${lv}, weapon mastery, magic, gear, companions and quests are as you left them.`, fights: (move: string, combo: string) => `You still know ${move} and ${combo}, and can now learn all the others.`, points: (n: number) => `The skill tree is a new one, shared by everybody. What you had put into the old one is yours to spend again: ${n} ${n === 1 ? 'point' : 'points'} in all.`, look: 'There are new faces, hair and clothes. You can change yours once for free, under Hero, You.', spend: 'Open the tree', on: 'Play on' };
+export const OLDER_LOOK = 'Open a hero from version 0.19.0';
+export const AHEAD = (n: number) => `${n === 1 ? 'A hero' : `${n} heroes`} on this device ${n === 1 ? 'was' : 'were'} saved by a newer version of the game. ${n === 1 ? 'It is' : 'They are'} safe. Load this page again to play ${n === 1 ? 'it' : 'them'}.`;
 export const CREATE = { looks: 'Who are you?', lead: 'Looks only. None of these choices makes a hero stronger or weaker, and all can be changed at any waystone.', title: 'Choose your first weapon', what: 'You set out as an adventurer. How you fight is yours to find out: every weapon, every move and the whole tree are open to every hero.', old: 'You keep your level, magic and weapon mastery.', first: 'This one comes to hand first. You carry the other two as well, and find, buy or forge the rest.', then: 'As you grow', grows: ['Learn new moves and combos, from the tree or from people: parry, glide, slide, step back, brace or roll further.', 'Get better with a weapon by using it.', 'Wake a new kind of magic in each region.'], ready: 'Verdant magic is awake from the start.', turn: 'Turn around', next: 'Next: your weapon', back: 'Back to looks', doing: { stand: 'Stand', run: 'Run', strike: 'Strike' } } as const;
 /** Everything about how a hero looks. */
 export const LOOKS = { label: 'Looks', parts: ['Body', 'Hair', 'Face', 'Clothes'], rows: { sex: 'Body', build: 'Build', skin: 'Skin', hair: 'Hairstyle', tint: 'Hair colour', eyes: 'Eyes', mark: 'Marks', beard: 'Beard', outfit: 'Clothes', dye: 'Colours', extra: 'Something of your own' },
