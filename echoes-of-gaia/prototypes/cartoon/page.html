@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Cartoon style sample</title>
+<meta name="claude:search" content="A look comparison for a fantasy role-playing game: one hero and one mushroom enemy drawn in today's style, a light cartoon style and a full cartoon style, side by side on a meadow. Pick standing, running or fighting, turn the figures, and switch styles in the close-up. Also known as an art direction or chibi style test.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f6f9ee,#12200f);--ink:light-dark(#17260f,#eef6e2);--soft:light-dark(#43563a,#b9c9ac);--on:light-dark(#1c4fb8,#ffc23d);--onink:light-dark(#fff,#1c1504);--btn:light-dark(#dfead0,#22361c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Nunito,ui-rounded,"SF Pro Rounded",system-ui,sans-serif;overflow-x:clip}
+header,section{max-width:1240px;margin:auto;padding:0 max(16px,env(safe-area-inset-right,0px)) 0 max(16px,env(safe-area-inset-left,0px))}
+header{padding-top:20px;padding-bottom:12px}h1{font-size:clamp(30px,5vw,44px);line-height:1.05;margin:0 0 6px;font-weight:800}h2{font-size:24px;line-height:1.15;margin:36px 0 10px;font-weight:800}p{margin:0;max-width:66ch;color:var(--soft)}
+canvas{display:block;width:100%;touch-action:pan-y}#row{border-radius:14px}
+.three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;font-weight:700;margin-top:8px;line-height:1.25}
+.bar{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border:0;border-radius:22px;background:var(--btn);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--on);color:var(--onink)}button:disabled{opacity:.45;cursor:default}button:focus-visible{outline:3px solid var(--on);outline-offset:2px}
+#big{border-radius:14px}#note{min-height:3em;margin-top:10px}footer{height:40px}
+</style></head><body>
+<header><h1>Cartoon style sample</h1><p>The same hero and the same Sproutcap, in the game's own meadow. Left is how the game looks now.</p></header>
+<section aria-label="Side by side"><canvas id="row" role="img" aria-label="Three pairs of a hero and a mushroom enemy: now, light cartoon and full cartoon"></canvas>
+<div class="three"><span>Now</span><span>Light cartoon</span><span>Full cartoon</span></div>
+<div class="bar" id="acts"><button id="idle" data-a="idle">Stand</button><button id="run" data-a="run">Run</button><button id="fight" data-a="fight">Fight</button><button id="left">Turn left</button><button id="right">Turn right</button><button id="stop">Pause</button></div></section>
+<section><h2>Up close</h2><div class="bar" id="tabs"><button id="t0">Now</button><button id="t1">Light cartoon</button><button id="t2">Full cartoon</button></div>
+<canvas id="big" role="img" aria-label="The hero and the enemy enlarged, in the chosen style"></canvas><p id="note"></p></section><footer></footer>
+<script>{
+const MAPS=/*MAPS*/0,SRC=/*SRC*/0,BG=/*BG*/0,$=i=>document.getElementById(i),load=s=>new Promise((y,n)=>{const i=new Image();i.onload=()=>y(i);i.onerror=n;i.src=s});
+const NOTES=["Lifelike proportions, smooth shading and metal that shines. Enemies are drawn in larger, blockier pixels than heroes.","Nearly the same body, with a larger head, bigger eyes and flat, clean shading. The enemy gets a face that changes with its mood.","A big head, short legs, large hands and feet, bold outline and the simplest shading. Everything is easy to read on a small screen."];
+let act='idle',dir=1,sty=2,play=!matchMedia('(prefers-reduced-motion: reduce)').matches,clock=play?0:.3,last=0,imgs,bg,wait=0;
+// What each of them is doing at a moment: [animation, frame, direction, steps moved]
+const at=(t,t0,dt,n)=>Math.min(n-1,Math.floor((t-t0)/dt));
+const hero=()=>{const t=clock;if(act==='idle')return['idle',Math.floor(t*4.2)%6,dir,0];if(act==='run')return['run',Math.floor(t*14)%8,dir,0];const u=t%4.4;
+ if(u<.7)return['idle',Math.floor(t*4.2)%6,2,0];if(u<1.06)return['swing0',at(u,.7,.06,6),2,3];if(u<1.44)return['swing1',at(u,1.06,.06,6),2,4];if(u<2.62)return['idle',Math.floor(t*4.2)%6,2,2];if(u<3.05)return['hurt',at(u,2.62,.14,3),2,-3];return['idle',Math.floor(t*4.2)%6,2,0]};
+const foe=()=>{const t=clock;if(act==='idle')return['idle',Math.floor(t*5)%6,dir,0];if(act==='run')return['move',Math.floor(t*10)%6,dir,0];const u=t%4.4;
+ if(u<.82)return['idle',Math.floor(t*5)%6,7,0];if(u<1.75)return['stun',Math.floor(u*8)%2,7,u<1.2?2:5];if(u<2.4)return['wind',at(u,1.75,.3,2),7,4];if(u<2.84)return['lunge',at(u,2.4,.11,4),7,4-Math.sin(Math.min(1,(u-2.4)/.44)*3.14)*16];return['idle',Math.floor(t*5)%6,7,Math.max(0,4-(u-2.84)*8)]};
+const put=(g,s,kind,f,x,y,k)=>{const[a,n,d,m]=f,c=MAPS[s][kind+'/'+a+'/'+d+'/'+n];if(!c)return;const q=k/c[6];x+=m*k;g.fillStyle='rgba(18,30,24,.34)';g.beginPath();g.ellipse(x,y-k,(kind==='h'?8.5:11)*k,(kind==='h'?4.4:5.4)*k,0,0,7);g.fill();g.imageSmoothingEnabled=q<1;g.imageSmoothingQuality='high';g.drawImage(imgs[s],c[0],c[1],c[2],c[3],Math.round(x+c[4]*q),Math.round(y+c[5]*q),Math.round(c[2]*q),Math.round(c[3]*q))};
+const size=(c,h)=>{const r=Math.min(3,devicePixelRatio||1),w=Math.round(c.clientWidth*r),H=Math.round(h*r);if(c.width!==w||c.height!==H){c.width=w;c.height=H}c.style.height=h+'px';return[c.getContext('2d'),w,H]};
+// The picture of the meadow is 2 pixels to a screen point; 3.66 of them are one unit of a figure.
+const U=3.658;
+function draw(){if(!imgs)return;const h=hero(),f=foe();
+ {const c=$('row'),w=c.clientWidth,[g,W,H]=size(c,w*.46),z=W/1000,k=U*z;g.imageSmoothingEnabled=true;g.drawImage(bg,80,370,1000,460,0,0,W,H);for(let s=0;s<3;s++){const x=W*(s+.5)/3-2*k;put(g,s,'b',f,x+21*k,H*.8,k);put(g,s,'h',h,x-17*k,H*.8,k)}}
+ {const c=$('big'),w=c.clientWidth,[g,W,H]=size(c,Math.max(300,Math.min(w*.72,460))),k=Math.max(3,Math.round(Math.min(W/98,H/66)*3)/3),z=k/U;g.imageSmoothingEnabled=true;const sw=W/z,sh=H/z;g.drawImage(bg,620-sw/2,800-sh*.86,sw,sh,0,0,W,H);put(g,sty,'b',f,W/2+22*k,H*.86,k);put(g,sty,'h',h,W/2-19*k,H*.86,k)}}
+const show=()=>{for(const b of document.querySelectorAll('[data-a]'))b.setAttribute('aria-pressed',b.dataset.a===act);for(let i=0;i<3;i++)$('t'+i).setAttribute('aria-pressed',i===sty);$('left').disabled=$('right').disabled=act==='fight';$('stop').textContent=play?'Pause':'Play';$('note').textContent=NOTES[sty];draw()};
+const loop=n=>{if(play){clock+=Math.min(.1,(n-last)/1000);if(n-wait>30){wait=n;draw()}}last=n;requestAnimationFrame(loop)};
+for(const b of document.querySelectorAll('[data-a]'))b.onclick=()=>{act=b.dataset.a;clock=play?0:act==='fight'?.84:.3;show()};
+$('left').onclick=()=>{dir=(dir+7)%8;show()};$('right').onclick=()=>{dir=(dir+1)%8;show()};$('stop').onclick=()=>{play=!play;show()};for(let i=0;i<3;i++)$('t'+i).onclick=()=>{sty=i;show()};
+show();Promise.all([...SRC.map(load),load(BG)]).then(a=>{bg=a.pop();imgs=a;draw()});new ResizeObserver(draw).observe($('row'));requestAnimationFrame(loop);window.__at=(a,t,s)=>{act=a;play=false;clock=t;if(s!==undefined)sty=s;show()}
+}</script></body></html>

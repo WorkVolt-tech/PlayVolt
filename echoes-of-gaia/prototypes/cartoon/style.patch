@@ -1,0 +1,116 @@
+diff -ru -x toon.ts -x toon-beast.ts src/client/art/figure/body.ts src/client/art/figure/body.ts
+--- src/client/art/figure/body.ts	2026-12-31 17:11:45.640645949 +0000
++++ src/client/art/figure/body.ts	2027-01-01 03:21:03.771976334 +0000
+@@ -1,6 +1,6 @@
+ // The two bodies everyone starts from. A garment is the same body a little larger, so whatever is worn fits both,
+ // follows every bend, and cannot show skin through cloth.
+-import { rgb, type Mat, type RGB, type V3 } from '../sculpt.ts'; import { add, cross, dot3, lerp, lerp3, sub, unit, type Dab, type Easel, type Ring, type Skin } from './easel.ts'; import type { Frame, Limb, Stance } from './motion.ts';
++import { TOON, SIZE, onToon } from '../toon.ts'; import { rgb, type Mat, type RGB, type V3 } from '../sculpt.ts'; import { add, cross, dot3, lerp, lerp3, sub, unit, type Dab, type Easel, type Ring, type Skin } from './easel.ts'; import type { Frame, Limb, Stance } from './motion.ts';
+ /** A slice of a body part: where along it, then reach to the side, ahead and behind. */
+ type Cut = readonly [at: number, side: number, ahead: number, behind: number];
+ export interface Shape extends Frame { torso: readonly Cut[]; arm: readonly Cut[]; legs: readonly Cut[]; neck: number; skull: readonly (readonly [z: number, side: number, ahead: number, behind: number])[]; hand: number; foot: number; size: number }
+@@ -23,7 +23,7 @@
+ const shapes = new Map<number, Shape>();
+ export function shapeOf(sex: number, build: number): Shape { const id = sex * 3 + build; let s = shapes.get(id); if (!s) { const b = sex ? FEMALE : MALE, g = GIRTH[build] ?? 1, w = (c: readonly Cut[], k: number) => c.map(([a, x, f, r]): Cut => [a, x * k, f * k, r * k]); s = { ...b, torso: w(b.torso, 1 + (g - 1) * 0.75), arm: w(b.arm, g), legs: w(b.legs, 1 + (g - 1) * 0.8), neck: b.neck * g, sh: b.sh * (1 + (g - 1) * 0.6) }; shapes.set(id, s); } return s; }
+ /** Heads are drawn a touch larger than life, so faces can be read. */
+-export const HEAD = 1.12;
++export let HEAD = 1.12; onToon(() => { HEAD = SIZE[TOON].head; });
+ const cut = (list: readonly Cut[], at: number): Cut => { let i = 0; while (i < list.length - 2 && at > list[i + 1][0]) i++; const a = list[i], b = list[i + 1], k = Math.max(0, Math.min(1, (at - a[0]) / (b[0] - a[0]))), e = k * k * (3 - 2 * k); return [at, lerp(a[1], b[1], e), lerp(a[2], b[2], e), lerp(a[3], b[3], e)]; };
+ export const torsoCut = (b: Shape, z: number) => cut(b.torso, z);
+ /** The trunk between two heights. o: how much larger, or how much by height. */
+diff -ru -x toon.ts -x toon-beast.ts src/client/art/figure/easel.ts src/client/art/figure/easel.ts
+--- src/client/art/figure/easel.ts	2026-12-31 17:19:16.987544246 +0000
++++ src/client/art/figure/easel.ts	2027-01-01 03:21:03.772166394 +0000
+@@ -1,7 +1,7 @@
+ // Draws smooth bodies, cloth and hair as pixel art. Shapes are meshes, so limbs bend like limbs and cloth hangs like
+ // cloth; the picture is then put together from flat tones, soft shadows of its own and a coloured outline.
+ // It speaks the same language as Sculpt (ball, limb, dot), so every weapon drawn for that works here too.
+-import { GLOW, Sculpt, rgb, type Mat, type RGB, type V3 } from '../sculpt.ts';
++import { TOON } from '../toon.ts'; import { GLOW, Sculpt, rgb, type Mat, type RGB, type V3 } from '../sculpt.ts';
+ /** What a painter may do to one spot: lighten or darken it, or cover it with a colour. */
+ export interface Dab { tone?: number; color?: RGB; cover?: number }
+ export interface Skin extends Mat { /** 0 dull to 1 polished. */ gloss?: number; /** Called with the spot's own coordinates on the shape. */ paint?: (a: number, b: number, c: number) => Dab | null; /** Where there is no cloth at all, so what is beneath shows. */ hole?: (a: number, b: number, c: number) => boolean }
+@@ -80,17 +80,18 @@
+       const K = kinds[of[top]]; let nx = 0, ny = 0, nz = 0, t = 0, cr = 0, cg = 0, cb = 0, cv = 0, m = 0;
+       for (const i of near) { if (who[i] !== part) continue; m++; const j = i * 3; nx += n[j]; ny += n[j + 1]; nz += n[j + 2]; if (K.paint) { const p = K.paint(uv[j], uv[j + 1], uv[j + 2]); if (p) { t += p.tone ?? 0; if (p.color) { const v = p.cover ?? 1; cr += p.color[0] * v; cg += p.color[1] * v; cb += p.color[2] * v; cv += v; } } } }
+       const l = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1; nx /= l; ny /= l; nz /= l; const lit = nx * LIGHT[0] + ny * LIGHT[1] + nz * LIGHT[2], cast = K.glow ? 0 : shade(x * 2, y * 2, z[top]); let ao = 0; for (let q = 0; q < 5; q++) { const i = x * 2 + aox[q] * pix | 0, j = y * 2 + aoy[q] * pix | 0; if (i < 0 || j < 0 || i >= W || j >= H) continue; const e = z[j * W + i] - z[top]; if (e > 0.5 * pix && e < 8 * pix) ao++; }
+-      let s = 0.44 + lit * 0.42 + t / m - cast * 0.2 * Math.max(0.35, lit + 0.4) - ao * 0.035 + Math.max(0, 0.55 - nz) * Math.max(0, ny) * 0.22; if (K.gloss) { const g = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]); s += K.gloss * (Math.pow(g, 22) * 0.55 * (1 - cast) - 0.1 + Math.max(0, -ny) * Math.max(0, 0.6 - nz) * 0.3); }
++      let s = 0.44 + lit * 0.42 + t / m * (TOON === 2 ? 0.35 : TOON ? 0.7 : 1) - cast * 0.2 * Math.max(0.35, lit + 0.4) - (TOON ? 0 : ao * 0.035) + Math.max(0, 0.55 - nz) * Math.max(0, ny) * 0.22; if (K.gloss) { const g = Math.max(0, nx * HALF[0] + ny * HALF[1] + nz * HALF[2]); s += K.gloss * (Math.pow(g, 22) * 0.55 * (1 - cast) - 0.1 + Math.max(0, -ny) * Math.max(0, 0.6 - nz) * 0.3); }
+       tone[o] = s; own[o] = part; kind[o] = of[top]; deep[o] = z[top]; if (cv) { const v = Math.max(cv, 1e-6); tint[o4] = cr / v; tint[o4 + 1] = cg / v; tint[o4 + 2] = cb / v; tint[o4 + 3] = cv / m; } normal[o4] = 128 + nx * 127; normal[o4 + 1] = 128 + ny * 127; normal[o4 + 2] = 128 + nz * 127;
+     }
+     const over = (o: number, k: number) => k >= 0 && own[k] >= 0 && own[k] !== own[o] && deep[k] - deep[o] > 0.8 * pix;
+     for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) {
+       const o = y * w + x, i = o * 4, L = x > 0 ? o - 1 : -1, R = x < w - 1 ? o + 1 : -1, T = y > 0 ? o - w : -1, B = y < h - 1 ? o + w : -1;
+-      if (own[o] < 0) { if (!outline) continue; const k = L >= 0 && own[L] >= 0 ? L : R >= 0 && own[R] >= 0 ? R : T >= 0 && own[T] >= 0 ? T : B >= 0 && own[B] >= 0 ? B : -1; if (k < 0) continue; const c = kinds[kind[k]].ramp[0]; for (let e = 0; e < 3; e++) color[i + e] = INK[e] * 0.6 + c[e] * 0.32; color[i + 3] = 255; continue; }
+-      const K = kinds[kind[o]]; let s = Math.floor(tone[o] * LEVELS + 0.5) / LEVELS; if (!K.glow && (over(o, L) || over(o, R) || over(o, T) || over(o, B))) s -= 0.3;
++      if (own[o] < 0) { if (!outline) continue; const k = L >= 0 && own[L] >= 0 ? L : R >= 0 && own[R] >= 0 ? R : T >= 0 && own[T] >= 0 ? T : B >= 0 && own[B] >= 0 ? B : -1; if (k < 0) continue; const c = kinds[kind[k]].ramp[0]; for (let e = 0; e < 3; e++) color[i + e] = TOON ? INK[e] * 0.5 + c[e] * 0.34 : INK[e] * 0.6 + c[e] * 0.32; color[i + 3] = 255; continue; }
++      const K = kinds[kind[o]]; let s = Math.floor(tone[o] * LEVELS + 0.5) / LEVELS; if (TOON) { const q = tone[o] + 0.03; s = TOON === 1 ? q < 0.3 ? 0.28 : q < 0.5 ? 0.42 : q < 0.86 ? 0.56 : q < 1.02 ? 0.7 : 0.86 : q < 0.42 ? 0.36 : q < 0.92 ? 0.55 : 0.74; } if (!K.glow && (over(o, L) || over(o, R) || over(o, T) || over(o, B))) s -= 0.3;
+       const ramp = K.ramp, at = Math.max(0, Math.min(0.999, s)) * (ramp.length - 1), q = Math.floor(at), a = ramp[q], b = ramp[q + 1] ?? a, v = tint[i + 3], g = 0.62 + Math.max(0, Math.min(1, s)) * 0.55; for (let e = 0; e < 3; e++) color[i + e] = lerp(lerp(a[e], b[e], at - q), tint[i + e] * g, v); color[i + 3] = K.glow ? GLOW : 255;
+     }
+     for (const [p, c, a, b, glow] of this.spots) { const [px, py, pz] = this.place(p), d = py * this.ct + pz * this.st, X = Math.round(this.ox + px - a * this.px / 2), Y = Math.round(this.oy - (pz * this.ct - py * this.st) - b * this.px / 2); for (let j = Y; j < Y + b * this.px; j++) for (let i = X; i < X + a * this.px; i++) if (i >= 0 && j >= 0 && i < w && j < h && own[j * w + i] >= 0 && deep[j * w + i] < d + 1.6 * this.px) color.set([...c, glow ? GLOW : 255], (j * w + i) * 4); }
++    if (TOON === 2 && outline && pix >= 2) { const a = color.slice(); for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = (y * w + x) * 4; if (a[o + 3]) continue; for (const d of [-4, 4, -w * 4, w * 4]) if (a[o + d + 3] === 255 && own[(o + d) / 4] < 0) { color[o] = a[o + d]; color[o + 1] = a[o + d + 1]; color[o + 2] = a[o + d + 2]; color[o + 3] = 255; break; } } }
+     return { color, normal };
+   }
+ }
+diff -ru -x toon.ts -x toon-beast.ts src/client/art/heroic/forge.ts src/client/art/heroic/forge.ts
+--- src/client/art/heroic/forge.ts	2026-12-31 17:12:01.956644882 +0000
++++ src/client/art/heroic/forge.ts	2027-01-01 03:21:03.772064374 +0000
+@@ -1,5 +1,5 @@
+ // What heroes are made of. Villagers keep using ../figure alone, so nothing here can change how they look.
+-import { mat, rgb, type RGB, type V3 } from '../sculpt.ts'; import { Easel, add, cross, lerp, sub, unit, type Ring, type Skin } from '../figure/easel.ts';
++import { TOON, SIZE, onToon } from '../toon.ts'; import { mat, rgb, type RGB, type V3 } from '../sculpt.ts'; import { Easel, add, cross, lerp, sub, unit, type Ring, type Skin } from '../figure/easel.ts';
+ import { onTrunk, shapeOf, type Shape } from '../figure/body.ts'; import type { Stance } from '../figure/motion.ts'; import { trim } from '../figure/wear.ts';
+ export type { RGB, V3 };
+ const mix = (a: RGB, b: RGB, k: number): RGB => [0, 1, 2].map(i => Math.round(lerp(a[i], b[i], k))) as unknown as RGB;
+@@ -18,13 +18,13 @@
+ export interface Hero { g: HeroEasel; b: Shape; s: Stance; skin: Skin; hair: Skin; main: Skin; second: Skin; hide: Skin; lining: Skin; grips: [V3 | null, V3 | null]; air: Air; sex: number; /** The make worn on head, chest, back, hands and feet, or -1. */ on: readonly number[] }
+ 
+ /** Long legs, square shoulders and a narrow waist. Girth still follows the build someone chose. */
+-const bodies = new Map<number, Shape>();
+-export function heroShape(sex: number, build: number): Shape { const id = sex * 3 + build; let s = bodies.get(id); if (!s) { const b = shapeOf(sex, build); s = { ...b, hip: b.hip + 1.6, thigh: b.thigh + 0.8, shin: b.shin + 0.8, sh: b.sh + (sex ? 0.25 : 0.45), torso: b.torso.map(([z, x, f, r]) => [z, x * (z > 2.5 && z < 6 ? 0.93 : z > 8.5 && z < 12.5 ? sex ? 1.03 : 1.06 : 1), f * (z > 2.5 && z < 6 ? 0.94 : 1), r] as const) }; bodies.set(id, s); } return s; }
++const bodies = new Map<number, Shape>(); onToon(() => bodies.clear());
++export function heroShape(sex: number, build: number): Shape { const id = sex * 3 + build; let s = bodies.get(id); if (!s) { const b = shapeOf(sex, build); s = { ...b, hip: b.hip + 1.6, thigh: b.thigh + 0.8, shin: b.shin + 0.8, sh: b.sh + (sex ? 0.25 : 0.45), torso: b.torso.map(([z, x, f, r]) => [z, x * (z > 2.5 && z < 6 ? 0.93 : z > 8.5 && z < 12.5 ? sex ? 1.03 : 1.06 : 1), f * (z > 2.5 && z < 6 ? 0.94 : 1), r] as const) }; if (TOON) { const z = SIZE[TOON]; s = { ...s, hip: s.hip * z.leg, thigh: s.thigh * z.leg, shin: s.shin * z.leg, upper: s.upper * z.arm, fore: s.fore * z.arm, hand: s.hand * z.hand, foot: s.foot * z.foot, head: s.head + (z.head - 1.12) * 3.1 }; } bodies.set(id, s); } return s; }
+ 
+ /** Adds what makes heroes stand out in any light: a bright edge towards the sun, a cool one away from it, and a deeper outline. */
+ export class HeroEasel extends Easel {
+   override render(outline = true) {
+-    const r = super.render(outline), { color, normal } = r, w = Math.round(Math.sqrt(color.length / 4)), h = w, was = color.slice(), empty = (o: number) => was[o * 4 + 3] === 0; const edge = (o: number, d: number) => { const p = o + d; if (p < 0 || p >= w * h) return true; if (empty(p)) return true; return normal[p * 4] === 128 && normal[p * 4 + 1] === 128 && normal[p * 4 + 2] === 255; };
++    const r = super.render(outline); if (TOON) return r; const { color, normal } = r, w = Math.round(Math.sqrt(color.length / 4)), h = w, was = color.slice(), empty = (o: number) => was[o * 4 + 3] === 0; const edge = (o: number, d: number) => { const p = o + d; if (p < 0 || p >= w * h) return true; if (empty(p)) return true; return normal[p * 4] === 128 && normal[p * 4 + 1] === 128 && normal[p * 4 + 2] === 255; };
+     for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) { const o = y * w + x, i = o * 4; if (was[i + 3] !== 255) continue; const line = normal[i] === 128 && normal[i + 1] === 128 && normal[i + 2] === 255; if (line) { color[i] = was[i] * 0.55 + 5; color[i + 1] = was[i + 1] * 0.5 + 3; color[i + 2] = was[i + 2] * 0.62 + 10; continue; }
+       const nx = (normal[i] - 128) / 127, ny = (normal[i + 1] - 128) / 127, sun = -nx * 0.62 + ny * 0.78; let k = 0, c: RGB = [255, 244, 206]; if (sun > 0.25 && (edge(o, -1) || edge(o, -w))) k = 0.34 * Math.min(1, sun + 0.2); else if (nx > 0.35 && edge(o, 1)) { k = 0.2; c = [120, 176, 255]; }
+       if (k) for (let e = 0; e < 3; e++) color[i + e] = lerp(was[i + e], c[e], k); }
+diff -ru -x toon.ts -x toon-beast.ts src/client/art/heroic/head.ts src/client/art/heroic/head.ts
+--- src/client/art/heroic/head.ts	2026-12-31 17:09:06.524408656 +0000
++++ src/client/art/heroic/head.ts	2027-01-01 03:24:44.818245586 +0000
+@@ -1,5 +1,5 @@
+ // Faces and hair for heroes. The choices are the ones people already have; only the drawing is new.
+-import type { V3 } from '../sculpt.ts'; import { rgb } from '../sculpt.ts'; import { HEAD as H, type Shape } from '../figure/body.ts'; import { add, cross, dot3, lerp, sub, unit, type Dab, type Ring, type Skin } from '../figure/easel.ts'; import type { Stance } from '../figure/motion.ts'; import { blend, type Hero, type HeroEasel, type RGB } from './forge.ts';
++import { TOON } from '../toon.ts'; import type { V3 } from '../sculpt.ts'; import { rgb } from '../sculpt.ts'; import { HEAD as H, type Shape } from '../figure/body.ts'; import { add, cross, dot3, lerp, sub, unit, type Dab, type Ring, type Skin } from '../figure/easel.ts'; import type { Stance } from '../figure/motion.ts'; import { blend, type Hero, type HeroEasel, type RGB } from './forge.ts';
+ export interface Look { eye: string; mark: number; paint: string; beard: number; woman: boolean; shut: boolean; cry: boolean }
+ /** Large, bright eyes under a strong brow, a small nose and a clean jaw: a face that can be read at the size of a thumb. */
+ export function face(g: HeroEasel, b: Shape, s: Stance, skin: Skin, hair: Skin, f: Look) {
+@@ -16,10 +16,22 @@
+     if (f.mark === 3 && ((Math.abs(m - 1.6) < 0.26 && z < -0.75 && z > -1.9) || (Math.abs(m - 1) < 0.22 && z < -0.9 && z > -1.5))) return { color: tint, cover: 0.95 }; if (f.mark === 2 && Math.abs(x - 1.2 - (z + 0.2) * 0.18) < 0.16 && z > -1.7 && z < 2) return { color: blend(skin.ramp[4], [255, 200, 190], 0.6) }; if (f.mark === 1 && m < 1.9 && z < -0.75 && z > -1.5 && Math.sin(x * 11.3) * Math.sin(z * 12.7 + x * 3) > 0.4) return { color: skin.ramp[1], cover: 0.6 };
+     const c = Math.hypot(m - 1.7, (z + 1.15) * 1.3); return c < 0.75 ? { color: blush, cover: (f.woman ? 0.5 : 0.26) * (1 - c / 0.75) } : null;
+   };
++  const big = TOON === 2, EX = big ? 1.42 : 1.28, ew = big ? 0.8 : 0.84, et = big ? 1.28 : 1.02, EZ = big ? -0.45 : -0.2;
++  /** Cartoon face: tall eyes with a big glint, small brows, a dot of a nose, and hardly any lines. */
++  const toon = (x: number, y: number, z: number): Dab | null => {
++    if (y < 0.7) return null; const m = Math.abs(x), e = (m - EX) / ew, v = (z - EZ) / et;
++    if (f.shut) { if (Math.abs(e) < 1.1 && Math.abs(z - EZ + 0.35 - (1 - e * e) * -0.45) < 0.2) return { color: dark }; } else {
++      const d = Math.hypot(e, v), top = v > 0.55 && d < 1.34 && d > 0.9; if (top || f.woman && e > 0.55 && v > 0.35 && d < 1.5) return { color: dark };
++      if (d < 1) { const gx = (x + 0.02) - Math.sign(x) * EX; if (Math.hypot((gx + 0.24) / 0.3, (v - 0.42) / 0.3) < 1) return { color: [255, 255, 255] }; const i = Math.hypot((m - EX + 0.06) / (ew * 0.74), (v + 0.02) / 0.94); if (i < 1) return { color: v > 0.15 ? blend(eye, dark, 0.62) : Math.hypot(gx / 0.3, (v + 0.02) / 0.34) < 1 ? dark : v < -0.4 ? glow : eye }; return { color: white }; } }
++    const bz = EZ + et + 0.78 + (f.cry ? -Math.max(0, 1.5 - m) * 0.55 : (m - 1) * 0.06); if (m > 0.5 && m < 1.9 && Math.abs(z - bz) < (f.woman ? 0.15 : 0.24)) return { color: brow };
++    if (f.cry ? m < 0.62 && z < -2.05 && z > -2.75 : m < 0.5 && Math.abs(z + 2.28 - m * m * 0.5) < 0.13) return { color: f.cry ? [130, 32, 48] : blend(lip, dark, 0.45) };
++    const c = Math.hypot((m - 1.95) / 0.55, (z + 1.75) / 0.34); return c < 1 ? { color: blush, cover: 0.55 } : null;
++  };
++  const round: readonly (readonly [number, number, number, number])[] = big ? [[-3.25, 0.9, 1.9, 0.5], [-2.95, 1.7, 2.45, 0.7], [-2.2, 2.45, 2.8, 1.6], [-1.3, 2.78, 2.86, 2.3], [-0.3, 2.84, 2.8, 2.8], [0.6, 2.8, 2.75, 3.05], [1.4, 2.7, 2.7, 3.15], [2.3, 2.45, 2.4, 3], [3.05, 1.9, 1.7, 2.3], [3.5, 1, 0.7, 1.3]] : [[-3.5, 0.65, 2, 0.4], [-3.15, 1.35, 2.6, 0.4], [-2.4, 2.02, 2.78, 1.1], [-1.5, 2.42, 2.78, 2], [-0.5, 2.6, 2.7, 2.7], [0.5, 2.62, 2.6, 3.02], [1.4, 2.6, 2.75, 3.18], [2.3, 2.45, 2.42, 3.02], [3.05, 1.92, 1.7, 2.32], [3.5, 1, 0.7, 1.3]];
+   const skull: readonly (readonly [number, number, number, number])[] = f.woman ? [[-3.6, 0.4, 2.15, 0.4], [-3.25, 0.98, 2.62, 0.2], [-2.5, 1.62, 2.72, 0.9], [-1.6, 2.12, 2.68, 1.8], [-0.5, 2.44, 2.6, 2.6], [0.5, 2.52, 2.5, 3], [1.4, 2.54, 2.7, 3.15], [2.3, 2.42, 2.4, 3], [3.05, 1.9, 1.7, 2.3], [3.5, 1, 0.7, 1.3]] : [[-3.75, 0.6, 2.2, 0.4], [-3.4, 1.22, 2.76, 0.2], [-2.6, 1.86, 2.86, 0.9], [-1.6, 2.26, 2.8, 1.8], [-0.5, 2.48, 2.75, 2.6], [0.5, 2.54, 2.6, 3.05], [1.4, 2.6, 2.85, 3.2], [2.3, 2.5, 2.45, 3.05], [3.05, 1.95, 1.7, 2.35], [3.5, 1, 0.7, 1.3]];
+   const O = s.head(0, 0, 0), x = unit(sub(s.head(1, 0, 0), O)), y = unit(sub(s.head(0, 1, 0), O)), z = unit(sub(s.head(0, 0, 1), O)), h = (u: number, v: number, w: number) => s.head(u * H, v * H, w * H);
+-  g.next().loft(skull.map(([q, w, a, r]): Ring => ({ c: s.head(0, 0, q * H), x, y, rx: w * H, rf: a * H, rb: r * H, round: 0.92 })), { ...skin, paint }, 3, 26, p => { const o = sub(p, O); return [dot3(o, x) / H, dot3(o, y) / H, dot3(o, z) / H]; });
+-  const nose = (q: number, w: number, a: number): Ring => ({ c: h(0, 2.35, q), x, y, rx: w * H, rf: a * H, rb: 0.2 }); g.loft([nose(0.4, 0.16, 0.4), nose(-0.4, 0.24, 0.66), nose(-0.95, 0.34, 0.92), nose(-1.15, 0.3, 0.55)], skin, 2, 8); for (const q of [1, -1]) g.next().egg(h(q * 2.55, -0.35, -0.3), [0.4 * H, 0.6 * H, 0.9 * H], skin, x, y);
++  g.next().loft((TOON ? round : skull).map(([q, w, a, r]): Ring => ({ c: s.head(0, 0, q * H), x, y, rx: w * H, rf: a * H, rb: r * H, round: 0.92 })), { ...skin, paint: TOON ? toon : paint }, 3, 26, p => { const o = sub(p, O); return [dot3(o, x) / H, dot3(o, y) / H, dot3(o, z) / H]; });
++  const nose = (q: number, w: number, a: number): Ring => ({ c: h(0, 2.35, q), x, y, rx: w * H, rf: a * H, rb: 0.2 }); if (TOON) g.egg(h(0, big ? 2.85 : 2.9, big ? -1.35 : -1.1), [0.24 * H, 0.26 * H, 0.2 * H], skin, x, y); else g.loft([nose(0.4, 0.16, 0.4), nose(-0.4, 0.24, 0.66), nose(-0.95, 0.34, 0.92), nose(-1.15, 0.3, 0.55)], skin, 2, 8); for (const q of [1, -1]) g.next().egg(h(q * 2.55, -0.35, -0.3), [0.4 * H, 0.6 * H, 0.9 * H], skin, x, y);
+ }
+ type P = readonly [number, number, number];
+ /** Hair in a few big, pointed locks. They have a root, a belly and a tip, catch the light in one band, and follow the wind. */
