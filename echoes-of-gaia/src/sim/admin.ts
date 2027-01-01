@@ -2,9 +2,9 @@
 // and the Room only lets it through for a seat that was opened as an admin's.
 import { LANDMARKS } from './atlas.ts'; import { COATS, KEEP, newPet } from './kin.ts'; import { BAG, BASES, HIGHEST, RARITIES, STUFF, make } from './items.ts';
 import { HERD, MOUNTS, newSteed } from './mounts.ts'; import { become, type Player } from './player.ts';
-import { EXTRA_MOST, MAX_LEVEL, MAX_RANK, combosOf, movesOf, openOf, readBuild, steady, type Build } from './progress.ts'; import { QUESTS } from './quests.ts'; import { ECHOES, KINDS, SKILLS, natural } from './skills.ts'; import { schooled, settle, type Story } from './story.ts'; import { COMBO_NODES, MOVE_NODES, TREE, pathTo } from './tree.ts'; import { WEAPONS } from './weapons.ts';
+import { EXTRA_MOST, MAX_LEVEL, MAX_RANK, combosOf, movesOf, openOf, readBuild, spend, steady, type Build } from './progress.ts'; import { QUESTS } from './quests.ts'; import { ECHOES, KINDS, SKILLS, natural } from './skills.ts'; import { schooled, settle, type Story } from './story.ts'; import { COMBO_NODES, MOVE_NODES, SKILL_NODES, TREE, pathTo } from './tree.ts'; import { WEAPONS } from './weapons.ts';
 export type Edit =
-  | { do: 'move' | 'combo' | 'level' | 'skillpoints' | 'treepoints' | 'master'; n: number } | { do: 'free' | 'god'; on: boolean } | { do: 'skill'; i: number; n: number } | { do: 'skills'; all: boolean } | { do: 'node'; id: number } | { do: 'untree' }
+  | { do: 'move' | 'combo' | 'level' | 'points' | 'master'; n: number } | { do: 'free' | 'god'; on: boolean } | { do: 'skill'; i: number; n: number } | { do: 'skills'; all: boolean } | /** A node, at a rank: 0 removes it. */ { do: 'node'; id: number; n: number } | { do: 'untree' }
   | { do: 'rank'; w: number; n: number } | { do: 'item'; base: number; rarity: number; lv: number } | { do: 'drop'; id: number } | { do: 'emptybag' } | { do: 'stuff'; i: number; n: number }
   | { do: 'pet' | 'steed'; k: number; coat: number } | { do: 'petlevel'; id: number; n: number } | { do: 'quest'; id: number; done: boolean } | { do: 'story'; done: boolean } | { do: 'places' } | { do: 'go'; to: number } | { do: 'heal' } | { do: 'hour'; n: number } | { do: 'undo' };
 export type AdminChange = { c: 'admin' } & Edit;
@@ -17,7 +17,8 @@ export const keep = (p: Player): Kept => Object.fromEntries(KEPT.map(k => [k, p[
 const same = (a: Build, b: Build) => JSON.stringify([a.t, a.n]) === JSON.stringify([b.t, b.n]);
 /** A build the ordinary rules would not allow is marked as free, or the next load would tidy it away. */
 const settled = (b: Build): Build => b.x[2] || same(readBuild(b), b) ? steady(b) : { ...b, x: [b.x[0], b.x[1], 1] };
-const withSkill = (b: Build, i: number, n: number): Build => { const t = [...b.t], s = [...b.s] as Build['s'], e = [...b.e]; t[i] = n; if (n) e[SKILLS[i].el] = ECHOES; const at = s.indexOf(i), free = s.indexOf(-1); if (!n && at >= 0) s[at] = -1; if (n && SKILLS[i].spell && at < 0 && free >= 0) s[free] = i; return { ...b, t, s, e }; };
+/** A node at exactly this rank. Magic wakes its element. What is missing on the way, or in points, is settled by taking the limits off. */
+const ranked = (b: Build, id: number, n: number): Build => { const e = [...b.e], el = TREE[id].skill !== undefined ? TREE[id].el! : -1; if (n && el >= 0) e[el] = ECHOES; return spend({ ...b, e }, [...b.n.filter(q => q !== id), ...Array.from({ length: n }, () => id)]); };
 /** Finished quests, with everything a quest needs finished too, or this quest and all that need it not begun. */
 function questTo(s: Story, id: number, done: boolean): Story {
   const set = new Set([id]); for (let more = true; more;) { more = false; QUESTS.forEach((q, i) => { const pull = done ? !set.has(i) && [...set].some(k => QUESTS[k].needs.includes(i)) : !set.has(i) && q.needs.some(n => set.has(n)); if (pull) { set.add(i); more = true; } }); }
@@ -32,14 +33,13 @@ export function edit(p: Player, c: Edit, h: Hands): boolean {
     case 'move': case 'combo': { const nodes = c.do === 'move' ? MOVE_NODES : COMBO_NODES, known = c.do === 'move' ? movesOf(b) : combosOf(b), now = c.do === 'move' ? { k: c.n } : { c: c.n }; if (!whole(c.n, 0, nodes.length - 1) || c.n === (c.do === 'move' ? b.k : b.c) || b.k < 0) return false; if (known.includes(c.n)) return put({ ...b, ...now });
       /* Learned like anyone would, with the points given for it, so nothing already taken hangs in the air. */ const way = pathTo(openOf(b), b.n, nodes[c.n]); return put({ ...b, ...now, n: [...b.n, ...way], x: [b.x[0], Math.min(EXTRA_MOST, b.x[1] + way.length), b.x[2]] }); }
     case 'level': if (!whole(c.n, 1, MAX_LEVEL)) return false; put({ ...b, lv: c.n, xp: 0 }); full(); return true;
-    case 'skillpoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [c.n, b.x[1], b.x[2]] });
-    case 'treepoints': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [b.x[0], c.n, b.x[2]] });
+    case 'points': return whole(c.n, 0, EXTRA_MOST) && put({ ...b, x: [0, c.n, b.x[2]] });
     case 'free': become(p, c.on === true ? { ...b, x: [b.x[0], b.x[1], 1] } : readBuild({ ...b, x: [b.x[0], b.x[1], 0] })); return true;
     case 'god': p.god = c.on === true; if (p.god) full(); return true;
-    case 'skill': return whole(c.i, 0, SKILLS.length - 1) && whole(c.n, 0, SKILLS[c.i].max) && put(withSkill(b, c.i, c.n));
-    case 'skills': return put(SKILLS.reduce((n, s, i) => withSkill(n, i, c.all === true ? s.max : 0), b));
-    case 'node': { const n = TREE[c.id]; if (b.k < 0 || !n) return false; return put({ ...b, n: b.n.includes(c.id) ? b.n.filter(q => q !== c.id) : [...b.n, c.id] }); }
-    case 'untree': return put({ ...b, n: [] });
+    case 'skill': return whole(c.i, 0, SKILLS.length - 1) && whole(c.n, 0, SKILLS[c.i].max) && put(ranked(b, SKILL_NODES[c.i], c.n));
+    case 'skills': return put(SKILLS.reduce((n, s, i) => ranked(n, SKILL_NODES[i], c.all === true ? s.max : 0), b));
+    case 'node': { const n = TREE[c.id]; if (b.k < 0 || !n) return false; return whole(c.n, 0, n.max) && put(ranked(b, c.id, c.n)); }
+    case 'untree': return put(spend(b, []));
     case 'master': return whole(c.n, 1, MAX_RANK) && put({ ...b, m: b.m.map(() => c.n), mx: b.mx.map(() => 0) });
     case 'rank': return whole(c.w, 0, WEAPONS.length - 1) && whole(c.n, 1, MAX_RANK) && put({ ...b, m: b.m.map((r, i) => i === c.w ? c.n : r), mx: b.mx.map((r, i) => i === c.w ? 0 : r) });
     case 'item': if (!whole(c.base, 0, BASES.length - 1) || !whole(c.rarity, 0, RARITIES.length - 1) || !whole(c.lv, 1, HIGHEST) || p.bag.length >= BAG) return false; p.bag = [...p.bag, { ...make(c.base, c.rarity, c.lv, h.random), i: p.nid++ }]; return true;

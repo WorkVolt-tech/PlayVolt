@@ -251,3 +251,15 @@ The owner tried a sample of two cartoon looks beside the old one and chose the l
 - **Delivery.** Creatures used to be drawn on the game's own thread, one dot to a unit. They now come from the same workers as people, two or three dots to a unit, and only the frames in use are kept (`Herd` in `art/figure/reel.ts`). Kinds nobody has asked for in three seconds are forgotten first.
 - **Look at it** with `node scripts/sheet-beasts.ts <name>` and `node scripts/sheet-figure.ts <name>`.
 - **Time between frames** in WebKitGTK with software graphics, median / slowest in a hundred, one run, against 0.27.1 (two runs): standing 35/42 (35-38/43-48), running 40/61 (43-47/63-71), fighting 36/49 (41-50/59-79), among creatures 42/70 ms (47-61/72-151). The look itself is not meant to make the game faster.
+
+## Magic in the tree, ranks, and nodes that strengthen nodes: built, 0.29.0
+
+Asked for by the owner after the 0.28.2 release.
+
+- **One pool.** A hero earns two points with every level (one at level 1), and six more from the story: 105 at level 50, as many as the old 50 for magic, 49 for the tree and 6 from the story together. There is no Magic page any more. The tree holds 281 nodes and takes 541 points to fill.
+- **Magic.** Each element is a spoke from the middle: first spell, a lasting skill and one that deepens, second spell, and a last one that asks for nine points in the element first. The spokes lead on to Spellblade (Ember), Assassin (Gloam), Druid (Verdant) and Paladin (Rime). Sleeping elements still have to be woken, and no way to anything else leads through them.
+- **Ranks.** Small nodes take three points, each further one worth 40% of the first. Spells and lasting skills take five, deepening ones three. Every point is one entry in `Build.n`; `Build.t` is always worked out from it by `spend`.
+- **Strengthening.** `FEEDS` in `src/sim/tree.ts` says which node strengthens which, and by how much for each point: 233 of them, along branches and across the tree (`BONDS`). `strengthOf` only counts points taken, never other strengthening, so nothing can run away in a circle. The page shows it with dotted lines (whole once it counts) and two lists.
+- **Keeping it in bounds.** What the tree adds to a weapon's damage counts half beyond +100% (`PLENTY`, `eased`). Creatures gained a little more health and bite with level (`seasoned`).
+- **Older heroes (save version 15).** Every magic rank and tree node is kept and the points respent along real paths; if a path costs more than the hero had, the difference is given. The last older save is kept aside as before.
+- **Balance** with bots: twelve builds at levels 10, 25 and 45 win every ordinary fight, as before. Elders: 382 of 384 won (381 before). Quenchmother: 36 of 36 (35 before), about a fifth quicker. Hex cards built for damage are the quickest of all, about a second a fight.

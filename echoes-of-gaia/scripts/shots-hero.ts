@@ -7,6 +7,6 @@ for (const [w, h] of [[1280, 720], [360, 640], [390, 844], [844, 390]]) {
   await p.goto(s.url); await p.click('text=Practice with everything'); await p.waitForSelector('.create', { timeout: 60000 }); await snap('create'); await p.click('role=button[name="Runesinger"]'); await snap('create2'); await p.click('text=Begin as'); await p.waitForSelector('.create', { state: 'detached' }); await p.waitForTimeout(200);
   await p.keyboard.press('t'); await p.waitForSelector('.tree'); await snap('tree'); await p.keyboard.press('Tab'); const id = await p.evaluate(() => { const n = [...document.querySelectorAll('g.notable')].find(q => q.textContent === 'Overflow')!; return Number((n as HTMLElement).dataset.node); }); console.log(w, 'Overflow is', id);
   await p.fill('.tree input', 'Overflow'); await snap('found'); const at = await p.evaluate((i: number) => { const r = document.querySelector(`[data-node="${i}"]>circle:not(.halo)`)!.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, id); await p.mouse.click(at[0], at[1]); await snap('node'); await p.click('.node .primary'); await snap('taken'); await p.fill('.tree input', '');
-  for (const t of ['Weapons', 'You', 'Magic']) { await p.click(`role=tab[name=/^${t}/]`); await snap(t.toLowerCase()); }
+  for (const t of ['Weapons', 'You']) { await p.click(`role=tab[name=/^${t}/]`); await snap(t.toLowerCase()); }
 }
 await b.close(); s.close();

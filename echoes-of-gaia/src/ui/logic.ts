@@ -1,7 +1,7 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
 import { MOVES, rolls, schoolOf } from '../sim/styles.ts';
 import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0, BASES, FOUND_MAKES, MAKES, SETS_AT, wornOf } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
-import { openOf, awake, fitOf, growing, placeFor, points, practice, spentIn, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, keysFull, canTake, nodeText, pathTo, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { ELEMENTS, SKILLS } from '../sim/skills.ts'; import { openOf, fitOf, growing, placeFor, pointsOf, practice, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, feedsFrom, feedsTo, keysFull, canTake, lacking, nodeText, pathTo, sleeps, strengthOf, timesIn, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -21,28 +21,31 @@ export const bearing = (dx: number, dy: number) => WINDS[Math.round(Math.atan2(d
 export const clockText = (hour: number) => `${String(Math.floor(hour)).padStart(2, '0')}:${String(Math.floor(hour % 1 * 6) * 10).padStart(2, '0')}`;
 export const cleanCode = (s: string) => s.toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 export const showStamina = (sta: number) => sta < 99.5;
-/** Element to open first: a newly woken one with nothing learned while there are points, otherwise the one most used. */
-export const startElement = (b: Build) => { const fresh = points(b) > 0 ? [1, 2, 3].find(i => awake(b, i) && !spentIn(b, i)) : undefined; return fresh ?? [0, 1, 2, 3].reduce((a, i) => spentIn(b, i) > spentIn(b, a) ? i : a, 0); };
-/** Mana is shown once there is something to spend it on. */
 /** Mana matters with a spell at hand, with a magic weapon out, since its force field runs on it, and until it is full again. */
 export const showMana = (b: Build, arm: 0 | 1 | 2 = 0, full = true) => b.s.some(i => i >= 0) || WEAPONS[b.w[arm]].way === 'magic' || !full;
 /** Where the Hero menu opens: wherever there is something to spend. */
-export type Page = 'gear' | 'tree' | 'magic' | 'weapons' | 'self';
-export const firstPage = (b: Build): Page => growing(b) > 0 ? 'tree' : points(b) > 0 ? 'magic' : 'gear';
+export type Page = 'gear' | 'tree' | 'weapons' | 'self';
+export const firstPage = (b: Build): Page => growing(b) > 0 ? 'tree' : 'gear';
 /** Extra damage a weapon gets from someone's attributes, as a share. */
 export const helpFrom = (b: Build, w: number) => { const s = statsOf(b); return fitOf(s.at, w, s.rules.has('thinking')); };
-/** What a node offers now. route: what would have to be taken, this node last. */
-export interface Offer { state: 'taken' | 'free' | 'full' | 'open' | 'far'; route: number[]; /** Enough points for the whole way. */ can: boolean; /** Taken, and nothing beyond depends on it. */ loose: boolean }
+/** What a node offers now. route: where the points would go, this node last. A node that is taken but not at its highest rank offers the next one. */
+export interface Offer { state: 'taken' | 'free' | 'full' | 'open' | 'far' | 'asleep'; rank: number; /** Points its element still needs first, beyond those on the way. */ short: number; route: number[]; /** Enough points for the whole way. */ can: boolean; /** Taken, and nothing beyond depends on the last point in it. */ loose: boolean }
 export function offer(b: Build, id: number): Offer {
-  const taken = b.n.includes(id); if (!taken && openOf(b).includes(id)) return { state: 'free', route: [], can: false, loose: false }; if (keysFull(b.n, id)) return { state: 'full', route: [], can: false, loose: false };
-  const route = taken ? [] : pathTo(openOf(b), b.n, id); return { state: taken ? 'taken' : canTake(openOf(b), b.n, id) ? 'open' : 'far', route, can: route.length > 0 && (b.x[2] === 1 || route.length <= growing(b)), loose: taken && (b.x[2] === 1 || whole(openOf(b), b.n.filter(q => q !== id))) };
+  const open = openOf(b), rank = timesIn(b.n, id), none = { rank, short: 0, route: [], can: false, loose: false }; if (!rank && open.includes(id)) return { ...none, state: 'free', rank: 1 }; if (!rank && sleeps(open, id)) return { ...none, state: 'asleep' }; if (!rank && keysFull(b.n, id)) return { ...none, state: 'full' };
+  const route = !rank ? pathTo(open, b.n, id) : rank < TREE[id].max ? [id] : [], short = route.length ? lacking(open, [...b.n, ...route.slice(0, -1)], id) : 0;
+  return { rank, short, state: rank ? 'taken' : canTake(open, b.n, id) ? 'open' : 'far', route, can: route.length > 0 && !short && (b.x[2] === 1 || route.length <= growing(b)), loose: rank > 0 && (b.x[2] === 1 || whole(open, b.n.toSpliced(b.n.lastIndexOf(id), 1))) };
+}
+/** How strong a node is now with what others add, and every node that adds to it or that it adds to. on: taken. by: what one point adds. */
+export function bonds(b: Build, id: number) {
+  const has = pointsOf(b), of = (other: number, by: number) => ({ id: other, by, r: has.get(other) ?? 0 }), order = (p: { r: number; by: number }, q: { r: number; by: number }) => Number(q.r > 0) - Number(p.r > 0) || q.by - p.by;
+  return { strength: strengthOf(has, id), from: feedsTo(id).map(f => of(f.from, f.by)).sort(order), to: feedsFrom(id).map(f => of(f.to, f.by)).sort(order) };
 }
 /** May what a gate teaches be used? Only once it is learned. */
 export const usable = (o: Offer) => o.state === 'taken' || o.state === 'free';
 /** Nodes that do something for one weapon: its own corner, links to its way of fighting, its elements, and what helps every weapon of its kind. */
 export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === fightOf(w) || n.link?.to === fightOf(w) || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
 /** Nodes whose name, words or weapon contain what was typed. */
-export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? '' : REGIONS[n.at].name, ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
+export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? '' : REGIONS[n.at].name, ...(n.skill !== undefined ? [ELEMENTS[n.el!].name + ' magic', SKILLS[n.skill].spell ? 'spell' : ''] : []), ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
 /** The nearest node in a direction, for arrow keys and gamepads, or -1 at the edge. */
 export function nodeTowards(from: number, dx: number, dy: number): number {
   const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of TREE) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
@@ -140,8 +143,10 @@ export const updateHold = (s: { fleeting: boolean; saved: boolean; under: boolea
 export const sameLook = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((n, i) => n === b[i]);
 
 /** Nodes with a name on the tree, and how far each reaches. */
-export const NODE_R = { gate: 27, step: 9, small: 13, notable: 22, key: 23 } as const; const NAMED = TREE.filter(n => n.kind === 'gate' || n.kind === 'notable' || n.kind === 'key');
-type Box = [x0: number, y0: number, x1: number, y1: number]; const boxAt = (n: TreeNode, over: boolean): Box => { const w = n.name.length * 3.9 + 3, y = n.y + (over ? -NODE_R[n.kind] - 7 : NODE_R[n.kind] + 15); return [n.x - w, y - 12, n.x + w, y + 4]; };
+export const NODE_R = { gate: 27, step: 9, small: 13, notable: 22, key: 23, spell: 27 } as const; const NAMED = TREE.filter(n => n.kind === 'gate' || n.kind === 'spell' || n.kind === 'notable' || n.kind === 'key');
+/** Where a name stands, from the middle of its node. Magic has a ring of ranks around it. */
+export const nameAt = (n: TreeNode, over: boolean) => over ? -NODE_R[n.kind] - (n.skill !== undefined ? 12 : 7) : NODE_R[n.kind] + (n.skill !== undefined ? 20 : 15);
+type Box = [x0: number, y0: number, x1: number, y1: number]; const boxAt = (n: TreeNode, over: boolean): Box => { const w = n.name.length * 3.9 + 3, y = n.y + nameAt(n, over); return [n.x - w, y - 12, n.x + w, y + 4]; };
 const shared = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 /** How much of a name would be covered by, or cover, nodes and other names. */
 const crowd = (n: TreeNode, over: boolean, all: ReadonlySet<number>) => { const me = boxAt(n, over); return TREE.reduce((s, m) => { if (m === n || Math.abs(m.x - n.x) > 200 || Math.abs(m.y - n.y) > 90) return s; const r = NODE_R[m.kind] * 0.85; return s + shared(me, [m.x - r, m.y - r, m.x + r, m.y + r]) + (NAMED.includes(m) ? shared(me, boxAt(m, all.has(m.id))) : 0); }, 0); };

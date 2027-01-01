@@ -1,12 +1,12 @@
 // What a character has become: level, weapon mastery, magic, and the numbers that follow from them.
 // A Build is never changed in place. Every change makes a new one, so it can be shared, sent and compared.
-import { ECHOES, KINDS, SKILLS, skillAt } from './skills.ts'; import { WEAPONS } from './weapons.ts'; import { HANDS, WORN, baseOfWeapon, make, fxOf, packWorn, readItem, slotOf, weaponIn, POWERS, SETS_AT, wornOf, type Item } from './items.ts'; import { ATTRS, BASE, COMBOS, EVEN, GROW, MOVES, STARTERS, STYLES, rolls } from './styles.ts'; import { PLAIN, oldLook, packLook, sentLook, storedLook } from './looks.ts'; import { COMBO_NODES, MOVE_NODES, TREE, canTake, openNodes, treePoints, whole, type Fx, type Link, type Rule } from './tree.ts';
+import { ECHOES, KINDS, SKILLS, skillAt } from './skills.ts'; import { WEAPONS } from './weapons.ts'; import { HANDS, WORN, baseOfWeapon, make, fxOf, packWorn, readItem, slotOf, weaponIn, POWERS, SETS_AT, wornOf, type Item } from './items.ts'; import { ATTRS, BASE, COMBOS, EVEN, GROW, MOVES, STARTERS, STYLES, rolls } from './styles.ts'; import { PLAIN, oldLook, packLook, sentLook, storedLook } from './looks.ts'; import { COMBO_NODES, MOVE_NODES, SKILL_NODES, TREE, canTake, openNodes, pathTo, rankWorth, strengthOf, timesIn, treePoints, whole, type Fx, type Link, type Open, type Rule } from './tree.ts';
 export interface Build {
   lv: number; xp: number; /** The three weapons carried, in the order they come to hand. */ w: [number, number, number]; /** Mastery rank and progress for each weapon. */ m: number[]; mx: number[];
-  /** Rank of each skill, in SKILLS order. */ t: number[]; /** Skill in each quick slot, or -1. */ s: [number, number, number]; /** Echoes gathered for each element, up to what it needs. */ e: number[];
-  /** The defensive move in use, or -1 for a hero who has not been made yet. */ k: number; /** The combo in use. */ c: number; /** The class of a hero from before, whose move, combo and gift need no point. 0 for everyone else. */ o: number; /** Moves somebody has taught us, one bit each. Always counted again from the journal, never trusted from a save. */ j: number; /** How they look, in the order of KEYS in looks.ts. */ l: readonly number[]; /** 1 when an older look was translated and the owner has not been to the mirror yet: that visit is free anywhere. */ y: 0 | 1; /** Nodes taken in the tree, in order. */ n: number[];
+  /** Rank of each spell and lasting skill, in SKILLS order. Always counted from n, never set or trusted on its own. */ t: number[]; /** Skill in each quick slot, or -1. */ s: [number, number, number]; /** Echoes gathered for each element, up to what it needs. */ e: number[];
+  /** The defensive move in use, or -1 for a hero who has not been made yet. */ k: number; /** The combo in use. */ c: number; /** The class of a hero from before, whose move, combo and gift need no point. 0 for everyone else. */ o: number; /** Moves somebody has taught us, one bit each. Always counted again from the journal, never trusted from a save. */ j: number; /** How they look, in the order of KEYS in looks.ts. */ l: readonly number[]; /** 1 when an older look was translated and the owner has not been to the mirror yet: that visit is free anywhere. */ y: 0 | 1; /** Points spent in the tree, in order: the node each went into. A node at rank 3 is in it three times. */ n: number[];
   /** Gear worn: head, chest, cloak, hands, feet, then one for each weapon in w. A weapon without an item is a plain starter. */ g: (Item | null)[]; /** 1 when the headgear is worn but not shown. */ h: 0 | 1;
-  /** Given by an admin: extra skill points, extra tree points, and 1 when skills and nodes need no points or order. */ x: [number, number, 0 | 1];
+  /** Given by an admin: unused, extra points, and 1 when nodes need no points or order. */ x: [number, number, 0 | 1];
   /** Tree points the story has given. Always counted again from the journal, never trusted from a save. */ p: number; /** 1 once the free fresh start in the tree has been used. */ r: 0 | 1;
 }
 export const EXTRA_MOST = 300, MAX_LEVEL = 50, MAX_RANK = 30, SLOTS = 3;
@@ -17,7 +17,7 @@ export const armOf = (b: Build, arm: number) => b.w[arm] + 100 * (b.g[HANDS + ar
 /** Shared growth: creatures and players scale alike, so equal levels always feel the same. */
 export const growth = (l: number) => 1 + (l - 1) * 0.055, armour = (l: number) => (l - 1) * 0.25;
 /** What an ordinary choice of attributes, tree nodes and gear is worth at a level. Creatures keep up with it, so a tree is felt as a style and not as a ladder. */
-export const seasoned = { hp: (l: number) => 1 + (l - 1) * 0.0215, atk: (l: number) => 1 + (l - 1) * 0.012 };
+export const seasoned = { hp: (l: number) => 1 + (l - 1) * 0.024, atk: (l: number) => 1 + (l - 1) * 0.0165 };
 // ---- pace. Targets: about 4 minutes a level at first, about an hour near the end, 24 hours in all.
 export const PER_MINUTE = 3;                                  // creatures defeated in a minute of ordinary play, walking included
 export const minutesFor = (l: number) => l <= 5 ? 4 : 4 + 56 * (l - 5) / 44;
@@ -30,18 +30,14 @@ export const MASTERY = { hit: 1, kill: 3 };
 // ---- magic
 export const awake = (b: Build, el: number) => b.e[el] >= ECHOES;
 export const spentIn = (b: Build, el: number) => SKILLS.reduce((n, s, i) => s.el === el ? n + b.t[i] : n, 0);
-export const spent = (b: Build) => b.t.reduce((n, r) => n + r, 0);
-export const points = (b: Build) => b.x[2] ? Math.max(0, b.lv + b.x[0] - spent(b)) : b.lv + b.x[0] - spent(b);
-export type Refusal = 'full' | 'asleep' | 'depth' | 'first' | 'points';
-/** Why a skill cannot be raised now, or null when it can. */
-export function refusal(b: Build, i: number): Refusal | null {
-  const s = SKILLS[i]; if (b.t[i] >= s.max) return 'full'; if (b.x[2]) return null; if (!awake(b, s.el)) return 'asleep'; if (spentIn(b, s.el) < s.need) return 'depth'; if (s.req && !b.t[skillAt(s.req)]) return 'first'; return points(b) < 1 ? 'points' : null;
+/** A build with these points spent: ranks of magic follow, new spells go to a free quick slot, and lost ones leave theirs. */
+export function spend(b: Build, n: number[]): Build {
+  const t = SKILL_NODES.map(id => timesIn(n, id)), s = b.s.map(i => i >= 0 && t[i] ? i : -1) as Build['s']; SKILLS.forEach((q, i) => { if (q.spell && t[i] && !b.t[i] && !s.includes(i)) { const free = s.indexOf(-1); if (free >= 0) s[free] = i; } }); return { ...b, n, t, s };
 }
+/** Puts a point into a spell or lasting skill, and into whatever has to be taken on the way to it. */
 export function learn(b: Build, i: number): Build | null {
-  if (!Number.isInteger(i) || !SKILLS[i] || refusal(b, i)) return null; const t = [...b.t], s = [...b.s] as Build['s']; t[i]++;
-  if (SKILLS[i].spell && !s.includes(i)) { const free = s.indexOf(-1); if (free >= 0) s[free] = i; } return { ...b, t, s };
+  const id = SKILL_NODES[i]; return id === undefined || b.k < 0 && !b.x[2] ? null : grow(b, b.t[i] ? [id] : pathTo(openOf(b), b.n, id));
 }
-export const respec = (b: Build): Build => ({ ...b, t: b.t.map(() => 0), s: [-1, -1, -1] });
 // ---- moves, combos and tree
 const whole01 = (v: unknown, n: number): v is number => Number.isInteger(v) && (v as number) >= 0 && (v as number) < n;
 const isStarter = (w: number) => (STARTERS as readonly number[]).includes(w);
@@ -51,8 +47,8 @@ export function born(b: Build, first: number, look: unknown = PLAIN): Build | nu
   return { ...b, k: 0, c: 0, o: 0, l, y: 0, e: b.e.map((n, i) => i ? n : ECHOES), w: [first, ...STARTERS.filter(w => w !== first)] as Build['w'], g: b.g.map((it, i) => i < HANDS ? it : null) };
 }
 export const dress = (b: Build, look: unknown): Build | null => { const l = sentLook(look); return b.k < 0 || !l ? null : { ...b, l, y: 0 }; };
-/** Nodes that are ours without a point. */
-export const openOf = (b: Build) => openNodes(b.o, b.j);
+/** Nodes that are ours without a point, and which magic still sleeps. */
+export const openOf = (b: Build): Open => openNodes(b.o, b.j, b.e.reduce((m, n, i) => n >= ECHOES ? m : m | 1 << i, 0), b.x[2] === 1);
 const arts = (b: Build, nodes: readonly number[]) => b.k < 0 ? [] : nodes.flatMap((n, i) => openOf(b).includes(n) || b.n.includes(n) ? [i] : []);
 /** The moves and the combos a hero knows. */
 export const movesOf = (b: Build): number[] => arts(b, MOVE_NODES), combosOf = (b: Build): number[] => arts(b, COMBO_NODES);
@@ -60,19 +56,20 @@ export const useMove = (b: Build, k: unknown): Build | null => whole01(k, MOVES.
 export const useCombo = (b: Build, c: unknown): Build | null => whole01(c, COMBOS.length) && c !== b.c && combosOf(b).includes(c) ? { ...b, c } : null;
 /** Whoever no longer knows what they are using goes on with the first. */
 export const steady = (b: Build): Build => { const k = b.k > 0 && !movesOf(b).includes(b.k) ? 0 : b.k, c = b.c > 0 && !combosOf(b).includes(b.c) ? 0 : b.c; return k === b.k && c === b.c ? b : { ...b, k, c }; };
-/** Tree points from the story: the end of each chapter, and the first dungeon. */
+/** Points from the story: the end of each chapter, and the first dungeon. */
 export const POINTS_MOST = 6;
-const treeLevel = (b: Build) => b.lv + b.x[1] + b.p;
-export const growing = (b: Build) => b.k < 0 ? 0 : b.x[2] ? Math.max(0, treePoints(treeLevel(b), b.n)) : treePoints(treeLevel(b), b.n);
+/** Points not spent yet: two a level, and what the story and an admin have given. */
+const left = (b: Build, n: readonly number[] = b.n) => treePoints(b.lv, n) + b.x[1] + b.p;
+export const growing = (b: Build) => b.k < 0 ? 0 : b.x[2] ? Math.max(0, left(b)) : left(b);
 /** What a fresh start in the tree costs, in Scraps. Free below level 10, and once more after that. Giving back a single node costs a little. */
 export const FREE_BELOW = 10, resetCost = (b: Build) => b.x[2] || b.lv < FREE_BELOW || !b.r ? 0 : b.lv * 5, pruneCost = (b: Build) => b.x[2] || b.lv < FREE_BELOW ? 0 : Math.ceil(b.lv / 5);
-/** Takes nodes one after another. All of them, or nothing. */
+/** Spends points one after another, in new nodes or in higher ranks. All of them, or nothing. */
 export function grow(b: Build, path: unknown): Build | null {
-  if (b.k < 0 || !Array.isArray(path) || !path.length || path.length > 30) return null; const n = [...b.n]; for (const id of path) { if (!Number.isInteger(id) || !b.x[2] && treePoints(treeLevel(b), n) < 1 || !canTake(openOf(b), n, id)) return null; n.push(id); } return { ...b, n };
+  if (b.k < 0 || !Array.isArray(path) || !path.length || path.length > 30) return null; const n = [...b.n]; for (const id of path) { if (!Number.isInteger(id) || !b.x[2] && left(b, n) < 1 || !canTake(openOf(b), n, id)) return null; n.push(id); } return spend(b, n);
 }
-/** Gives one node back, if nothing beyond it hangs in the air. */
-export function prune(b: Build, id: unknown): Build | null { const n = b.n.filter(q => q !== id); return n.length < b.n.length && (b.x[2] || whole(openOf(b), n)) ? steady({ ...b, n }) : null; }
-export const uproot = (b: Build): Build => steady({ ...b, n: [], r: b.lv < FREE_BELOW || b.x[2] ? b.r : 1 });
+/** Gives one point back, if nothing beyond it hangs in the air. */
+export function prune(b: Build, id: unknown): Build | null { const at = b.n.lastIndexOf(id as number), n = b.n.filter((_, i) => i !== at); return at >= 0 && (b.x[2] || whole(openOf(b), n)) ? steady(spend(b, n)) : null; }
+export const uproot = (b: Build): Build => steady({ ...spend(b, []), r: b.lv < FREE_BELOW || b.x[2] ? b.r : 1 });
 /** Puts a learned spell in a quick slot, or empties it. A spell that is already in another slot changes places. */
 export function setSlot(b: Build, slot: number, i: number): Build | null {
   if (![0, 1, 2].includes(slot) || !Number.isInteger(i) || (i !== -1 && (!SKILLS[i]?.spell || !b.t[i]))) return null; const s = [...b.s] as Build['s'], was = i < 0 ? -1 : s.indexOf(i); if (was >= 0) s[was] = s[slot]; s[slot] = i; return { ...b, s };
@@ -107,12 +104,14 @@ export interface Stats {
   /** For the companion: damage done and taken. For animals: chance when taming, and riding speed. And how much creatures leave behind. */ pet: number; petHurt: number; tame: number; ride: number; find: number;
   rules: ReadonlySet<Rule>; /** Element each weapon's finishing blows carry, or -1. */ imbue: number[];
   /** After the defensive move: extra damage with each weapon, and the element its hits carry, or -1. */ after: number[]; wake: number[]; /** What a finishing blow of one weapon does for the next hit of another. */ links: readonly Link[];
+  /** For each weapon: what the tree adds to its damage, before the part beyond PLENTY is halved. */ grown: number[];
+  /** How strong each spell and lasting skill is, with what other nodes add to it. */ fed: number[];
 }
 const memo = new WeakMap<Build, Stats>();
 export const rank = (b: Build, id: string) => b.t[skillAt(id)];
 export const rules = (b: Build) => statsOf(b).rules;
 /** Attributes from level, tree and gear. */
-export function attributes(b: Build): number[] { const at = ATTRS.map(() => BASE + GROW * (b.lv - 1)); for (const id of b.n) for (const i of [0, 1, 2, 3, 4]) at[i] += TREE[id].fx['a' + i] ?? 0; for (const it of b.g) if (it) { const f = fxOf(it); for (const i of [0, 1, 2, 3, 4]) at[i] += f['a' + i] ?? 0; } return at.map(n => Math.floor(n + 1e-6)); }
+export function attributes(b: Build): number[] { const at = ATTRS.map(() => BASE + GROW * (b.lv - 1)); const taken = pointsOf(b); for (const [id, r] of taken) for (const i of [0, 1, 2, 3, 4]) { const v = TREE[id].fx['a' + i]; if (v) at[i] += v * rankWorth(r) * strengthOf(taken, id); } for (const it of b.g) if (it) { const f = fxOf(it); for (const i of [0, 1, 2, 3, 4]) at[i] += f['a' + i] ?? 0; } return at.map(n => Math.floor(n + 1e-6)); }
 /** Attacks never get shorter than this share of their plain length. */
 export const QUICKEST = 0.68, SWARM_QUICKEST = 0.6;
 /** What Steady Hand adds on top of what critical hits would have brought. */
@@ -122,13 +121,20 @@ export const leaning = (b: Build) => { const at = attributes(b), top = Math.max(
 /** Share of extra damage a weapon gets from attributes. */
 export const FIT = 0.004;
 export const fitOf = (at: number[], w: number, thinking = false) => { const [p, s] = WEAPONS[w].fit; return thinking ? (at[2] - EVEN) * FIT * 1.5 : (at[p] - EVEN) * FIT + (at[s] - EVEN) * FIT / 2; };
+/** How often each node is taken. What is ours anyway counts once. */
+export function pointsOf(b: Build): ReadonlyMap<number, number> { const m = new Map<number, number>(); if (b.k >= 0) for (const id of openOf(b)) m.set(id, 1); for (const id of b.n) m.set(id, (m.get(id) ?? 0) + 1); return m; }
+/** What one spell or lasting skill is worth now: its strength from other nodes. */
+export const fedOf = (b: Build, id: string) => statsOf(b).fed[skillAt(id)];
+/** Beyond this, what the tree adds to a weapon's damage counts half, so that there is always something better to do with points than more of the same. */
+export const PLENTY = 1, eased = (n: number) => n > PLENTY ? PLENTY + (n - PLENTY) / 2 : n;
+const treeDamage = (sum: Fx, kindling: number) => WEAPONS.map((w, i) => 0.03 * kindling + (sum.dmg ?? 0) + (sum['w' + i] ?? 0) + (w.way === 'shot' ? sum.shot ?? 0 : 0));
 export function statsOf(b: Build): Stats {
-  let s = memo.get(b); if (s) return s; const g = growth(b.lv), at = attributes(b), up = at.map(n => n - EVEN), sum: Fx = {}, rules = new Set<Rule>(), imbue = WEAPONS.map(() => -1), wake = WEAPONS.map(() => -1), links: Link[] = [], taken = new Set([...b.n, ...(b.k < 0 ? [] : openOf(b))]);
-  for (const id of taken) { const n = TREE[id]; for (const k in n.fx) sum[k] = (sum[k] ?? 0) + n.fx[k]; if (n.rule && (n.rule === 'deft' ? n.of === b.k || rolls(n.of!) && rolls(b.k) : n.rule !== 'deep' || n.of === b.c)) rules.add(n.rule); if (n.imbue) imbue[n.imbue[0]] = n.imbue[1]; if (n.wake) wake[n.wake[0]] = n.wake[1]; if (n.link) links.push(n.link); } for (const it of b.g) if (it) { const fx = fxOf(it); for (const k in fx) sum[k] = (sum[k] ?? 0) + fx[k]; if (it.p >= 0) rules.add(POWERS[it.p].rule); } const set = wornOf(b.g, 4); if (set >= SETS_AT[0]) rules.add('deft'); if (set >= SETS_AT[1]) rules.add('deep'); const f = (k: string) => sum[k] ?? 0, has = (r: Rule) => rules.has(r);
+  let s = memo.get(b); if (s) return s; const g = growth(b.lv), at = attributes(b), up = at.map(n => n - EVEN), sum: Fx = {}, rules = new Set<Rule>(), imbue = WEAPONS.map(() => -1), wake = WEAPONS.map(() => -1), links: Link[] = [], taken = pointsOf(b), fed = SKILL_NODES.map(id => strengthOf(taken, id)), skill = (id: string) => { const i = skillAt(id); return b.t[i] * fed[i]; };
+  for (const [id, r] of taken) { const n = TREE[id], k0 = rankWorth(r) * strengthOf(taken, id); for (const k in n.fx) sum[k] = (sum[k] ?? 0) + n.fx[k] * k0; if (n.rule && (n.rule === 'deft' ? n.of === b.k || rolls(n.of!) && rolls(b.k) : n.rule !== 'deep' || n.of === b.c)) rules.add(n.rule); if (n.imbue) imbue[n.imbue[0]] = n.imbue[1]; if (n.wake) wake[n.wake[0]] = n.wake[1]; if (n.link) links.push(n.link); } const grown = treeDamage(sum, skill('kindling')); for (const it of b.g) if (it) { const fx = fxOf(it); for (const k in fx) sum[k] = (sum[k] ?? 0) + fx[k]; if (it.p >= 0) rules.add(POWERS[it.p].rule); } const set = wornOf(b.g, 4); if (set >= SETS_AT[0]) rules.add('deft'); if (set >= SETS_AT[1]) rules.add('deep'); const f = (k: string) => sum[k] ?? 0, has = (r: Rule) => rules.has(r);
   const crit = b.m.map((r, i) => Math.min(0.75, 0.08 + (r >= 25 ? 0.05 : 0) + 0.0008 * up[1] + f('crit') + f('c' + i))), critMul = b.m.map(r => (r >= 10 ? 1.75 : 1.6) + 0.004 * up[3] + f('cdm'));
   s = {
-    at, rules, imbue, wake, links, after: WEAPONS.map((_, i) => f('x' + i)), hp: Math.round(100 * g * (1 + 0.04 * rank(b, 'roots') + 0.003 * up[4] + f('hp'))), mp: Math.round(100 + 8 * rank(b, 'mind') + 0.6 * Math.max(0, up[2]) + f('mp')), atk: 12 * g, def: (10 + armour(b.lv)) * (1 + 0.003 * up[4] + f('def')), regen: 4 * Math.max(0.3, 1 + 0.15 * rank(b, 'dusk') + f('reg') - (has('keeper') ? 0.2 : 0)),
-    dmg: b.m.map((r, i) => Math.max(0.3, 1 + 0.01 * (r - 1) + (r >= 25 ? 0.1 : 0) + 0.03 * rank(b, 'kindling') + fitOf(at, i, has('thinking')) + f('dmg') + f('w' + i) + (WEAPONS[i].way === 'shot' ? f('shot') : 0)) * (has('sure') ? (1 + crit[i] * (critMul[i] - 1)) * STEADY_HAND : 1)),
+    at, rules, imbue, wake, links, grown, fed, after: WEAPONS.map((_, i) => f('x' + i)), hp: Math.round(100 * g * (1 + 0.04 * skill('roots') + 0.003 * up[4] + f('hp'))), mp: Math.round(100 + 8 * skill('mind') + 0.6 * Math.max(0, up[2]) + f('mp')), atk: 12 * g, def: (10 + armour(b.lv)) * (1 + 0.003 * up[4] + f('def')), regen: 4 * Math.max(0.3, 1 + 0.15 * skill('dusk') + f('reg') - (has('keeper') ? 0.2 : 0)),
+    dmg: b.m.map((r, i) => Math.max(0.3, 1 + 0.01 * (r - 1) + (r >= 25 ? 0.1 : 0) + eased(grown[i]) - grown[i] + 0.03 * skill('kindling') + fitOf(at, i, has('thinking')) + f('dmg') + f('w' + i) + (WEAPONS[i].way === 'shot' ? f('shot') : 0)) * (has('sure') ? (1 + crit[i] * (critMul[i] - 1)) * STEADY_HAND : 1)),
     crit: has('sure') ? crit.map(() => 0) : crit, critMul, pace: b.m.map((r, i) => Math.max(has('swarm') ? SWARM_QUICKEST : QUICKEST, 1 - (r >= 5 ? 0.08 : 0) - f('pace') - f('p' + i))),
     spell: Math.max(0.5, 1 + 0.004 * up[2] + f('spl')), el: [0, 1, 2, 3].map(i => 1 + f('e' + i)), cd: Math.max(0.5, 1 + f('cd') - 0.001 * Math.max(0, up[3])), cost: Math.max(0.4, 1 + f('cost')), sta: 1 + f('sta'), block: Math.max(0.3, (1 + f('block')) * (has('ghost') ? 2 : 1)), dodge: Math.max(0.4, 1 + f('dodge')), run: 1 + f('run'),
     heal: 1 + f('heal'), poise: 1 + 0.003 * Math.max(0, up[0]) + f('poi'), area: 1 + f('area'), charge: Math.max(0.6, 1 + f('chg')), hurt: 1 + f('hurt'), mastery: 1 + f('mas'), fly: 1 + f('fly'), luck: f('luck'), pet: Math.max(0.3, 1 + f('pet')), petHurt: Math.max(0.3, 1 + f('pdf')), tame: f('tame'), ride: 1 + f('ride'), find: f('find'),
@@ -154,14 +160,15 @@ export function readBuild(raw: unknown): Build {
   for (const i of [0, 1, 2]) { const w = int(list(r.w, i), -1, WEAPONS.length - 1, -1), it = readItem(list(r.g, HANDS + i)), mine = it && slotOf(it) === HANDS && weaponIn(it) === w ? it : old.includes(w) && !isStarter(w) ? make(baseOfWeapon(w), 0, b.lv, () => 0) : null; if (w >= 0 && !held.includes(w) && (mine || isStarter(w))) { held.push(w); arms.push(mine); } }
   for (const w of old) if (held.length < 3 && !held.includes(w)) { held.push(w); arms.push(isStarter(w) ? null : make(baseOfWeapon(w), 0, b.lv, () => 0)); }
   for (const w of STARTERS) if (held.length < 3 && !held.includes(w)) { held.push(w); arms.push(null); } b.w = held as Build['w']; b.g = [...b.g.slice(0, HANDS), ...arms]; b.e = b.e.map((n, i) => Math.max(n, int(list(r.e, i), 0, ECHOES, 0)));
-  b.x = [int(list(r.x, 0), 0, EXTRA_MOST, 0), int(list(r.x, 1), 0, EXTRA_MOST, 0), list(r.x, 2) === 1 ? 1 : 0]; b.p = int(r.p, 0, POINTS_MOST, 0); b.r = r.r === 1 ? 1 : 0;
-  // Skills are learned again one point at a time, so a tampered tree ends up as a legal one.
-  let out = b; for (let again = true; again;) { again = false; for (let i = 0; i < SKILLS.length; i++) if (out.t[i] < int(list(r.t, i), 0, SKILLS[i].max, 0)) { const n = learn(out, i); if (n) { out = n; again = true; } } }
+  b.x = [0, Math.min(EXTRA_MOST, int(list(r.x, 0), 0, EXTRA_MOST, 0) + int(list(r.x, 1), 0, EXTRA_MOST, 0)), list(r.x, 2) === 1 ? 1 : 0]; b.p = int(r.p, 0, POINTS_MOST, 0); b.r = r.r === 1 ? 1 : 0;
+  // Points are spent again one at a time, so whatever no longer connects, or nobody could afford, is given back.
+  // A hero who has not set out yet, from before looks were chosen, may have magic too.
+  let out: Build = { ...b, k: Math.max(0, b.k) }; const want = Array.isArray(r.n) ? (r.n as unknown[]).slice(0, TREE.length * 5) : [];
+  if (b.x[2]) { const n: number[] = []; for (const id of want) if (whole01(id, TREE.length) && timesIn(n, id) < TREE[id].max) n.push(id); out = spend(out, n); } else for (const id of want) out = grow(out, [id]) ?? out;
+  // Before version 15 magic lay outside the tree and had points of its own. Every rank is kept: the ways to it are taken too, and where that costs more than it did, the points are a gift.
+  if (Array.isArray(r.magic)) { for (let again = true; again;) { again = false; SKILLS.forEach((s, i) => { if (out.t[i] >= int(list(r.magic, i), 0, s.max, 0)) return; const q = learn({ ...out, x: [0, 1e4, out.x[2]] }, i); if (q) { out = { ...q, x: out.x }; again = true; } }); } const short = -left(out); if (short > 0 && !out.x[2]) out = { ...out, x: [0, Math.min(EXTRA_MOST, out.x[1] + short), 0] }; }
   out = { ...out, s: [-1, -1, -1] }; for (const k of [0, 1, 2]) { const i = int(list(r.s, k), -1, SKILLS.length - 1, -1); if (i >= 0 && !out.s.includes(i)) out = setSlot(out, k, i) ?? out; }
-  // The same for the tree: nodes that no longer connect, or that nobody could afford, are given back.
-  if (b.x[2]) { const seen = new Set<number>(); if (out.k >= 0 && Array.isArray(r.n)) for (const id of r.n as unknown[]) if (whole01(id, TREE.length)) seen.add(id); return steady({ ...out, n: [...seen] }); }
-  if (out.k >= 0 && Array.isArray(r.n)) for (const id of (r.n as unknown[]).slice(0, TREE.length)) out = grow(out, [id]) ?? out;
-  return steady(out);
+  return steady({ ...out, k: b.k });
 }
 /** Everything open, for trying weapons and magic out. Never saved. */
 export const practiceBuild = (): Build => ({ ...newBuild(), lv: 40, m: WEAPONS.map(() => MAX_RANK), e: KINDS.map(() => ECHOES) });

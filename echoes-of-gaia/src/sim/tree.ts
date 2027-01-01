@@ -1,6 +1,6 @@
 // The passive tree: one web for everybody. In the middle stands the adventurer; six branches lead outwards, and between each two
 // of them lies a region for heroes who mix both. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
-import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
+import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
 /** Numbers a node adds. Shares are written as fractions: 0.08 is 8%. w, p, c and x with a weapon's index: damage, speed and critical chance with it, and damage after the defensive move. e with an element's index: its damage. */
 export type Fx = Record<string, number>;
 /** Effects that change a rule instead of a number. deft and deep improve one move or one combo, each in its own way. */
@@ -11,8 +11,8 @@ export const FIGHTS = ['strike', 'magic', 'shot'] as const;
 export const fightOf = (weapon: number) => FIGHTS.indexOf(WEAPONS[weapon].way);
 /** A finishing blow in one way of fighting lifts the next hit in another: harder, or surely critical. */
 export interface Link { from: number; to: number; gift: 'hard' | 'sure' }
-export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key';
-export interface TreeNode { id: number; /** Where in REGIONS it lies, or -1 for the middle. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number }
+export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key' | 'spell';
+export interface TreeNode { id: number; /** Where in REGIONS it lies, or -1 for the middle. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
 export interface Region { name: string; text: string; /** Degrees, clockwise from the top. */ turn: number }
 /** Six branches, then the six regions between them: region 6 + i lies between branch i and the next. */
 export const REGIONS: readonly Region[] = [
@@ -24,6 +24,8 @@ export const REGIONS: readonly Region[] = [
 export const BRANCHES = 6;
 
 const A = 8;                                                   // what one step on a path gives
+/** Small nodes can be taken three times. The second and third time each add two fifths of the first. */
+export const RANKS = 3, rankWorth = (r: number) => r < 1 ? 0 : 1 + (r - 1) * 0.4;
 type Part = { fx: Fx; name: string }; type Peak = { name: string; text?: string; fx?: Fx; rule?: Rule; imbue?: [WeaponId, number]; wake?: [WeaponId, number] };
 /** Two or three small nodes and what they lead to. */
 interface Cluster { el?: number; parts: Part[]; peak: Peak }
@@ -78,20 +80,22 @@ const PLANS: readonly Branch[] = [
     keys: [{ name: 'Rooted Stance', rule: 'rooted', fx: { poi: 0.25, def: 0.15 }, text: 'Hits never interrupt you. You can no longer sprint' }, { name: 'Wardkeeper', rule: 'keeper', text: 'A third of the damage you take is paid from mana while you have any. Mana returns 20% slower' }] },
 ];
 const BRIDGES: readonly Bridge[] = [
-  { way: [2, 0], heart: small('Drill and prayer', { dmg: 0.03, spl: 0.04 }), left: magic(1, { name: 'Kindled Blade', rule: 'kindled', text: 'Weapon hits on burning creatures do 15% more damage' }), right: lot({ name: 'Blade and Breath', rule: 'breath', text: 'After casting a spell, weapons do 15% more damage for 4 seconds' }, small('Even hand', { dmg: 0.04, spl: 0.02 }), small('Clear voice', { spl: 0.07 })), tie: ['Cut, then Kindle', 0, 1, 'sure'], key: { name: 'Thinking Blade', rule: 'thinking', text: "Mind takes the place of both of a weapon's attributes, for every weapon" } },
+  { way: [2, 0], heart: small('Drill and prayer', { dmg: 0.03, spl: 0.04 }), left: magic(1, { name: 'Kindled Blade', rule: 'kindled', text: 'Weapon hits on burning creatures do 15% more damage' }), right: lot({ name: 'Blade and Breath', rule: 'breath', fx: { spl: 0.04 }, text: 'After casting a spell, weapons do 15% more damage for 4 seconds' }, small('Even hand', { dmg: 0.04, spl: 0.02 }), small('Clear voice', { spl: 0.07 })), tie: ['Cut, then Kindle', 0, 1, 'sure'], key: { name: 'Thinking Blade', rule: 'thinking', text: "Mind takes the place of both of a weapon's attributes, for every weapon" } },
   { way: [0, 1], heart: small('Rolled sleeves', { dmg: 0.04 }), left: lot({ name: 'Red Weather', rule: 'red', fx: { hp: 0.04 }, text: 'Below half health, weapons do 25% more damage' }, small('Old scars', { hp: 0.05, dmg: 0.02 }), small('No mercy', { cdm: 0.1 })), right: lot({ name: "Hunter's Change", rule: 'fresh', fx: { dmg: 0.04 }, text: 'After changing weapons, your next hit within 2 seconds does 40% more damage' }, small('Ready straps', { pace: 0.04 }), small('Practised hands', { dmg: 0.05 })), tie: ['Stand Clear', 0, 2, 'hard'] },
-  { way: [3, 3], heart: small('Quiet boots', { crit: 0.02, run: 0.02 }), left: magic(3, { name: 'Hungry Hands', rule: 'hungry', text: 'Critical weapon hits bring your spells back 0.4 seconds sooner' }), right: lot({ name: 'Hexblade', rule: 'hex', text: 'Weapons do 18% more to creatures that burn, or are slowed, held or frozen' }, small('Bad omens', { spl: 0.04, dmg: 0.03 }), small('Evil eye', { crit: 0.03 })), tie: ['After the Smoke', 2, 0, 'sure'] },
+  { way: [3, 3], heart: small('Quiet boots', { crit: 0.02, run: 0.02 }), left: magic(3, { name: 'Hungry Hands', rule: 'hungry', text: 'Critical weapon hits bring your spells back 0.4 seconds sooner' }), right: lot({ name: 'Hexblade', rule: 'hex', fx: { dmg: 0.03 }, text: 'Weapons do 18% more to creatures that burn, or are slowed, held or frozen' }, small('Bad omens', { spl: 0.04, dmg: 0.03 }), small('Evil eye', { crit: 0.03 })), tie: ['After the Smoke', 2, 0, 'sure'] },
   { way: [1, 4], heart: small('Reading tracks', { shot: 0.03, pet: 0.05 }), left: lot({ name: 'Same Prey', rule: 'prey', fx: { pet: 0.08 }, text: 'You do 15% more to a creature your companion hit in the last 3 seconds' }, small('Downwind', { dmg: 0.04 }), small('Whistle', { pet: 0.1 })), right: lot({ name: 'Known to Them', fx: { tame: 0.1, pdf: -0.12, pet: 0.08 }, text: 'They can tell' }, small('Open palm', { tame: 0.05 }), small('Thick fur', { pdf: -0.1 })), tie: ['Lit Target', 1, 2, 'hard'] },
   { way: [4, 2], heart: small('Quiet strength', { def: 0.05, reg: 0.05 }), left: magic(0, { name: 'Green Blood', rule: 'green', fx: { heal: 0.25 }, text: 'Weapon hits on creatures held by roots return 1% of your health' }), right: lot({ name: 'Still Water', fx: { mp: 25, reg: 0.25 }, text: 'There is always a little more' }, small('Brimful', { mp: 18 }), small('Night air', { reg: 0.14 })), tie: ['Pinned, then Named', 2, 1, 'sure'] },
   { way: [4, 2], heart: small('Clear conscience', { def: 0.04, spl: 0.03 }), left: lot({ name: 'Cold Shell', rule: 'cold', fx: { def: 0.08 }, text: 'Parrying gives you a ward worth 12% of your health' }, small('Cold iron', { def: 0.08 }), small('Firm grip', { block: -0.1, def: 0.03 })), right: magic(2, { name: 'Cold Snap', rule: 'snap', text: 'Weapon hits on frozen creatures are always critical' }), tie: ['Numb, then Loud', 1, 0, 'hard'] },
 ];
 
+/** The element whose spells lie in each mixed region, or -1. */
+const SPOKES = [1, -1, 3, -1, 0, 2];
 function build(): TreeNode[] {
   const out: TreeNode[] = []; let at = -1, turn = 0;
   /** A spot in the region being laid out: how far from the middle, and how far to the side. */
   const P = (r: number, side = 0): [number, number] => { const a = (turn - 90) * Math.PI / 180; return [Math.round(Math.cos(a) * r - Math.sin(a) * side), Math.round(Math.sin(a) * r + Math.cos(a) * side)]; };
   const join = (a: number, b: number) => { out[a].links.push(b); out[b].links.push(a); };
-  const add = ([x, y]: [number, number], n: Partial<TreeNode> & { kind: NodeKind; name: string }, ...to: number[]) => { const id = out.length; out.push({ id, at, x, y, fx: {}, links: [], ...n }); for (const o of to) join(id, o); return id; };
+  const add = ([x, y]: [number, number], n: Partial<TreeNode> & { kind: NodeKind; name: string }, ...to: number[]) => { const id = out.length; out.push({ id, at, x, y, fx: {}, links: [], max: n.kind === 'small' ? RANKS : 1, ...n }); for (const o of to) join(id, o); return id; };
   const step = (p: [number, number], a: number, ...to: number[]) => add(p, { kind: 'step', name: ATTRS[a], fx: { ['a' + a]: A } }, ...to), of = (p?: [WeaponId, number]) => p && [weaponAt(p[0]), p[1]] as [number, number];
   const top = (p: Peak): Partial<TreeNode> & { name: string } => ({ name: p.name, ...(p.text ? { text: p.text } : {}), fx: p.fx ?? {}, ...(p.rule ? { rule: p.rule } : {}), ...(p.imbue ? { imbue: of(p.imbue) } : {}), ...(p.wake ? { wake: of(p.wake) } : {}) });
   /** A corner: where it starts, and which side it leans to. */
@@ -100,32 +104,67 @@ function build(): TreeNode[] {
     if ('w' in c) { const w = weaponAt(c.w), n = WEAPONS[w].name; tag = { w }; a = add(spot(0, 0), { kind: 'small', ...small(`${n} drill`, { ['w' + w]: 0.1 }), ...tag }, from); l = add(spot(52, -34), { kind: 'small', ...small(`${n} tempo`, { ['p' + w]: 0.05, ['c' + w]: 0.03 }), ...tag }, a); q = add(spot(48, 44), { kind: 'notable', ...top(c.lift), ...tag }, a); peak = top({ ...c.peak, fx: { ['w' + w]: 0.16, ...c.peak.fx } }); return add(spot(104, 8), { kind: 'notable', ...peak, ...tag }, l, q); }
     if (c.el !== undefined) tag = { el: c.el }; a = add(spot(0, 0), { kind: 'small', ...c.parts[0], ...tag }, from); l = add(spot(56, 12), { kind: 'small', ...c.parts[1], ...tag }, a); return add(spot(112, 0), { kind: 'notable', ...top(c.peak), ...tag }, l);
   };
-  const mid = add([0, 0], { kind: 'gate', move: 0, combo: 0, gift: 0, name: 'Adventurer', fx: { mas: 0.25 } }), first: number[] = [], second: number[] = [];
+  const mid = add([0, 0], { kind: 'gate', move: 0, combo: 0, gift: 0, name: 'Adventurer', fx: { mas: 0.25 } }), first: number[] = [], second: number[] = [], hearts: number[] = [];
   PLANS.forEach((q, i) => {
-    at = i; turn = REGIONS[i].turn; const a = step(P(115), q.way[0], mid), b = step(P(215), q.way[1], a), c = step(P(345), q.way[2], b), d = step(P(500), q.way[3], c), e = step(P(690), q.way[4], d); first.push(a); second.push(c);
-    // Moves lie beside the first step, on either side; the combo beside the second; the gift where the path goes on.
-    q.moves.forEach(([k, better], n) => { const g = add(n ? P(166, 46) : P(190, -78), { kind: 'gate', move: k, name: MOVES[k].name }, a); add(n ? P(114, 72) : P(246, -164), { kind: 'notable', of: k, ...top({ ...better, rule: 'deft' }) }, g); });
-    if (q.combo) { const [k, better] = q.combo, g = k ? add(P(280, -34), { kind: 'gate', combo: k, name: COMBOS[k].name }, b) : b; add(k ? P(330, -62) : P(290, -52), { kind: 'notable', of: k, ...top({ ...better, rule: 'deep' }) }, g); }
-    if (q.gift) add(q.moves.length ? P(424, -48) : P(190, -78), { kind: 'notable', gift: q.gift[0], ...top(q.gift[1]) }, q.moves.length ? c : a);
-    corner(q.near, b, 222, 66); corner(q.corners[0], d, 520, -78); corner(q.corners[1], d, 520, 78); corner(q.corners[2], e, 715, -96); corner(q.corners[3], e, 715, 96);
-    const f = corner(q.far, e, 775, 0); q.keys.forEach((k, n) => add(P(945, n ? 58 : -58), { kind: 'key', ...top(k) }, f));
+    at = i; turn = REGIONS[i].turn; const a = step(P(150), q.way[0], mid), b = step(P(325), q.way[1], a), c = step(P(455), q.way[2], b), d = step(P(610), q.way[3], c), e = step(P(800), q.way[4], d); first.push(a); second.push(c);
+    // Moves lie beside the first step; the combo beside the second; the gift where the path goes on.
+    q.moves.forEach(([k, better], n) => { const g = add(n ? P(236, -96) : P(300, -64), { kind: 'gate', move: k, name: MOVES[k].name }, a); add(n ? P(292, -152) : P(374, -108), { kind: 'notable', of: k, ...top({ ...better, rule: 'deft' }) }, g); });
+    if (q.combo) { const [k, better] = q.combo, g = k ? add(P(390, -34), { kind: 'gate', combo: k, name: COMBOS[k].name }, b) : b; add(k ? P(440, -62) : P(400, -52), { kind: 'notable', of: k, ...top({ ...better, rule: 'deep' }) }, g); }
+    if (q.gift) add(q.moves.length ? P(534, -48) : P(300, -64), { kind: 'notable', gift: q.gift[0], ...top(q.gift[1]) }, q.moves.length ? c : a);
+    corner(q.near, b, 332, 66); corner(q.corners[0], d, 630, -78); corner(q.corners[1], d, 630, 78); corner(q.corners[2], e, 825, -96); corner(q.corners[3], e, 825, 96);
+    const f = corner(q.far, e, 885, 0); q.keys.forEach((k, n) => add(P(1055, n ? 58 : -58), { kind: 'key', ...top(k) }, f));
   });
-  first.forEach((n, i) => join(n, first[(i + 1) % BRANCHES]));
   BRIDGES.forEach((q, i) => {
-    at = BRANCHES + i; const t = REGIONS[at].turn; turn = t - 14; const a = step(P(418), q.way[0], second[i]); turn = t + 14; const b = step(P(418), q.way[1], second[(i + 1) % BRANCHES]); turn = t; const h = add(P(440), { kind: 'small', ...q.heart }, a, b);
-    const l = corner(q.left, h, 520, -62), r = corner(q.right, h, 520, 62), [name, from, to, gift] = q.tie, say = [['strikes', 'magic', 'shoots'], ['strikes', 'is magic', 'shoots']];
-    add(P(560), { kind: 'notable', name, fx: { dmg: 0.05 }, link: { from, to, gift }, text: `A third blow or charged attack with a weapon that ${say[1][from]} makes your next hit with one that ${say[1][to]} within 4 seconds ${gift === 'hard' ? 'do 50% more' : 'strike critically'}` }, h); if (q.key) add(P(730), { kind: 'key', ...top(q.key) }, l, r);
+    at = BRANCHES + i; const t = REGIONS[at].turn; turn = t - 14; const a = step(P(528), q.way[0], second[i]); turn = t + 14; const b = step(P(528), q.way[1], second[(i + 1) % BRANCHES]); turn = t; const h = add(P(550), { kind: 'small', ...q.heart }, a, b);
+    const l = corner(q.left, h, 630, -62), r = corner(q.right, h, 630, 62), [name, from, to, gift] = q.tie, say = [['strikes', 'magic', 'shoots'], ['strikes', 'is magic', 'shoots']];
+    hearts.push(h); add(P(670), { kind: 'notable', name, fx: { dmg: 0.05 }, link: { from, to, gift }, text: `A third blow or charged attack with a weapon that ${say[1][from]} makes your next hit with one that ${say[1][to]} within 4 seconds ${gift === 'hard' ? 'do 50% more' : 'strike critically'}` }, h); if (q.key) add(P(840), { kind: 'key', ...top(q.key) }, l, r);
+  });
+  // The four elements: each a spoke from the middle into the region it suits. Added last, so that every older node keeps its number.
+  first.forEach((n, i) => {
+    const el = SPOKES[i]; if (el < 0) { join(n, first[(i + 1) % BRANCHES]); return; } at = BRANCHES + i; turn = REGIONS[at].turn;
+    const [s1, last, s2, deep, crown] = SKILLS.flatMap((s, k) => s.el === el ? [k] : []), node = (k: number, p: [number, number], ...to: number[]) => add(p, { kind: SKILLS[k].spell ? 'spell' : 'notable', name: SKILLS[k].name, skill: k, el, max: SKILLS[k].max }, ...to);
+    const a = node(s1, P(205), mid, n, first[(i + 1) % BRANCHES]), b = node(last, P(292, -42), a), c = node(deep, P(292, 32), a), d = node(s2, P(374), b, c); node(crown, P(442, -48), d); join(d, hearts[i]);
   });
   return out;
 }
 /** A node is saved by its place in this list. If the tree changes shape, the save version has to rise, and every point comes back. */
 export const TREE: readonly TreeNode[] = build();
-export const TREE_R = 1040;
+export const TREE_R = 1150;
 /** The nodes that teach each move and each combo. Weaving and the plain roll are the middle. */
 export const MOVE_NODES = MOVES.map((_, i) => TREE.findIndex(n => n.move === i)), COMBO_NODES = COMBOS.map((_, i) => TREE.findIndex(n => n.combo === i));
 const GIFT_NODES = STYLES.map((_, i) => TREE.findIndex(n => n.gift === i)), MID = MOVE_NODES[0];
 export const regionNodes = (at: number): readonly TreeNode[] => PARTS[at];
 const PARTS = REGIONS.map((_, i) => TREE.filter(n => n.at === i));
+
+export const SKILL_NODES = SKILLS.map((_, i) => TREE.findIndex(n => n.skill === i));
+// ---- nodes that strengthen others. Each point in `from` makes everything `to` gives stronger by `by`. What a node gets never depends on how
+// strong the giver is, only on its points, so nothing can feed on itself.
+export interface Feed { from: number; to: number; by: number }
+const FOOT = 0.05, TWIN = 0.04, STUDY = 0.05, EDGE = 0.05, BLADE = 0.1;
+/** Far apart in the tree, for those who mix: what a node by this name does for others, by point. */
+const BONDS: readonly [from: string, by: number, ...to: string[]][] = [
+  ['Deep Study', 0.06, ...SKILLS.filter(s => s.spell).map(s => s.name)], ['Kindled Blade', 0.1, 'Cinder Shot', 'Flame Ring', 'Kindling'], ['Cold Shell', 0.2, 'Winter Ward'], ['Cold Snap', 0.12, 'Frost Shards', 'Brittle'], ['Green Blood', 0.12, 'Briar Line', 'Bloom'], ['Hungry Hands', 0.12, 'Seeking Wisps', 'Hungry Dark'],
+  ['Hearthblood', 0.2, 'Bloom', 'Deep Roots'], ['Still Water', 0.2, 'Clear Mind', 'Long Dusk'], ['Open Season', 0.15, 'Undertow', 'Old Growth'], ['Old Soldier', 0.15, 'Flame Ring', 'Kindling'], ['Winter Stores', 0.15, 'Winter Ward', 'Deep Roots'], ['Lucky Streak', 0.12, 'Seeking Wisps', 'Hungry Hands'], ['Out of Reach', 0.12, 'Hexblade', 'Lucky Streak'],
+  ['Kindling', 0.04, 'Old Soldier', "Hunter's Change"], ['Deep Roots', 0.04, 'Winter Stores', 'Standing Stone'], ['Clear Mind', 0.04, 'Deep Study', 'Blade and Breath'], ['Long Dusk', 0.04, 'Still Water', 'Deep Cup'], ['Wildfire', 0.06, 'Kindled Blade'], ['Brittle', 0.06, 'Hexblade'], ['Old Growth', 0.06, 'Green Blood'], ['Hungry Dark', 0.06, 'Hungry Hands'],
+  ['Known to Them', 0.25, 'One of Us', 'Same Prey'], ['One of Us', 0.2, 'Known to Them'], ['The Long Way Round', 0.2, 'Nothing Wasted', 'Leaf on the Wind'],
+];
+export const FEEDS: readonly Feed[] = (() => {
+  const out: Feed[] = [], put = (from: number, to: number, by: number) => { const was = out.find(f => f.from === from && f.to === to); if (was) was.by = Math.max(was.by, by); else if (from !== to) out.push({ from, to, by }); }, named = (name: string) => { const n = TREE.filter(q => q.name === name); if (n.length !== 1) throw new Error('bond: ' + name); return n[0].id; }, gives = (n: TreeNode) => Object.keys(n.fx).length > 0;
+  for (const n of TREE) {
+    // A drill strengthens what it leads to, a tempo what follows the defensive move, and the two small nodes of any other corner its peak.
+    if (n.kind === 'small') for (const l of n.links) for (const m of [l, ...(TREE[l].kind === 'small' ? TREE[l].links : [])]) { const q = TREE[m]; if (q.kind === 'notable' && q.at === n.at && q.skill === undefined && !q.link && gives(q) && n.w === q.w) put(n.id, m, FOOT); }
+    // A weapon that carries an element and that element's first spell make each other stronger.
+    const el = n.imbue?.[1] ?? n.wake?.[1]; if (el !== undefined) { const s = SKILL_NODES[SKILLS.findIndex(q => q.el === el)]; put(s, n.id, EDGE); put(n.id, s, BLADE); }
+    if (n.kind === 'small' && Object.keys(n.fx).some(k => /^e\d$/.test(k))) for (const [i, s] of SKILLS.entries()) if (s.spell && s.el === n.el) put(n.id, SKILL_NODES[i], STUDY);
+  }
+  SKILLS.forEach((s, i) => SKILLS.forEach((q, k) => { if (i !== k && s.spell && q.spell && s.el === q.el) put(SKILL_NODES[i], SKILL_NODES[k], TWIN); }));
+  for (const [from, by, ...to] of BONDS) for (const t of to) put(named(from), named(t), by); return out;
+})();
+const TO = TREE.map(n => FEEDS.filter(f => f.to === n.id)), FROM = TREE.map(n => FEEDS.filter(f => f.from === n.id));
+/** What strengthens a node, and what it strengthens. */
+export const feedsTo = (id: number): readonly Feed[] => TO[id], feedsFrom = (id: number): readonly Feed[] => FROM[id];
+/** How strong a node is, with what the others that are taken add: 1 for plain. points: how often each node is taken. */
+export const strengthOf = (points: ReadonlyMap<number, number>, id: number) => TO[id].reduce((s, f) => s + f.by * (points.get(f.from) ?? 0), 1);
 
 const pct = (n: number) => `${n > 0 ? '+' : '−'}${+(Math.abs(n) * 100).toFixed(1)}%`;
 const SAY: Record<string, (n: number) => string> = {
@@ -135,27 +174,38 @@ const SAY: Record<string, (n: number) => string> = {
 };
 /** One effect in words. Every number a player reads comes from the value the rules use. */
 export function fxText(k: string, n: number): string { const i = Number(k.slice(1)); if (SAY[k]) return SAY[k](n); if (k[0] === 'a') return `+${n} ${ATTRS[i]}`; if (k[0] === 'e') return `${pct(n)} ${ELEMENTS[i].name} damage`; const w = WEAPONS[i].name.toLowerCase(); return k[0] === 'w' ? `${pct(n)} ${w} damage` : k[0] === 'x' ? `${pct(n)} ${w} damage after your defensive move` : k[0] === 'p' ? `${pct(n)} ${w} speed` : `${pct(n)} ${w} critical chance`; }
-export const nodeText = (n: TreeNode): string[] => [...Object.entries(n.fx).map(([k, v]) => fxText(k, v)), ...(n.text ? [n.text + '.'] : [])];
+/** r: its rank. k: how much other nodes strengthen it, 1 for not at all. */
+export const nodeText = (n: TreeNode, r = 1, k = 1): string[] => n.skill !== undefined ? [SKILLS[n.skill].text(r, k)] : [...Object.entries(n.fx).map(([q, v]) => fxText(q, v * rankWorth(r) * k)), ...(n.text ? [n.text + '.'] : [])];
 
-// ---- walking the web. `has` is the list of nodes taken. `open` are the ones that are ours without a point: the middle for everybody,
+
+// ---- walking the web. `has` is the list of points spent: a node taken to rank 3 is in it three times. `open` are the ones that are ours without a point: the middle for everybody,
 // the move, combo and gift of the class a hero had before, and every move somebody has taught us. All of them are places to start from.
 export const KEYS_MOST = 2;
-export const treePoints = (lv: number, has: readonly number[]) => lv - 1 - has.length;
-const openMemo = new Map<number, readonly number[]>();
-/** was: the class from before, 0 for none. taught: moves learned from somebody, one bit each. */
-export function openNodes(was: number, taught: number): readonly number[] {
-  const key = was * 256 + taught; let out = openMemo.get(key); if (!out) openMemo.set(key, out = [...new Set([MID, MOVE_NODES[was], COMBO_NODES[was], GIFT_NODES[was], ...MOVES.flatMap((_, i) => taught >> i & 1 ? [MOVE_NODES[i]] : [])])]); return out;
+/** Two points a level: one for the first, which is there from the start, and two for every other. */
+export const treePoints = (lv: number, has: readonly number[]) => 2 * lv - 1 - has.length;
+const openMemo = new Map<number, Open>();
+/** was: the class from before, 0 for none. taught: moves learned from somebody, one bit each. asleep: elements that have not woken, one bit each. free: an admin has lifted the limits. */
+export function openNodes(was: number, taught: number, asleep = 0, free = false): Open {
+  const key = (was * 256 + taught) * 32 + (free ? 16 : asleep); let out = openMemo.get(key); if (!out) openMemo.set(key, out = Object.assign([...new Set([MID, MOVE_NODES[was], COMBO_NODES[was], GIFT_NODES[was], ...MOVES.flatMap((_, i) => taught >> i & 1 ? [MOVE_NODES[i]] : [])])], { asleep: free ? 0 : asleep, free })); return out;
 }
-type Open = readonly number[];
+export type Open = readonly number[] & { readonly asleep?: number; readonly free?: boolean };
+export const timesIn = (has: readonly number[], id: number) => has.reduce((n, i) => n + (i === id ? 1 : 0), 0);
+/** Points in the magic of one element. */
+export const pointsIn = (has: readonly number[], el: number) => has.reduce((n, i) => n + (TREE[i].skill !== undefined && TREE[i].el === el ? 1 : 0), 0);
+/** Magic of an element that has not woken cannot be learned, and no way leads through it. */
+export const sleeps = (open: Open, id: number) => TREE[id]?.skill !== undefined && Boolean((open.asleep ?? 0) >> TREE[id].el! & 1);
+/** Points still missing in the element before this can be taken. */
+export const lacking = (open: Open, has: readonly number[], id: number) => { const n = TREE[id], need = n?.skill === undefined || open.free ? 0 : SKILLS[n.skill].need; return need ? Math.max(0, need - pointsIn(has, n.el!)) : 0; };
 const keysIn = (has: readonly number[]) => has.reduce((n, i) => n + (TREE[i].kind === 'key' ? 1 : 0), 0);
 export const keysFull = (has: readonly number[], id: number) => TREE[id]?.kind === 'key' && !has.includes(id) && keysIn(has) >= KEYS_MOST;
-export function canTake(open: Open, has: readonly number[], id: number): boolean { const n = TREE[id]; return Boolean(n) && !has.includes(id) && !open.includes(id) && !keysFull(has, id) && n.links.some(l => has.includes(l) || open.includes(l)); }
+/** Can one more point go into this node? */
+export function canTake(open: Open, has: readonly number[], id: number): boolean { const n = TREE[id]; return Boolean(n) && !open.includes(id) && timesIn(has, id) < n.max && !sleeps(open, id) && !lacking(open, has, id) && !keysFull(has, id) && (has.includes(id) || n.links.some(l => has.includes(l) || open.includes(l))); }
 /** Is everything still connected to the middle, or to a place that is open anyway? */
-export function whole(open: Open, has: readonly number[]): boolean { const q = [...open], left = new Set(has); while (q.length) for (const l of TREE[q.pop()!].links) if (left.delete(l)) q.push(l); return ![...left].some(i => !open.includes(i)); }
+export function whole(open: Open, has: readonly number[]): boolean { const q = [...open], left = new Set(has); while (q.length) for (const l of TREE[q.pop()!].links) if (left.delete(l)) q.push(l); return ![...left].some(i => !open.includes(i)) && (open.free || !has.some(i => TREE[i].skill !== undefined && SKILLS[TREE[i].skill!].need > pointsIn(has, TREE[i].el!) - 1 && SKILLS[TREE[i].skill!].need > 0)); }
 /** For every node that can be reached: the one before it on the shortest way, or -1 for what is already ours. No way leads through a keystone. */
 export function ways(open: Open, has: readonly number[]): Map<number, number> {
   const from = new Map<number, number>(); let q = [...new Set([...open, ...has])]; for (const n of q) from.set(n, -1);
-  while (q.length) { const next: number[] = []; for (const n of q) if (TREE[n].kind !== 'key' || from.get(n) === -1) for (const l of TREE[n].links) if (!from.has(l)) { from.set(l, n); next.push(l); } q = next; } return from;
+  while (q.length) { const next: number[] = []; for (const n of q) if (TREE[n].kind !== 'key' || from.get(n) === -1) for (const l of TREE[n].links) if (!from.has(l) && !sleeps(open, l)) { from.set(l, n); next.push(l); } q = next; } return from;
 }
 /** The way to a node, in the order to take it. */
 export const along = (from: ReadonlyMap<number, number>, id: number): number[] => { const out: number[] = []; for (let n = from.has(id) ? id : -1; n >= 0 && from.get(n)! >= 0; n = from.get(n)!) out.push(n); return out.reverse(); };
