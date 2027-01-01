@@ -7,7 +7,7 @@ test('nothing in the world needs a class: anyone can learn what a hidden place a
 // Heroes that each older build made, read and wrote with its own code (scripts/old-heroes.ts). Keep them all: version 10 is what the first testers have.
 interface Old { v: number; from: string; cls: number; save: any } const OLD: Old[] = JSON.parse(readFileSync(new URL('./fixtures/old-heroes.json', import.meta.url), 'utf8')), copy = (x: unknown) => JSON.parse(JSON.stringify(x));
 test('every hero an older build saved comes over whole', () => {
-  assert.deepEqual([...new Set(OLD.map(h => h.v))], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]); assert.deepEqual([...new Set(OLD.filter(h => h.v === 10).map(h => h.cls))].sort(), [0, 1, 2, 3, 4, 5]);
+  assert.deepEqual([...new Set(OLD.map(h => h.v))], [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]); assert.deepEqual([...new Set(OLD.filter(h => h.v === 10).map(h => h.cls))].sort(), [0, 1, 2, 3, 4, 5]);
   for (const { v, from, cls, save: s } of OLD) {
     const what = `version ${v} (${from}), class ${cls}, level ${s.b.lv}`, n = readSave(copy(s))!, b = n.b, same = (k: string, a: unknown, z: unknown) => assert.deepEqual(z, a, `${what}: ${k}`); assert.ok(n, what);
     for (const k of ['lv', 'xp', 't', 's'] as const) same(k, s.b[k], b[k]); same('mastery', s.b.m, b.m.slice(0, s.b.m.length)); same('progress', s.b.mx, b.mx.slice(0, s.b.mx.length)); s.b.e.forEach((e: number, i: number) => assert.ok(b.e[i] >= e, what + ': echoes'));

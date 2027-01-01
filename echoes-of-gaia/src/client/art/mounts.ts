@@ -1,4 +1,5 @@
 // The five animals that can be ridden, drawn as cartoons. Wild ones wear nothing; tame ones wear a saddle and reins.
+// After them come the bodies a Wildskin wears, which nobody rides: a wolf and a great bird, and a boar in a coat of its own.
 // Who they are and how they move is in src/sim/mounts.ts.
 import { mat, type Mat, type V3 } from './sculpt.ts'; import { Toon, add, lerp, type Dab, type Easel, type Ring, type Skin } from './figure/easel.ts'; import { INK, eye, gaze, patch, thorn, tube } from './toon.ts';
 export const MOUNT = { cell: 96, foot: 72, cols: 20, dirs: 5 };
@@ -6,9 +7,11 @@ export const MOUNT_ANIM = { idle: 4, walk: 8, run: 8 } as const; export type Mou
 const START: Record<MountAnim, number> = { idle: 0, walk: 4, run: 12 };
 export const mountCell = (a: MountAnim, k: number, dir: number) => dir * MOUNT.cols + START[a] + (k % MOUNT_ANIM[a] + MOUNT_ANIM[a]) % MOUNT_ANIM[a];
 /** Tiles covered by one full cycle, in the order of MOUNTS: legs follow distance. */
-export const GAIT: readonly { walk: number; run: number }[] = [{ walk: 2.6, run: 5 }, { walk: 2, run: 4.4 }, { walk: 2, run: 3.6 }, { walk: 1.8, run: 3.4 }, { walk: 2.8, run: 5.8 }];
+export const GAIT: readonly { walk: number; run: number }[] = [{ walk: 2.6, run: 5 }, { walk: 2, run: 4.4 }, { walk: 2, run: 3.6 }, { walk: 1.8, run: 3.4 }, { walk: 2.8, run: 5.8 }, { walk: 2.2, run: 4.6 }, { walk: 3, run: 6 }];
+/** The bodies of a Wildskin, in the order of SHAPES: which animal, and which of its coats. */
+export const BODIES: readonly (readonly [m: number, coat: number])[] = [[0, 0], [2, 3], [5, 0], [6, 0]];
 /** Height of the saddle, in pixels, and how far it lies ahead of the middle. */
-export const SEAT: readonly [up: number, ahead: number][] = [[23, 0], [20, -2], [20, 0], [16.5, -2], [25.5, 0]];
+export const SEAT: readonly [up: number, ahead: number][] = [[23, 0], [20, -2], [20, 0], [16.5, -2], [25.5, 0], [18, 0], [18, 0]];
 /** How much the back rises and falls. */
 export function bob(m: number, a: MountAnim, k: number) { const p = k / MOUNT_ANIM[a] * Math.PI * 2; return a === 'run' ? m === 1 || m === 3 ? Math.max(0, Math.sin(p)) * 8 : (1 + Math.sin(p)) * 1.5 : a === 'walk' ? Math.abs(Math.sin(p)) * (m === 1 || m === 3 ? 2.4 : 0.8) : Math.sin(p) * 0.4; }
 const HOOF = mat('#2a1c34 #4a3850 #78606c'), LEATHER: Skin = { ...mat('#4c2030 #84422c #b8683c #e8a460'), gloss: 0.3 }, CLOTH = mat('#7a2438 #c23a4c #f0685c'), GOLD: Skin = { ...mat('#9c6428 #dca03c #ffdc78 #fff6c4'), gloss: 0.5 };
@@ -16,9 +19,11 @@ const HOOF = mat('#2a1c34 #4a3850 #78606c'), LEATHER: Skin = { ...mat('#4c2030 #
 const COATS: readonly (readonly [string, string])[][] = [
   [['#5c3024 #8c4c30 #b87044 #dc9c68', '#2c1c28 #4a3038 #6c4a4c'], ['#7c7484 #a8a4b4 #d4d4e0 #ffffff', '#5c5870 #8c8aa0 #bcbccc'], ['#a87034 #d8a04c #f4cc7c #fff0b8', '#c8b088 #f0e0bc #fffaf0']],
   [['#80583c #b08458 #d8b080 #f4dcb0', '#c8a888 #f0dcc0 #fffaf0'], ['#5c5868 #847f90 #b0acbc #dcd8e4', '#b0a8b4 #e0dce4 #ffffff'], ['#6c4038 #985c48 #c48460 #e8b088', '#d0b09c #f4e0cc #fffaf4']],
-  [['#4c2c2c #704038 #985c48 #c0845c', '#241824 #40282c #604038'], ['#38343c #54505a #787480 #a4a0a8', '#1c1820 #34303a #54505c'], ['#8c4c28 #b86c34 #e09448 #fcc070', '#5c2c20 #844028 #b05c34']],
+  [['#4c2c2c #704038 #985c48 #c0845c', '#241824 #40282c #604038'], ['#38343c #54505a #787480 #a4a0a8', '#1c1820 #34303a #54505c'], ['#8c4c28 #b86c34 #e09448 #fcc070', '#5c2c20 #844028 #b05c34'], ['#2c4840 #44705c #6ca07c #a8d4a0', '#1c3430 #2c5048 #48786c']],
   [['#2c5040 #447858 #6ca86c #a4d488', '#8c9468 #c4c890 #ecf0c0'], ['#6c4830 #98683c #c49450 #e8c47c', '#b09c70 #e0d0a0 #fcf4d0'], ['#2c4868 #44709c #6ca0c8 #a8d4ec', '#90a4a8 #c8dcd8 #f4fffa']],
   [['#74503c #a47850 #cca474 #f0d4a4', '#c8b498 #f0e4cc #fffcf4'], ['#6c7c98 #9cb0c8 #d0e0f0 #ffffff', '#a8c0d8 #dcecfc #ffffff'], ['#4c4060 #706088 #9c8cb4 #ccc0dc', '#9890b4 #d0c8e0 #f8f4ff']],
+  [['#2c4448 #446c70 #74a49c #b4dcc4', '#8cb0a4 #cce8d4 #f8fff4']],
+  [['#2c4850 #44747c #74acac #b8e0d0', '#90b8ac #d4f0dc #fcfff8']],
 ];
 /** Where the rider goes, in pixels: to the side on the screen and up from the ground. yaw: which way the animal faces. */
 export const saddleAt = (m: number, a: MountAnim, k: number, yaw: number): [number, number] => { const [up, ahead] = SEAT[m]; return [Math.sin(yaw) * ahead, (up + bob(m, a, k) - 11.4) * 0.936 - Math.cos(yaw) * ahead * 0.352]; };
@@ -58,6 +63,28 @@ export function sculptMount(m: number, a: MountAnim, k: number, yaw: number, coa
     g.next().egg([0, hy, hz], [7.2, 6.6, 6.6], { ...fur, paint: (x, y, e) => y < hy + 0.4 ? null : gaze({ x: 3.9, z: 1.4, w: 1.2, h: 1.6, glint: [230, 170, 110], mood: shut ? 'shut' : 'calm' }, x, e - hz) }, undefined, undefined, undefined, P => P); tube(g, [[0, hy + 3, hz - 1.6], [0, hy + 6.4, hz - 2], [0, hy + 9.4, hz - 2.2]], [4.6, 3.8, 3.4], fur, [1, 0, 0], 3, 14); g.next().egg([0, hy + 10, hz - 2.2], [3.5, 1.5, 2.9], snout); for (const q of [1, -1]) g.next().egg([q * 1.25, hy + 11.4, hz - 2], [0.55, 0.4, 0.85], { ramp: [INK, INK] });
     for (const q of [1, -1]) { tube(g, [[q * 3.2, hy + 7, hz - 4], [q * 5.8, hy + 8.8, hz - 2.6], [q * 6.4, hy + 9.6, hz + 0.6], [q * 5.4, hy + 9.4, hz + 4.2]], [1.5, 1.35, 1, 0.1], horn); tube(g, [[q * 4, hy - 1.4, hz + 4.4], [q * 6.2, hy - 1.6, hz + 7.4], [q * 8, hy - 0.6, hz + 9]], [[1.7, 1.2], [2.2, 0.9], [0.1, 0.1]], fur, [0, 1, 0], 4, 10); thorn(g, [q * 1.4, hy + 4.6, hz + 3.8], [q * 6.2, hy + 4, hz + 5], 1, hair); }
     for (let i = 0; i <= 8; i++) { const u = i / 8, f = hy + 1.4 - u * 10.4; thorn(g, [(i & 1 ? 0.7 : -0.7), f, z + 6.4 + u * 1.2], [(i & 1 ? 1.4 : -1.4), f - 3.4 - (run ? 1.6 : 0), z + 13 + Math.sin(u * 3) * 1.8 - (run ? 1.4 : 0) - u * 1.4], 2.5, hair); } saddle(z + 8, -1.4, 7.6, 8); rein([4.6, hy + 5, hz - 2], [2, 3.4, z + 9.4]);
+  } else if (m === 5) {
+    const z = 13 + up * 0.9, hy = 12.6, hz = z + 5.4 + nod, r = 5; gait(3.2, 7, -8, z - up - 2, 1.6, hair, run ? 7.4 : 3.6, 2.4);
+    { const t: V3[] = [[0, -11, z + 1.6]]; for (let i = 1; i <= 4; i++) { const u = i / 4, w = t[i - 1]; t.push([Math.sin(p + i * 0.8) * u * 1.8, w[1] - (run ? 3.6 : 2.6), w[2] + (run ? 0.3 : i < 3 ? -1.8 : 0.4)]); } tube(g, t, [1.6, 2.7, 3.2, 2.6, 0.3], fur, [1, 0, 0], 3, 12); g.next().egg(t[4], [1.3, 1.9, 1.3], hair); }
+    trunk([[-13, z, 2, 2, 2], [-11, z, r * 0.82, r * 0.84, r * 0.8], [-5, z + 0.2, r * 0.9, r * 0.9, r * 0.84], [1, z + 0.4, r * 1.04, r * 1.05, r * 1.04], [6, z + 1, r * 1.1, r * 1.16, r * 1.1], [9, z + 1.6, r * 0.8, r * 0.9, r * 0.8]], { ...fur, paint: (x, f, h): Dab | null => h < z - 2.6 ? { color: light, cover: 0.7 } : null }); tube(g, [[0, 5, z + 2], [0, 9, z + 4], [0, hy - 1, hz - 1]], [5.2, 4.8, 4.2], fur);
+    for (const [x, f, w] of [[0, 9, 6], [2.8, 8, 5], [-2.8, 8, 5], [1.5, 10, 5], [-1.5, 10, 5]]) thorn(g, [x, f, z + 4.6], [x * 1.5, f + 2.4, z + 4.6 - w], 2.8, hair); for (let i = 0; i < 5; i++) thorn(g, [i & 1 ? 0.8 : -0.8, 9 - i * 2.6, z + 6.4], [i & 1 ? 1.6 : -1.6, 5.4 - i * 2.6, z + 9.4 - i * 0.6], 2, hair);
+    g.next().egg([0, hy, hz], [5.6, 5.4, 5], { ...fur, paint: (x, y, e) => { if (y < hy + 0.4) return null; const h = e - hz; return gaze({ x: 2.9, z: 0.7, w: 1.15, h: 1.5, glint: [190, 250, 200], iris: [255, 214, 110], mood: shut ? 'shut' : 'calm' }, x, h) ?? (Math.abs(x) > 2.4 + h * 0.5 && h < -0.4 ? { color: light, cover: 0.85 } : null); } }, undefined, undefined, undefined, P => P);
+    tube(g, [[0, hy + 3, hz - 1.4], [0, hy + 6, hz - 1.7], [0, hy + 8.6, hz - 1.9]], [[2.9, 2.5], [2.2, 2], [1.5, 1.4]], hair, [1, 0, 0], 3, 14); g.next().egg([0, hy + 9.6, hz - 1.1], [1.1, 0.8, 0.9], { ramp: [INK, INK] });
+    for (const q of [1, -1]) { tube(g, [[q * 3, hy - 0.8, hz + 3.2], [q * 3.9, hy - 1, hz + 6.2], [q * 4.3, hy - 1.2 - (run ? 2 : 0), hz + 9.6]], [[2, 1.1], [1.7, 0.9], [0.1, 0.1]], { ...fur, paint: (e, t) => t < 0.8 && Math.sin(e * 6.2832) > 0.5 ? { color: light, cover: 0.7 } : null }, [1, 0, 0], 4, 10); thorn(g, [q * 4.6, hy, hz - 1.4], [q * 7.6, hy - 2, hz - 3.6], 2, hair); }
+  } else if (m === 6) {
+    // Wings beat once in a cycle; standing still it hovers.
+    const beat = Math.sin(run || walk ? p : k / 4 * 6.2832), z = 13 + beat * -1.2, hy = 10.4, hz = z + 3.4, bill: Skin = { ...mat('#9c5c28 #e0a040 #ffdc80'), gloss: 0.4 };
+    for (const [x, w] of [[0, 0], [2.6, 1], [-2.6, 1], [5, 2.6], [-5, 2.6]]) tube(g, [[x * 0.3, -8, z + 0.4], [x * 0.8, -13, z + 0.2], [x * 1.3, -18.4 + w, z - 0.4]], [[1.6, 0.9], [2.4, 0.7], [1.3, 0.3]], x ? fur : hair, [1, 0, 0], 3, 10);
+    trunk([[-10, z, 2.2, 2, 2], [-6, z, 4.8, 4.2, 4.2], [0, z + 0.4, 6, 5.2, 5.4], [5, z + 1, 5, 4.8, 4.8], [8, z + 2, 2.8, 3, 3]], { ...fur, paint: (x, f, h): Dab | null => h < z - 0.8 ? { color: Math.sin(f * 2.4) * Math.cos(x * 2) > 0.55 ? fur.ramp[2] : light, cover: 0.9 } : null });
+    for (const q of [1, -1]) {
+      const A: V3 = [q * 3.6, 3.4, z + 2.6], B: V3 = [q * 12, 5.4, z + 4 + beat * 5], C: V3 = [q * 20, 2.4, z + 3.4 + beat * 9], at = (u: number): V3 => u < 0.5 ? [lerp(A[0], B[0], u * 2), lerp(A[1], B[1], u * 2), lerp(A[2], B[2], u * 2)] : [lerp(B[0], C[0], u * 2 - 1), lerp(B[1], C[1], u * 2 - 1), lerp(B[2], C[2], u * 2 - 1)];
+      // Long feathers behind, covered by the arm of the wing.
+      for (let i = 0; i < 9; i++) { const u = 0.1 + i / 8 * 0.9, a = at(u), long = 9 + Math.sin(u * 2.4) * 4, out = (u - 0.35) * 9; tube(g, [a, [a[0] + q * out * 0.4, a[1] - long * 0.5, a[2] - 0.4], [a[0] + q * out, a[1] - long, a[2] - 0.8 - beat]], [[1.7, 0.7], [1.9, 0.5], [0.5, 0.2]], i & 1 ? fur : { ...fur, ramp: fur.ramp.map(c => [c[0] * 0.86, c[1] * 0.86, c[2] * 0.86] as typeof c) }, [1, 0, 0], 3, 8); }
+      tube(g, [A, at(0.25), B, at(0.75), C], [[3.4, 1.7], [3.4, 1.6], [3, 1.4], [2.2, 1], [0.8, 0.5]], { ...hair }, [0, 1, 0], 4, 12);
+      g.next().limb([q * 2, -5, z - 3.6], [q * 2, -9.4, z - 4.6], 1.1, 0.8, bill); for (const e of [-1, 0, 1]) thorn(g, [q * 2, -9, z - 4.6], [q * 2 + e * 1.2, -11.4, z - 5.6], 0.7, bill);
+    }
+    tube(g, [[0, 5, z + 1.6], [0, 8, z + 3], [0, hy, hz]], [4.4, 4, 3.6], fur); g.next().egg([0, hy, hz], [5, 4.8, 4.7], { ...hair, paint: (x, y, e) => { if (y < hy + 0.3) return null; const h = e - hz; return gaze({ x: 2.6, z: 0.5, w: 1.15, h: 1.45, glint: [190, 250, 200], iris: [255, 214, 110], mood: shut ? 'shut' : 'cross' }, x, h) ?? (h > 2.4 ? { color: fur.ramp[2], cover: 0.9 } : null); } }, undefined, undefined, undefined, P => P);
+    tube(g, [[0, hy + 3.6, hz - 0.4], [0, hy + 6, hz - 0.8], [0, hy + 7.4, hz - 3]], [[1.9, 1.7], [1.4, 1.3], [0.1, 0.1]], bill, [1, 0, 0], 4, 10); for (const q of [1, -1]) thorn(g, [q * 1.8, hy - 1.6, hz + 3.4], [q * 3.4, hy - 6, hz + 6.4], 1.3, fur);
   } else {
     const z = 8.8 + up, far = run ? Math.sin(p) : 0, w = walk ? Math.sin(p) * 2 : 0, wart = mat('#3c5c58 #5c8868 #94c080') as Skin, hy = 5, hz = z + 1.8;
     for (const q of [1, -1]) { g.next().egg([q * 9.6, -4.6 - far * 2, z - 1.6], [5, 7, 5.6], fur); g.next().limb([q * 11.6, 0.6 - far * 7 + w * q, z - 1.8 - far], [q * 11.4, -5 - far * 9 + w * q, 2 + up * 0.5], 3, 1.8, fur); const P: V3 = [q * 13, 0 - far * 9 + w * q, 1.5 + up * 0.5], F: V3 = [q * 9.4, 12 + far * 3 - w * q, 1.6 + up * 0.7]; g.next().egg(P, [2.9, 5.2, 1.5], hair); g.next().limb([q * 7.6, 7, z - 1], F, 2.9, 2, fur); for (const e of [-1, 0, 1]) g.next().egg([F[0] + e * 1.9, F[1] + 1.8 - Math.abs(e) * 0.6, F[2] - 0.3], [1.15, 1.9, 1.2], hair); }

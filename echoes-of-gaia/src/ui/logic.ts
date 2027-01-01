@@ -1,7 +1,7 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
 import { MOVES, rolls, schoolOf } from '../sim/styles.ts';
 import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0, BASES, FOUND_MAKES, MAKES, SETS_AT, wornOf } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
-import { ELEMENTS, SKILLS } from '../sim/skills.ts'; import { openOf, fitOf, growing, placeFor, pointsOf, practice, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, feedsFrom, feedsTo, keysFull, canTake, lacking, nodeText, pathTo, sleeps, strengthOf, timesIn, whole, fightOf, type TreeNode } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { ELEMENTS, SKILLS } from '../sim/skills.ts'; import { openOf, fitOf, growing, placeFor, pointsOf, practice, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, feedsFrom, feedsTo, keysFull, canTake, lacking, nodeText, pathTo, sleeps, strengthOf, timesIn, whole, fightOf, type TreeNode, BRANCHES, MOVE_NODES, pageAt } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -46,9 +46,21 @@ export const usable = (o: Offer) => o.state === 'taken' || o.state === 'free';
 export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === fightOf(w) || n.link?.to === fightOf(w) || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
 /** Nodes whose name, words or weapon contain what was typed. */
 export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? n.el === undefined ? '' : ELEMENTS[n.el].name + ' magic' : REGIONS[n.at].name, ...(n.skill !== undefined ? [SKILLS[n.skill].spell ? 'spell' : ''] : []), ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
-/** The nearest node in a direction, for arrow keys and gamepads, or -1 at the edge. */
-export function nodeTowards(from: number, dx: number, dy: number): number {
-  const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of TREE) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
+// The tree is shown in pages, and nothing is on a page that does not belong there: the attributes, the magic, and every class alone.
+export const CARDS = -1, ATTRIBUTES = 0, MAGICS = 1;
+/** The page a node is on. From BRANCHES up it is the number of the class. The adventurer stands in the middle of two. */
+export const pageOf = (n: TreeNode) => n.at >= BRANCHES ? n.at : n.at >= 0 || n.id === MOVE_NODES[0] ? ATTRIBUTES : MAGICS;
+export const pageNodes = (page: number): TreeNode[] => page === CARDS ? [] : TREE.filter(n => pageOf(n) === page || page === MAGICS && n.id === MOVE_NODES[0]);
+/** How far the attributes move in on their page, where no magic lies in the middle. */
+const CLOSER = 330;
+/** Where a node lies on its page. A class runs from left to right, or from top to bottom on a tall screen. */
+export function spotOf(n: TreeNode, tall = false): { x: number; y: number } {
+  if (n.at >= BRANCHES) { const x = n.x - pageAt(n.at), along = (x < -200 ? -200 + (x + 200) / 2 : x) - 52; return tall ? { x: -n.y * 1.12, y: along } : { x: along, y: n.y * 1.3 }; }
+  if (n.at < 0) return n; const a = (REGIONS[n.at].turn - 90) * Math.PI / 180; return { x: n.x - Math.cos(a) * CLOSER, y: n.y - Math.sin(a) * CLOSER };
+}
+/** The nearest node of the page in a direction, for arrow keys and gamepads, or -1 at the edge. */
+export function nodeTowards(from: number, dx: number, dy: number, page = pageOf(TREE[from]), tall = false): number {
+  const a = TREE[from], o = spotOf(a, tall), l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of pageNodes(page)) { const p = spotOf(n, tall), x = p.x - o.x, y = p.y - o.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
 }
 // ---- gear
 export type GearPage = 'bag' | 'forge' | 'work' | 'chest' | 'beasts';
@@ -146,11 +158,12 @@ export const sameLook = (a: readonly number[], b: readonly number[]) => a.length
 export const NODE_R = { gate: 27, step: 9, small: 13, notable: 22, key: 23, spell: 27, feat: 33 } as const; const NAMED = TREE.filter(n => n.kind === 'gate' || n.kind === 'spell' || n.kind === 'notable' || n.kind === 'key' || n.kind === 'feat');
 /** Where a name stands, from the middle of its node. Magic has a ring of ranks around it. */
 export const nameAt = (n: TreeNode, over: boolean) => over ? -NODE_R[n.kind] - (n.skill !== undefined ? 12 : 7) : NODE_R[n.kind] + (n.skill !== undefined ? 20 : 15);
-type Box = [x0: number, y0: number, x1: number, y1: number]; const boxAt = (n: TreeNode, over: boolean): Box => { const w = n.name.length * 3.9 + 3, y = n.y + nameAt(n, over); return [n.x - w, y - 12, n.x + w, y + 4]; };
+type Box = [x0: number, y0: number, x1: number, y1: number]; type Put = { n: TreeNode; x: number; y: number; on: number }; const PUT = [false, true].map(tall => TREE.map((n): Put => { const { x, y } = spotOf(n, tall); return { n, x, y, on: pageOf(n) }; })); const boxAt = ({ n, ...p }: Put, over: boolean): Box => { const w = n.name.length * 3.9 + 3, y = p.y + nameAt(n, over); return [p.x - w, y - 12, p.x + w, y + 4]; };
 const shared = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
 /** How much of a name would be covered by, or cover, nodes and other names. */
-const crowd = (n: TreeNode, over: boolean, all: ReadonlySet<number>) => { const me = boxAt(n, over); return TREE.reduce((s, m) => { if (m === n || Math.abs(m.x - n.x) > 200 || Math.abs(m.y - n.y) > 90) return s; const r = NODE_R[m.kind] * 0.85; return s + shared(me, [m.x - r, m.y - r, m.x + r, m.y + r]) + (NAMED.includes(m) ? shared(me, boxAt(m, all.has(m.id))) : 0); }, 0); };
+const crowd = (n: Put, over: boolean, all: ReadonlySet<number>, put: readonly Put[]) => { const me = boxAt(n, over); return put.reduce((s, m) => { if (m === n || m.on !== n.on || Math.abs(m.x - n.x) > 200 || Math.abs(m.y - n.y) > 90) return s; const r = NODE_R[m.n.kind] * 0.85; return s + shared(me, [m.x - r, m.y - r, m.x + r, m.y + r]) + (NAMED.includes(m.n) ? shared(me, boxAt(m, all.has(m.n.id))) : 0); }, 0); };
 /** The nodes whose name reads better above than below, because a neighbour is in the way. */
-export const namesOver: ReadonlySet<number> = (() => { const over = new Set<number>(); for (let k = 0; k < 4; k++) for (const n of NAMED) if (crowd(n, true, over) < crowd(n, false, over) - 1) over.add(n.id); else over.delete(n.id); return over; })();
+const placed = (put: readonly Put[]): ReadonlySet<number> => { const over = new Set<number>(); for (let k = 0; k < 4; k++) for (const { id } of NAMED) if (crowd(put[id], true, over, put) < crowd(put[id], false, over, put) - 1) over.add(id); else over.delete(id); return over; }, OVER = PUT.map(placed);
+export const namesOver = (tall: boolean) => OVER[Number(tall)];
 /** What is still in the way of each name, for checking the drawing. */
-export const crowded = () => NAMED.map(n => [n.name, Math.round(crowd(n, namesOver.has(n.id), namesOver))] as const).filter(q => q[1] > 0);
+export const crowded = (tall = false) => NAMED.map(n => [n.name, Math.round(crowd(PUT[Number(tall)][n.id], namesOver(tall).has(n.id), namesOver(tall), PUT[Number(tall)]))] as const).filter(q => q[1] > 0);

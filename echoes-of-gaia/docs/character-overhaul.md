@@ -275,7 +275,7 @@ The owner asked for twelve paths instead of six and approved the plan, with two 
 - **Nodes are saved by their place in the list.** New ones go at the end. This version moved the old paths and elements; `src/sim/past.ts` holds where each went and must not be changed. Save version 16, `PROTOCOL` 22. A node that lies off a hero's old way is bought back with its way, and the difference is given.
 - **Balance** with bots: twelve builds at levels 10, 25 and 45 win every ordinary fight. Elders 382 of 384, Quenchmother 36 of 36, both as in 0.29.0. Heroes who finish a path fight about as quickly as those who pick the strongest nodes from everywhere (2.1 to 5.4 seconds against 2.2 to 5.3 for three creatures). Glass Edge gives 35% damage instead of 30%, and 10% stronger critical hits, or it was no longer worth its points beside the new nodes.
 
-**Still to come**, each with its own preview: (2) Necromancer and Deadeye, (3) Wildskin, (4) Monk, Artificer and Chanter. The classes have the upper half of the tree to themselves since 0.31.0: twelve of them stand fifteen degrees apart.
+**Parts 2 to 4** were built together in 0.32.0, see the end of this page.
 
 ## Classes with paths of their own: built, 0.31.0
 
@@ -285,3 +285,19 @@ The owner could not find the classes: in 0.30.0 they stood between the attribute
 - **It can be told at a glance**: its own colour, its own sign on its first node, its steps named after it (Berserker I to IV), and a text that speaks of the class and not of attributes.
 - **Three buttons, Classes, Attributes and Magic**, above the tree. Each shows its part of the picture and a list to choose from; the tree opens on the classes. The arrows step through that part. The name between them goes back to the whole part, and from there to the whole tree.
 - **Saves** are version 17, the protocol is 23. A hero who came into a class from an attribute gets the class's own way as a gift, and never pays for it with points that were still free. Most given in the fixtures: see `tests/migrate.test.ts`, which allows twelve.
+
+## Twelve classes, each built apart: built, 0.32.0
+
+The owner looked at 0.31.0 and said: the other classes are missing, and the six that are there still stand among the attributes. Both were true.
+
+- **Pages.** The skill tree is no longer one picture. Classes opens twelve cards (sign, name, a line, points taken). A card opens a page with that class's 23 nodes and nothing else. Attributes has a page with the six attributes, Magic one with the elements. `pageOf`, `pageNodes` and `spotOf` in `src/ui/logic.ts` say what is where; tests check that no page shows what does not belong to it. A class runs from left to right, or from top to bottom on a tall screen. Arrows step through the twelve. Search shows a list with the page of each node. What strengthens a node on another page is a button, never an arrow.
+- **Six new classes**, same shape and size as the others (23 nodes, 45 points, one step from the start):
+  - **Necromancer**: what you defeat rises and fights for you. Power: *Everyone, Up*, three spirits out of the ground.
+  - **Deadeye**: hits in a row, shots that fly on or explode. Power: *Nothing Personal*, every hit on one creature is critical.
+  - **Wildskin**: a heavy beast that holds, a hunter that runs. Power: *Gone Up*, a great bird nothing on the ground can touch, which lands hard.
+  - **Monk**: hits gather energy, ten let it out. Power: *And Again*, every hit lands twice.
+  - **Artificer**: traps and turrets. Power: *The Little Helper*, a flying machine that follows and shoots.
+  - **Chanter**: songs for everyone near. Power: *The Last Note*, which strikes, heals and lifts fallen friends.
+- **How it works.** Spirits and machines are bolts that stay (`servant` in `src/sim/sim.ts`, numbers in `SERVE`), so friends see them without anything new on the wire but a kind. A shape is a field of the player (`SHAPES` in `src/sim/player.ts`), moves the same on both sides, and travels in the flags of the snapshot. Songs are heard, not handed out: whoever is near enough has the effect. Every new rule has a test in `tests/classes.test.ts`.
+- **Balance** with bots: eighteen builds at levels 10, 25 and 45 win every ordinary fight, the new classes among the old in time and damage taken. More to choose from makes the best possible mix for one weapon about 6% stronger than in 0.31.0.
+- **Saves** are version 18, the protocol is 24. The new nodes stand at the end of the list and no link changed, so heroes keep every node.

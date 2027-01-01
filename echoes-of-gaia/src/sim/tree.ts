@@ -1,15 +1,16 @@
-// The passive tree: one web for everybody. In the middle stands the adventurer, with the magic of all four elements around them, inside a circle that
-// belongs to nobody. From its rim the classes lead out on one side and the attributes on the other, every one of them as near as any other. A class
-// stands on its own: no attribute leads into it, and it leads into none. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
+// What points can be spent on, in pages that are laid out and shown apart: the six attributes around the adventurer, the magic of the four elements,
+// and twelve classes, each a tree of its own. Every class begins with the adventurer and is as near as any other; no attribute and no magic leads into
+// one, and none leads anywhere else. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
 import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
 /** Numbers a node adds. Shares are written as fractions: 0.08 is 8%. w, p, c and x with a weapon's index: damage, speed and critical chance with it, and damage after the defensive move. e with an element's index: its damage. */
 export type Fx = Record<string, number>;
 /** Effects that change a rule instead of a number. deft and deep improve one move or one combo, each in its own way. */
 export type Rule = 'guard' | 'glean' | 'flurry' | 'heavydraw' | 'lastword' | 'wideshell' | 'vigil' | 'overflow' | 'coils' | 'moths' | 'marked' | 'peal' | 'green' | 'kindled' | 'snap' | 'hungry' | 'breath' | 'stone' | 'hearth' | 'cold' | 'unbroken' | 'fresh' | 'through' | 'hex' | 'twin' | 'open' | 'deft' | 'deep' | 'red' | 'prey'
-  /* What the paths teach, and the six powers they end in. */ | 'quill' | 'gust' | 'gorge' | 'frenzy' | 'reckless' | 'opening' | 'ledger' | 'finish' | 'feast' | 'corner' | 'beside' | 'sap' | 'weather' | 'thorn' | 'vesper' | 'oath' | 'shine' | 'rally' | Feat
+  /* What the paths teach, and the powers they end in. */ | 'quill' | 'gust' | 'gorge' | 'frenzy' | 'reckless' | 'opening' | 'ledger' | 'finish' | 'feast' | 'corner' | 'beside' | 'sap' | 'weather' | 'thorn' | 'vesper' | 'oath' | 'shine' | 'rally'
+  | 'risen' | 'tithe' | 'legion' | 'lament' | 'company' | 'sighted' | 'ricochet' | 'round' | 'powder' | 'longeye' | 'tusks' | 'chase' | 'feral' | 'molt' | 'longskin' | 'inner' | 'supple' | 'mend' | 'flowing' | 'halfstep' | 'snare' | 'turret' | 'springs' | 'pair' | 'works' | 'march' | 'lull' | 'carry' | 'chorus' | 'refill' | Feat
   | 'glass' | 'thinking' | 'blood' | 'rooted' | 'ghost' | 'sure' | 'gambler' | 'well' | 'avalanche' | 'swarm' | 'keeper' | 'shared' | 'pack';
 /** The powers at the end of the paths, in the order events count them. */
-export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn'] as const;
+export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale'] as const;
 export type Feat = typeof FEATS[number];
 /** The three ways a weapon fights, in the order links count them. */
 export const FIGHTS = ['strike', 'magic', 'shot'] as const;
@@ -18,17 +19,23 @@ export const fightOf = (weapon: number) => FIGHTS.indexOf(WEAPONS[weapon].way);
 export interface Link { from: number; to: number; gift: 'hard' | 'sure' }
 export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key' | 'spell' | 'feat';
 export interface TreeNode { id: number; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
-export interface Region { name: string; text: string; /** Degrees, clockwise from the top. */ turn: number }
+export interface Region { name: string; text: string; /** Degrees, clockwise from the top. A class has a page to itself and lies along it. */ turn: number }
 /** The six branches of the attributes, then the classes. A class has a path of its own; nobody has to choose one, and nobody is held to one. */
 export const REGIONS: readonly Region[] = [
-  { name: 'Magic', text: 'Spells, mana, and the weapons that carry them.', turn: 105 }, { name: 'Might', text: 'Heavy weapons, big swings, and creatures too dazed to answer.', turn: 135 }, { name: 'Agility', text: 'Speed, light weapons, and never being where the blow lands.', turn: 165 },
-  { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 195 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 225 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 255 },
-  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 285 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 315 }, { name: 'Assassin', text: 'One clean hit, and nobody saw who it was.', turn: 345 },
-  { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 15 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 45 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 75 },
+  { name: 'Magic', text: 'Spells, mana, and the weapons that carry them.', turn: 330 }, { name: 'Might', text: 'Heavy weapons, big swings, and creatures too dazed to answer.', turn: 270 }, { name: 'Agility', text: 'Speed, light weapons, and never being where the blow lands.', turn: 210 },
+  { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 150 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 90 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 30 },
+  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'One clean hit, and nobody saw who it was.', turn: 90 },
+  { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 90 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 90 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 90 },
+  { name: 'Necromancer', text: 'What falls in front of you gets up again, on your side.', turn: 90 }, { name: 'Deadeye', text: 'Pick one, and do not miss. The shot goes on without you.', turn: 90 }, { name: 'Wildskin', text: 'Three other bodies: one that holds, one that runs, one that flies.', turn: 90 },
+  { name: 'Monk', text: 'Every hit gathers something. Then you let it go.', turn: 90 }, { name: 'Artificer', text: 'Traps, turrets, and a small machine that follows you around.', turn: 90 }, { name: 'Chanter', text: 'Songs that strengthen whoever can hear them, you first.', turn: 90 },
 ];
 export const BRANCHES = 6;
 /** How far the circle in the middle reaches. */
 export const RIM = 440;
+/** How many classes there are, and where each one's page lies: far from everything else, so nothing on it is ever near something of another page. */
+export const CLASS_COUNT = REGIONS.length - BRANCHES;
+const FAR = 6000;
+export const pageAt = (at: number) => at < BRANCHES ? 0 : FAR * (at - BRANCHES + 1);
 
 const A = 8;                                                   // what one step on a path gives
 /** Small nodes can be taken three times. The second and third time each add two fifths of the first. */
@@ -117,6 +124,36 @@ const PATHS: readonly Path[] = [
     far: [lot({ name: 'Patient Bell', rule: 'vesper', fx: { block: -0.08 }, text: 'Every hit you block or parry brings your spells back half a second sooner' }, small('Quiet hands', { cd: -0.04 }), small('Steady breath', { block: -0.06, reg: 0.05 })), lot({ name: 'Stand Behind Me', rule: 'oath', fx: { hp: 0.04 }, text: 'You and your friends within 6 tiles take 8% less damage' }, small('Wide stance', { def: 0.08 }), small('Raised voice', { hp: 0.04, spl: 0.02 }))],
     deeds: [{ name: 'Kept Promise', fx: { def: 0.06, heal: 0.1 }, text: 'You said you would' }, { name: 'Last One Standing', rule: 'rally', fx: { def: 0.05 }, text: 'Below 30% health you take 20% less damage' }], tie: ['Numb, then Loud', 1, 0, 'hard'],
     ends: [small('Good example', { def: 0.05, dmg: 0.02 }), small('Evening watch', { hp: 0.04, spl: 0.03 })], power: { name: 'Answer in Light', rule: 'dawn', text: 'Blocking or parrying bursts into light: it strikes everything near for 250% of your attack, and returns 8% health to you and your friends. Once every 5 seconds' } },
+  { way: [2, 4, 2, 4], heart: small('Cold hands', { spl: 0.03, dmg: 0.03 }),
+    near: [lot({ name: 'They Get Up', rule: 'risen', fx: { dmg: 0.02 }, text: 'A creature you defeat rises as a spirit and fights beside you for 12 seconds. Two at a time' }, small('Soft ground', { dmg: 0.03, spl: 0.02 }), small('Names on stones', { mp: 10, spl: 0.02 })), lot({ name: 'Thin Hands', rule: 'tithe', fx: { heal: 0.05 }, text: 'Every hit by one of your spirits returns 1% of your health' }, small('Little to lose', { hp: 0.04 }), small('Borrowed warmth', { heal: 0.08, hp: 0.02 }))],
+    far: [lot({ name: 'Room for One More', rule: 'legion', fx: { mp: 10 }, text: 'Three spirits can walk with you, and each stays 6 seconds longer' }, small('Long table', { mp: 10, reg: 0.05 }), small('Spare chairs', { dmg: 0.03, hp: 0.02 })), lot({ name: 'Parting Breath', rule: 'lament', fx: { area: 0.05 }, text: 'A spirit that fades bursts, for 120% of your attack' }, small('Wide sleeves', { area: 0.05, spl: 0.02 }), small('Last words', { spl: 0.05 }))],
+    deeds: [{ name: 'Old Friends', fx: { spl: 0.05, dmg: 0.04 }, text: 'They remember you kindly, mostly' }, { name: 'Not Alone', rule: 'company', fx: { hp: 0.03 }, text: 'While a spirit is with you, everything you do hits 12% harder' }], tie: ['Cut Down, Called Up', 0, 1, 'hard'],
+    ends: [small('Lit candle', { spl: 0.04, dmg: 0.02 }), small('No hurry', { hp: 0.05 })], power: { name: 'Everyone, Up', rule: 'gravecall', text: 'A third blow or charged attack in a fight calls three spirits out of the ground, though nothing has fallen. Once every 20 seconds' } },
+  { way: [1, 3, 1, 3], heart: small('Dry powder', { shot: 0.02, crit: 0.005 }),
+    near: [lot({ name: 'Same Hole Twice', rule: 'sighted', fx: { dmg: 0.03 }, text: 'Every hit in a row on the same creature does 4% more, up to 24%' }, small('One eye shut', { crit: 0.02, dmg: 0.02 }), small('Steady elbow', { shot: 0.02, sta: 0.06 })), lot({ name: 'Off the Wall', rule: 'ricochet', fx: { fly: 0.05 }, text: 'Every third shot that hits flies on to another creature nearby, for 60% of its damage' }, small('Good angles', { shot: 0.02, fly: 0.05 }), small('Clean barrel', { pace: 0.03, dmg: 0.02 }))],
+    far: [lot({ name: 'Next Round', rule: 'round', fx: { pace: 0.03 }, text: 'Defeating a creature loads a counter shot, and your next shot within 3 seconds does double damage' }, small('Quick fingers', { pace: 0.04 }), small('Full belt', { dmg: 0.03, sta: 0.05 })), lot({ name: 'Too Much Powder', rule: 'powder', fx: { area: 0.06 }, text: 'Every sixth shot that hits explodes, for 80% of your attack on everything near' }, small('Short fuse', { area: 0.05, dmg: 0.02 }), small('Long recoil', { poi: 0.1 }))],
+    deeds: [{ name: 'No Wasted Lead', fx: { crit: 0.02, cdm: 0.1 }, text: 'It costs money' }, { name: 'Across the Field', rule: 'longeye', fx: { fly: 0.08 }, text: 'Weapons do 20% more to creatures more than 5 tiles away' }], tie: ['Shot, then Steel', 2, 0, 'hard'],
+    ends: [small('Cold coffee', { cdm: 0.06, dmg: 0.02 }), small('High ground', { shot: 0.02, hp: 0.03 })], power: { name: 'Nothing Personal', rule: 'quarry', text: 'A third blow or charged attack picks out the creature it hits: for 6 seconds every hit of yours on it is critical. Once every 15 seconds, or as soon as it falls' } },
+  { way: [4, 1, 0, 4], heart: small('Rough palms', { dmg: 0.03, run: 0.01 }),
+    near: [lot({ name: 'Tusks', rule: 'tusks', fx: { hp: 0.04 }, text: 'A third blow or charged attack in a fight turns you into a heavy beast for 6 seconds: you take 20% less damage, daze creatures half as soon again, and nothing interrupts you. Once every 12 seconds' }, small('Broad back', { hp: 0.05 }), small('Low growl', { poi: 0.1, dmg: 0.02 })), lot({ name: 'Four Good Legs', rule: 'chase', fx: { run: 0.02 }, text: 'Defeating a creature turns you into a swift hunter for 6 seconds: you run 20% faster and weapons do 15% more damage. Once every 10 seconds' }, small('Long stride', { run: 0.02, sta: 0.06 }), small('Sharp teeth', { dmg: 0.05 }))],
+    far: [lot({ name: 'Warm Blood', rule: 'feral', fx: { hp: 0.03 }, text: 'In another shape, every hit returns 1% of your health' }, small('Winter coat', { def: 0.06, hp: 0.02 }), small('Big appetite', { heal: 0.1 })), lot({ name: 'Shed Skin', rule: 'molt', fx: { dodge: -0.06 }, text: 'Every change of shape returns 20 stamina and brings your spells back 2 seconds sooner' }, small('Loose fur', { dodge: -0.07 }), small('New leaves', { cd: -0.04 }))],
+    deeds: [{ name: 'Good Nose', fx: { crit: 0.02, hp: 0.05 }, text: 'Rain by evening, and something by the river' }, { name: 'Slow to Change Back', rule: 'longskin', fx: { dmg: 0.03 }, text: 'Every shape lasts half as long again' }], tie: ['Bite, then Howl', 0, 1, 'sure'],
+    ends: [small('Claw marks', { dmg: 0.03, cdm: 0.04 }), small('Den', { hp: 0.05 })], power: { name: 'Gone Up', rule: 'skyborn', text: 'Your defensive move in a fight lifts you as a great bird for 4 seconds: you fly faster than you run, nothing on the ground can touch you, and landing strikes everything near for 250% of your attack. Once every 20 seconds' } },
+  { way: [1, 2, 1, 4], heart: small('Morning practice', { pace: 0.03, sta: 0.03 }),
+    near: [lot({ name: 'Open Hand', rule: 'inner', fx: { dmg: 0.02 }, text: 'Every hit gathers a point of energy, up to ten. At ten, your next third blow or charged attack lets it all out: everything near takes 180% of your attack' }, small('Loose shoulders', { pace: 0.03, dmg: 0.02 }), small('Bare feet', { run: 0.02, sta: 0.06 })), lot({ name: 'Bend, Not Break', rule: 'supple', fx: { hp: 0.03 }, text: 'You take 1.5% less damage for every point of energy, which hits gather, up to ten' }, small('Slow breath', { hp: 0.04, sta: 0.04 }), small('Soft knees', { dodge: -0.07 }))],
+    far: [lot({ name: 'Breathe Out', rule: 'mend', fx: { heal: 0.06 }, text: 'Letting energy out returns 6% of your health and 20 stamina' }, small('Warm tea', { heal: 0.08, hp: 0.02 }), small('Long stairs', { sta: 0.1 })), lot({ name: 'Everything Moves', rule: 'flowing', fx: { pace: 0.02 }, text: 'Weapons do 2% more damage for every point of energy' }, small('No wasted step', { dodge: -0.05, pace: 0.02 }), small('Short reach', { dmg: 0.05 }))],
+    deeds: [{ name: 'Empty Cup', fx: { pace: 0.03, sta: 0.1 }, text: 'There is room in it' }, { name: 'Half a Step', rule: 'halfstep', fx: { dodge: -0.05 }, text: 'Your defensive move in a fight gathers 3 points of energy' }], tie: ['Fist, then Flame', 0, 1, 'hard'],
+    ends: [small('Ten thousand times', { dmg: 0.03, pace: 0.02 }), small('Quiet room', { hp: 0.03, reg: 0.06 })], power: { name: 'And Again', rule: 'hundred', text: 'A third blow or charged attack in a fight opens your hands: for 5 seconds every hit lands a second time, at half its strength. Once every 20 seconds' } },
+  { way: [3, 2, 3, 2], heart: small('Small screws', { dmg: 0.02, crit: 0.01 }),
+    near: [lot({ name: 'Mind the Step', rule: 'snare', fx: { dodge: -0.04 }, text: 'Your defensive move in a fight leaves a trap behind. The first creature to step on it takes 120% of your attack and is held for a second. Three at a time' }, small('Light tools', { dodge: -0.06, dmg: 0.01 }), small('Oiled hinges', { pace: 0.03 })), lot({ name: 'Wind It Up', rule: 'turret', fx: { dmg: 0.02 }, text: 'A third blow or charged attack in a fight sets up a turret for 10 seconds, which shoots at whatever is near for 35% of your attack. Once every 12 seconds' }, small('Good brass', { dmg: 0.03, def: 0.02 }), small('Fine teeth', { crit: 0.02, dmg: 0.02 }))],
+    far: [lot({ name: 'Bigger Springs', rule: 'springs', fx: { area: 0.05 }, text: 'Traps burst nearly twice as wide, and slow what they hit for 3 seconds' }, small('Tighter coils', { area: 0.05, poi: 0.04 }), small('More wire', { poi: 0.08, dmg: 0.02 })), lot({ name: 'A Pair of Them', rule: 'pair', fx: { cd: -0.03 }, text: 'Two turrets can stand at once, and the next is ready in 6 seconds' }, small('Second drawing', { cd: -0.04 }), small('Spare parts', { find: 0.06, dmg: 0.03 }))],
+    deeds: [{ name: 'Measured Twice', fx: { crit: 0.03, dmg: 0.03 }, text: 'Cut once' }, { name: 'Behind the Works', rule: 'works', fx: { def: 0.05 }, text: 'Within 5 tiles of one of your machines you take 12% less damage' }], tie: ['Hammer, then Trigger', 0, 2, 'sure'],
+    ends: [small('Sharper bits', { dmg: 0.03, cdm: 0.04 }), small('Thick apron', { hp: 0.04, def: 0.02 })], power: { name: 'The Little Helper', rule: 'clockwork', text: 'A third blow or charged attack in a fight winds up a flying helper: for 12 seconds it follows you and shoots for 45% of your attack. Once every 24 seconds' } },
+  { way: [2, 4, 2, 1], heart: small('Warming up', { reg: 0.05, spl: 0.02 }),
+    near: [lot({ name: 'Marching Song', rule: 'march', fx: { dmg: 0.02 }, text: 'A third blow or charged attack in a fight starts a song for 6 seconds: you and your friends within 6 tiles do 10% more damage' }, small('Stamping feet', { dmg: 0.04 }), small('Loud chorus', { dmg: 0.02, sta: 0.06 })), lot({ name: 'Quiet Song', rule: 'lull', fx: { heal: 0.05 }, text: 'Casting a spell starts a song for 6 seconds: you and your friends within 6 tiles regain 1% health a second' }, small('Hummed tune', { heal: 0.08, reg: 0.03 }), small('Soft voice, far off', { hp: 0.04 }))],
+    far: [lot({ name: 'Carries Far', rule: 'carry', fx: { mp: 10 }, text: 'Your songs reach 9 tiles and last 9 seconds' }, small('Deep breath', { mp: 10, spl: 0.03 }), small('Open valley', { reg: 0.1 })), lot({ name: 'Arm in Arm', rule: 'chorus', fx: { def: 0.04 }, text: 'Everyone who hears your songs takes 8% less damage' }, small('Linked elbows', { def: 0.06 }), small('Full hall', { hp: 0.04, heal: 0.03 }))],
+    deeds: [{ name: 'Full Lungs', fx: { spl: 0.05, hp: 0.04 }, text: 'They heard it across the bay' }, { name: 'Everyone Knows This One', rule: 'refill', fx: { spl: 0.03 }, text: 'Everyone who hears your songs regains 3 mana a second' }], tie: ['Drum, then Choir', 0, 1, 'hard'],
+    ends: [small('Second verse, louder', { dmg: 0.03, spl: 0.02 }), small('Good company, good song', { hp: 0.04, reg: 0.04 })], power: { name: 'The Last Note', rule: 'finale', text: 'A third blow or charged attack in a fight ends in one great note: it strikes everything near for 200% of your attack, returns 10% health to you and your friends, and fallen friends within 6 tiles get up again. Once every 30 seconds' } },
 ];
 /** What weapons gain from each element, beside its magic. Nobody has to have a path for it. */
 const STUDIES: readonly Peak[] = [
@@ -125,9 +162,9 @@ const STUDIES: readonly Peak[] = [
 ];
 
 function build(): TreeNode[] {
-  const out: TreeNode[] = []; let at = -1, turn = 0;
+  const out: TreeNode[] = []; let at = -1, turn = 0, left = 0;
   /** A spot in the region being laid out: how far from the middle, and how far to the side. */
-  const P = (r: number, side = 0): [number, number] => { const a = (turn - 90) * Math.PI / 180; return [Math.round(Math.cos(a) * r - Math.sin(a) * side), Math.round(Math.sin(a) * r + Math.cos(a) * side)]; };
+  const P = (r: number, side = 0): [number, number] => { const a = (turn - 90) * Math.PI / 180; return [Math.round(Math.cos(a) * r - Math.sin(a) * side) + left, Math.round(Math.sin(a) * r + Math.cos(a) * side)]; };
   const join = (a: number, b: number) => { out[a].links.push(b); out[b].links.push(a); };
   const add = ([x, y]: [number, number], n: Partial<TreeNode> & { kind: NodeKind; name: string }, ...to: number[]) => { const id = out.length; out.push({ id, at, x, y, fx: {}, links: [], max: n.kind === 'small' ? RANKS : 1, ...n }); for (const o of to) join(id, o); return id; };
   const step = (p: [number, number], a: number, ...to: number[]) => add(p, { kind: 'step', name: ATTRS[a], fx: { ['a' + a]: A } }, ...to), of = (p?: [WeaponId, number]) => p && [weaponAt(p[0]), p[1]] as [number, number];
@@ -148,20 +185,22 @@ function build(): TreeNode[] {
     corner(q.near, b, 647, 66); corner(q.corners[0], d, 985, -78); corner(q.corners[1], d, 985, 78); corner(q.corners[2], e, 1180, -96); corner(q.corners[3], e, 1180, 96);
     const f = corner(q.far, e, 1240, 0); q.keys.forEach((k, n) => add(P(1410, n ? 58 : -58), { kind: 'key', ...top(k) }, f));
   });
-  // The classes: each begins at the rim with a step that bears its name, and touches nothing but the middle.
-  PATHS.forEach((q, i) => {
-    at = BRANCHES + i; turn = REGIONS[at].turn; const own = (p: [number, number], k: number, to: number) => { const id = step(p, q.way[k], to); out[id].name = `${REGIONS[at].name} ${['I', 'II', 'III', 'IV'][k]}`; return id; }, a = own(P(620), 0, mid), b = own(P(800), 1, a), h = add(P(925), { kind: 'small', ...q.heart }, b), [name, from, to, gift] = q.tie, say = [['strikes', 'magic', 'shoots'], ['strikes', 'is magic', 'shoots']];
+  // The classes: each on a page of its own. It begins with a step that bears its name, and touches nothing but the adventurer.
+  const classes = (first: number, upto: number) => PATHS.slice(first, upto).forEach((q, nth) => {
+    const i = first + nth; at = BRANCHES + i; turn = REGIONS[at].turn; left = pageAt(at) - 1030; const own = (p: [number, number], k: number, to: number) => { const id = step(p, q.way[k], to); out[id].name = `${REGIONS[at].name} ${['I', 'II', 'III', 'IV'][k]}`; return id; }, a = own(P(620), 0, mid), b = own(P(800), 1, a), h = add(P(925), { kind: 'small', ...q.heart }, b), [name, from, to, gift] = q.tie, say = [['strikes', 'magic', 'shoots'], ['strikes', 'is magic', 'shoots']];
     add(P(918, -62), { kind: 'notable', ...top(q.deeds[0]) }, h); add(P(918, 62), { kind: 'notable', name, fx: { dmg: 0.05 }, link: { from, to, gift }, text: `A third blow or charged attack with a weapon that ${say[1][from]} makes your next hit with one that ${say[1][to]} within 4 seconds ${gift === 'hard' ? 'do 50% more' : 'strike critically'}` }, h);
     corner(q.near[0], h, 1000, -70); corner(q.near[1], h, 1000, 70); const c = own(P(1100), 2, h), d = own(P(1165), 3, c); corner(q.far[0], d, 1205, -80); corner(q.far[1], d, 1205, 80);
-    const e = add(P(1240), { kind: 'notable', ...top(q.deeds[1]) }, d), f = add(P(1310), { kind: 'small', ...q.ends[0] }, e), g = add(P(1365), { kind: 'small', ...q.ends[1] }, f); add(P(1440), { kind: 'feat', ...top(q.power) }, g);
+    const e = add(P(1240), { kind: 'notable', ...top(q.deeds[1]) }, d), f = add(P(1310), { kind: 'small', ...q.ends[0] }, e), g = add(P(1365), { kind: 'small', ...q.ends[1] }, f); add(P(1440), { kind: 'feat', ...top(q.power) }, g); left = 0;
   });
+  classes(0, 6);
   // The magic of the four elements lies around the start, each in its own quarter: as near to everyone as anything can be, and a way to nothing but itself.
   ELEMENTS.forEach((_, el) => {
     at = -1; turn = 45 + 90 * el; const [s1, last, s2, deep, crown] = SKILLS.flatMap((s, k) => s.el === el ? [k] : []), node = (k: number, p: [number, number], ...to: number[]) => add(p, { kind: SKILLS[k].spell ? 'spell' : 'notable', name: SKILLS[k].name, skill: k, el, max: SKILLS[k].max }, ...to), n = ELEMENTS[el].name;
     const a = node(s1, P(128, -48), mid), b = node(last, P(205, -112), a), c = node(deep, P(212, -28), a), d = node(s2, P(292, -76), b, c); node(crown, P(375, -40), d);
     const e = add(P(138, 46), { kind: 'small', ...small(`${n} study`, { ['e' + el]: 0.12 }), el }, mid), f = add(P(212, 74), { kind: 'small', ...small('Easy breath', { cost: -0.06, mp: 10 }), el }, e), peak = STUDIES[el]; add(P(292, 84), { kind: 'notable', ...top(peak), fx: { ['e' + el]: 0.16, ...peak.fx }, el }, f);
   });
-  return out;
+  // These came later, so they stand at the end of the list.
+  classes(6, PATHS.length); return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
 export const TREE: readonly TreeNode[] = build();
@@ -186,6 +225,7 @@ const BONDS: readonly [from: string, by: number, ...to: string[]][] = [
   ['Known to Them', 0.25, 'One of Us', 'Same Prey'], ['One of Us', 0.2, 'Known to Them'], ['The Long Way Round', 0.2, 'Nothing Wasted', 'Leaf on the Wind'],
   // The paths and magic: whatever a path does for one spell it does for every spell.
   ['Ink on Steel', 0.05, ...SPELLS], ['Turning Weather', 0.05, ...SPELLS], ['Bright Edge', 0.04, ...SPELLS], ['Well Read', 0.15, 'Blade and Breath', 'Ink on Steel'], ['Loud Heart', 0.15, 'Old Soldier', 'Scar Tissue'], ['Taken Back', 0.15, 'Hearthblood'], ['Out of Reach', 0.12, 'Hexblade', 'Lucky Streak'], ['Soft Landing', 0.2, 'Out of Reach'], ['Cold Nerve', 0.15, 'Lucky Streak', 'First Word'],
+  ['Old Friends', 0.15, 'Not Alone', 'Parting Breath'], ['No Wasted Lead', 0.15, 'Lucky Streak', 'Same Hole Twice'], ['Good Nose', 0.15, 'Warm Blood', 'Hearthblood'], ['Empty Cup', 0.15, 'Everything Moves', 'Out of Reach'], ['Measured Twice', 0.15, 'Wind It Up', 'Lucky Streak'], ['Full Lungs', 0.15, 'Marching Song', 'Quiet Song'],
   ['Shared Kill', 0.2, 'One of Us'], ['Good Company', 0.15, 'Same Prey', 'Both Ends of the Path'], ['Still Water', 0.2, 'Deep Cup', 'Fed by Rain'], ['Deep Shade', 0.15, 'Winter Stores'], ['Answering Shell', 0.2, 'Unbroken', 'Stand Behind Me'], ['Kept Promise', 0.15, 'Answering Shell'],
 ];
 export const FEEDS: readonly Feed[] = (() => {

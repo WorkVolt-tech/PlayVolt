@@ -3,7 +3,7 @@ import { LANDMARKS, WORLD_HALF, WORLD_SEED } from './atlas.ts';
 import { placeNow } from './past.ts'; import { readBuild, statsOf, type Build } from './progress.ts';
 import { MOVE, become, newPlayer, place, type Player } from './player.ts';
 import type { World } from './world.ts'; import { COFFERS, leaveTo, under } from './ringworks.ts'; import { lessons, readStory, taught, type Story } from './story.ts'; import { HERD, readSteed, type Steed } from './mounts.ts'; import { FALL, KEEP, petHp, readPet, type Pet } from './kin.ts'; import { BAG, CHARM0, CHEST, readItem, readStuff, type Item } from './items.ts';
-export const SAVE_VERSION = 17;
+export const SAVE_VERSION = 18;
 export interface Save { v: number; seed: number; x: number; y: number; hp: number; found: number; ways: number; home: number; b: Build; arm: 0 | 1 | 2; clock: number; /** Carried, in the town chest, materials, and the number the next item gets. */ bag: Item[]; box: Item[]; mats: number[]; nid: number; /** Companions, which one is at our side, its health and how long a fallen one has left. */ pets: Pet[]; side: number; vigor: number; fall: number; /** Tame animals, and the one we ride. */ steeds: Steed[]; mount: number; story: Story; /** Chests opened in the dungeons. */ coffers: number; /** Version this hero came over from, until the player has read what became of them. */ past: number }
 const ALL = (1 << LANDMARKS.length) - 1, WAYS = LANDMARKS.reduce((m, l, i) => l.way ? m | 1 << i : m, 0);
 const num = (v: unknown, lo: number, hi: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;

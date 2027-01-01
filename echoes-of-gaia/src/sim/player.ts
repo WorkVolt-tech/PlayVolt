@@ -30,6 +30,7 @@ export interface Player {
   /** Step the next combo starts from after changing weapons in the middle of one, and for how long. */ next: number; nextT: number;
   /** Where the last blow was struck from: 0 nowhere yet, 1 the ground, 2 the air. */ foot: 0 | 1 | 2;
   /** The way of fighting whose finishing blow has prepared the next weapon, or -1, and for how long. */ relay: number; relayT: number;
+  /** The body worn instead of one's own, an index in SHAPES, and for how long. */ shape: number; shapeT: number;
   /** Counter shots ready, and ticks towards the next. */ loads: number; reload: number; /** Ticks left in which a shot does double damage, after a well-timed counter. */ primed: number;
   safe: number;                           // ticks of mercy after being hurt
   calm: number;                           // ticks since last fighting; health returns slowly after a while
@@ -43,6 +44,8 @@ export interface Player {
   seq: number;
 }
 export const PARRY = 9;
+/** The bodies a Wildskin can wear. run: how fast in it. */
+export const SHAPES = [{ name: '', run: 1 }, { name: 'Heavy beast', run: 1 }, { name: 'Swift hunter', run: 1.2 }, { name: 'Great bird', run: 1.35 }] as const, BEAST = 1, HUNTER = 2, BIRD = 3;
 /** Blocking with magic. mana: what a hit worth all our health would cost. through: the share that still hurts, and bare: the share without mana. */
 export const FIELD = { mana: 105, through: 0.15, bare: 0.6 };
 /** Blocking with something that shoots. */
@@ -64,7 +67,7 @@ export const MOVE = { walk: 5.2, sprint: 8.2, drain: 14, regen: 22, recover: 30,
 
 export function newPlayer(id: number, name: string): Player {
   const a = arrivalAt(0, id);
-  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, loads: COUNTER.loads, reload: 0, primed: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, past: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
+  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, shape: 0, shapeT: 0, loads: COUNTER.loads, reload: 0, primed: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, past: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
 }
 export const weaponOf = (p: Player): Weapon => WEAPONS[p.b.w[p.arm]], rankOf = (p: Player) => p.b.m[p.b.w[p.arm]];
 /** Can we raise a guard now? Striking weapons need stamina, shooting ones a loaded shot. A force field always comes up. */
@@ -95,7 +98,7 @@ export function face(p: Player, x: number, y: number) { const l = Math.hypot(x, 
 /** Puts a player at a waystone in a clean state. */
 export const place = (p: Player, way: number) => moveTo(p, arrivalAt(way, p.id));
 /** Sets a player down somewhere in a clean state. */
-export function moveTo(p: Player, at: { x: number; y: number }) { Object.assign(p, at, { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null, ride: 0, dry: null }); }
+export function moveTo(p: Player, at: { x: number; y: number }) { Object.assign(p, at, { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null, ride: 0, dry: null, shape: 0, shapeT: 0 }); }
 
 export function stepPlayer(w: World, p: Player, i: Input) {
   let btn = i.btn, press = i.btn & ~p.prev; const on = (b: number) => (btn & b) !== 0;
@@ -106,7 +109,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   const st = statsOf(p.b); if (p.act !== 'block' || weaponOf(p).way !== 'magic') p.mp = Math.min(p.maxMp, p.mp + st.regen * DT);   // a force field keeps mana from returning
   if (p.primed) p.primed--; if (p.loads < COUNTER.loads && p.act !== 'block' && ++p.reload >= COUNTER.reload * st.block) { p.loads++; p.reload = 0; } if (p.cds.some(Boolean)) p.cds = p.cds.map(n => n && n - 1);
   if (p.ult) p.ult--; if (p.spring) p.spring--; if (p.heat) p.heat--; if (p.answer) p.answer--; if (p.fresh) p.fresh--; if (p.lift) p.lift--; if (p.wardT && !--p.wardT) p.ward = 0; if (p.wantT) p.wantT--;
-  if (p.mirror) p.mirror--; if (p.after) p.after--; if (p.nextT) p.nextT--; if (p.flowT && !--p.flowT) { p.flow = 0; p.foot = 0; } if (p.relayT && !--p.relayT) p.relay = -1;
+  if (p.mirror) p.mirror--; if (p.after) p.after--; if (p.nextT) p.nextT--; if (p.flowT && !--p.flowT) { p.flow = 0; p.foot = 0; } if (p.relayT && !--p.relayT) p.relay = -1; if (p.shapeT && !--p.shapeT || p.act === 'down' || p.ride) p.shape = p.shapeT = 0;
   // Alone you wake soon. With friends near you can wait for help, or hold attack to give up.
   if (p.act === 'down') { if (p.t >= p.wake || (p.t > 60 && p.held > WAKE.giveUp)) { if (under(p.x)) moveTo(p, wakeAt(w.gates, p.id)); else place(p, p.home); p.hp = p.maxHp; p.mp = p.maxMp; p.sta = 100; p.loads = COUNTER.loads; p.winded = false; } return; }
 
@@ -115,11 +118,11 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   const special = specialOf(p.b.k), swing = (n: number) => {
     if (len > 0.2) face(p, mx, my); p.combo = n; p.queued = false; p.nextT = 0; go('swing');
     if (p.b.c === 2) { const foot = p.air ? 2 : 1; if (p.foot && p.foot !== foot) stir(p); p.foot = foot; }
-    if (p.air) { p.air = Math.max(p.air, moveOf(p).end + 2); p.sta = Math.max(0, p.sta - GLIDE.swing); }
+    if (p.air) { p.air = Math.max(p.air, moveOf(p).end + 2); if (p.shape !== BIRD) p.sta = Math.max(0, p.sta - GLIDE.swing); }
   };
   if (p.air) {
     if (w.open(p.x, p.y, MOVE.radius, w.level(p.x, p.y))) p.land = [p.x, p.y, p.land![2]]; if (p.act === 'hurt' && p.air > 6) p.air = 6; p.after = 40;
-    if (!--p.air) { const l = p.land!; p.land = null; if (!w.open(p.x, p.y, MOVE.radius, w.level(p.x, p.y))) { p.hop = [p.x, p.y, l[0], l[1], 14]; go('hop'); } else if (p.act === 'glide') go('idle'); }
+    if (!--p.air) { if (p.shape === BIRD) p.shape = p.shapeT = 0; const l = p.land!; p.land = null; if (!w.open(p.x, p.y, MOVE.radius, w.level(p.x, p.y))) { p.hop = [p.x, p.y, l[0], l[1], 14]; go('hop'); } else if (p.act === 'glide') go('idle'); }
   } else if (p.land && p.act !== 'slide' && p.act !== 'hop') {   // stopped halfway under something: back out
     const l = p.land; p.land = null; if (!w.open(p.x, p.y, MOVE.radius, w.level(p.x, p.y))) { p.hop = [p.x, p.y, l[0], l[1], 14]; go('hop'); }
   }
@@ -158,7 +161,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
       }
       if (len > 0.12) {
         face(p, mx, my); sprint = on(BTN.dodge) && !p.winded && len > 0.6 && !st.rules.has('rooted'); p.gait = sprint ? 2 : 1;   // keep holding dodge to sprint
-        const v = (sprint ? MOVE.sprint : MOVE.walk) * st.run; vx = mx * v; vy = my * v;
+        const v = (sprint ? MOVE.sprint : MOVE.walk) * st.run * SHAPES[p.shape].run; vx = mx * v; vy = my * v;
       }
       break;
     case 'mount': if (press & BTN.attack) { swing(0); break; } if (on(BTN.block) && canBlock(p)) { go('block'); break; } if (p.t >= RIDE.up) { const s = steedOf(p); p.ride = s ? s.m + 1 : 0; go('idle'); } break;
@@ -200,6 +203,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     case 'glide':
       if (press & BTN.attack) { swing(0); break; }
       if (p.t <= GLIDE.rise) { vx = p.fx * GLIDE.leap; vy = p.fy * GLIDE.leap; break; }
+      if (p.shape === BIRD) { if (len > 0.12) { face(p, mx, my); const v = MOVE.sprint * SHAPES[BIRD].run * st.run; vx = mx * v; vy = my * v; p.gait = 2; } break; }   // stays up for as long as the shape lasts
       if (len > 0.12) { face(p, mx, my); vx = mx * GLIDE.speed; vy = my * GLIDE.speed; } else { vx = p.fx * 2.2; vy = p.fy * 2.2; }
       if (on(BTN.dodge) && p.t < GLIDE.most && p.sta > 0) { p.air = Math.max(p.air, 9); p.sta = Math.max(0, p.sta - GLIDE.drain * (st.rules.has('deft') ? 0.5 : 1) * DT); } else p.air = Math.min(p.air, 10);
       break;
