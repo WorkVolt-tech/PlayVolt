@@ -1,7 +1,7 @@
 // Decisions about what a screen shows, kept free of React so they can be unit tested.
 import { MOVES, rolls, schoolOf } from '../sim/styles.ts';
 import { wayTo } from '../sim/ringworks.ts'; import { CHARMS, KEEP, charmFor, charmUsed, tameChance, type Pet } from '../sim/kin.ts'; import { CHARM0, BASES, FOUND_MAKES, MAKES, SETS_AT, wornOf } from '../sim/items.ts'; import { HERD, MOUNTS, charmOn, luckOf } from '../sim/mounts.ts'; import { HERDS, KIN } from './copy.ts';
-import { ELEMENTS, SKILLS } from '../sim/skills.ts'; import { openOf, fitOf, growing, placeFor, pointsOf, practice, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, feedsFrom, feedsTo, keysFull, canTake, lacking, nodeText, pathTo, sleeps, strengthOf, timesIn, whole, fightOf, type TreeNode, BRANCHES, MOVE_NODES, pageAt } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
+import { ELEMENTS, SKILLS } from '../sim/skills.ts'; import { openOf, fitOf, growing, placeFor, pointsOf, practice, statsOf, wear, type Build } from '../sim/progress.ts'; import { HANDS, SALVAGE, slotOf, type Item } from '../sim/items.ts'; import { damage } from '../sim/sim.ts'; import { REGIONS, TREE, feedsFrom, feedsTo, keysFull, canTake, lacking, nodeText, pathTo, sleeps, strengthOf, timesIn, whole, fightOf, type TreeNode, BRANCHES, NECROMANCER, MOVE_NODES, pageAt } from '../sim/tree.ts'; import { WEAPONS } from '../sim/weapons.ts';
 import { LANDMARKS, ROADS, WORLD_HALF } from '../sim/atlas.ts';
 export type Mark = 'home' | 'attuned' | 'found' | 'rumour' | 'hidden';
 /** Places next along a road from somewhere you have been show as rumours, so there is always somewhere to head for. */
@@ -51,16 +51,19 @@ export const CARDS = -1, ATTRIBUTES = 0, MAGICS = 1;
 /** The page a node is on. From BRANCHES up it is the number of the class. The adventurer stands in the middle of two. */
 export const pageOf = (n: TreeNode) => n.at >= BRANCHES ? n.at : n.at >= 0 || n.id === MOVE_NODES[0] ? ATTRIBUTES : MAGICS;
 export const pageNodes = (page: number): TreeNode[] => page === CARDS ? [] : TREE.filter(n => pageOf(n) === page || page === MAGICS && n.id === MOVE_NODES[0]);
-/** How far the attributes move in on their page, where no magic lies in the middle. */
-const CLOSER = 330;
+/** Pull the branches apart, not together. Every branch keeps its internal layout.
+ * Scale also leaves room for rank rings and the largest diamond nodes. */
+export const ATTRIBUTE_SCALE = 1.25, ATTRIBUTE_GAP = 120;
+export const attributeSpot = (at: number, r: number) => { const a = (REGIONS[at].turn - 90) * Math.PI / 180; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; };
 /** Where a node lies on its page. A class runs from left to right, or from top to bottom on a tall screen. */
 export function spotOf(n: TreeNode, tall = false): { x: number; y: number } {
+  if (n.at === NECROMANCER) { const x = (n.x - pageAt(n.at)) * 1.2, y = (n.y - 165) * 1.25; return tall ? { x: -y, y: x } : { x, y }; }
   if (n.at >= BRANCHES) { const x = n.x - pageAt(n.at), along = (x < -200 ? -200 + (x + 200) / 2 : x) - 52; return tall ? { x: -n.y * 1.12, y: along } : { x: along, y: n.y * 1.3 }; }
-  if (n.at < 0) return n; const a = (REGIONS[n.at].turn - 90) * Math.PI / 180; return { x: n.x - Math.cos(a) * CLOSER, y: n.y - Math.sin(a) * CLOSER };
+  if (n.at < 0) return n; const g = attributeSpot(n.at, ATTRIBUTE_GAP); return { x: n.x * ATTRIBUTE_SCALE + g.x, y: n.y * ATTRIBUTE_SCALE + g.y };
 }
 /** The nearest node of the page in a direction, for arrow keys and gamepads, or -1 at the edge. */
 export function nodeTowards(from: number, dx: number, dy: number, page = pageOf(TREE[from]), tall = false): number {
-  const a = TREE[from], o = spotOf(a, tall), l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of pageNodes(page)) { const p = spotOf(n, tall), x = p.x - o.x, y = p.y - o.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
+  const a = TREE[from], o = spotOf(a, tall), l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of pageNodes(page)) { const p = spotOf(n, tall), x = p.x - o.x, y = p.y - o.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < (page === ATTRIBUTES ? 1050 : page === NECROMANCER ? 650 : 420) ? best : -1;
 }
 // ---- gear
 export type GearPage = 'bag' | 'forge' | 'work' | 'chest' | 'beasts';

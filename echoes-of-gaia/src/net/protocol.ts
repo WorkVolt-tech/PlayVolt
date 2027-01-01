@@ -1,7 +1,7 @@
 import type { Change, Ev, Mood } from '../sim/sim.ts'; import type { Act, Player } from '../sim/player.ts'; import type { Build } from '../sim/progress.ts'; import type { BeastMood } from '../sim/beasts.ts'; import type { WildMood } from '../sim/herds.ts';
 export const SNAP_EVERY = 3, VIEW = 22, CAPACITY = 4;         // 20 snapshots a second; events and enemies within VIEW tiles
 /** Raise this whenever a message or a rule both sides run changes. An older client is asked to reload. */
-export const PROTOCOL = 26;
+export const PROTOCOL = 27;
 export const HOLD_SECONDS = 300;                              // a locked phone or lost connection keeps its seat this long
 /** id, name, x, y, fx, fy, gait, act, t, combo, hp, max hp, aid, weapon in hand (armOf), spell being cast, level, 1 warded, 2 in the air and 4 a master of that weapon, and from 8 up the shape they wear, class, colours and gear (lookOf), what they ride (rideLook) */
 export type PeerRow = [number, string, number, number, number, number, 0 | 1 | 2, Act, number, number, number, number, number, number, number, number, number, string, number];
@@ -9,7 +9,7 @@ export type PeerRow = [number, string, number, number, number, number, 0 | 1 | 2
 export type EnemyRow = [string, number, number, number, number, Mood, number, number, number, number, number, number, number?];
 /** id, x, y, vx, vy, 1 when a player sent it back */
 export type OrbRow = [number, number, number, number, number, 0 | 1];
-/** id, kind (index in BOLTS), x, y, vx, vy, element or -1. For the image a back step leaves: vx, vy is where it faces, and the last number whose it is. For a spirit that serves someone: vx, vy is where it faces, twice as long while it strikes, and the last number its kind */
+/** id, kind (index in BOLTS), x, y, vx, vy, element or -1. For the image a back step leaves: vx, vy is where it faces, and the last number whose it is. For a spirit that serves someone: vx, vy is where it faces, twice as long while it strikes, and the last number its creature kind or UNDEAD_WARRIOR */
 export type BoltRow = [number, number, number, number, number, number, number];
 /** A beaten kindred: id, kind (index in KINDS), coat, x, y, dx, dy, ticks it has knelt, level, 1 when it runs away */
 export type KneelRow = [string, number, number, number, number, number, number, number, number, 0 | 1];

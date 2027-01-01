@@ -39,6 +39,9 @@ export class MagicView {
       case 'briar': this.spikes(x, z, 0.75, '#4f8a4a', 5, 1.1, 1); this.spikes(x, z, 0.6, '#d8607c', 1, 1.1, 0.7); fx.dust(x, z, '#b8d890', 4, 1.5, 0.2); break;
       case 'ice': if (r > 1) this.ring(x, z, r, '#a8e8ff', 0.3); this.spikes(x, z, r * 0.8, '#a8dcf8', r > 1 ? 12 : 2, r > 1 ? 0.8 : 0.35, r > 1 ? 1 : 0.5); fx.burst(x, z, '#d8f6ff', r > 1 ? 16 : 5, 3); break;
       case 'dark': this.ring(x, z, r, '#a070ff', r > 3 ? 0.55 : 0.25, r > 3); this.glowDisc(x, z, r * 0.7, '#7a48d8', r > 3 ? 0.65 : 0.3, 0.5); fx.burst(x, z, '#c8a0ff', r > 3 ? 4 : 18, r > 3 ? 1 : 5); break;
+      case 'hellfire': this.ring(x, z, r, '#ff5529', 0.6); this.glowDisc(x, z, r, '#c62c22', 0.65, 0.66); this.spikes(x, z, r, '#ff6a2f', 10, 0.55, 1.6); fx.burst(x, z, '#ffaa48', 24, 5); break;
+      case 'hellgate': this.ring(x, z, r, '#a753ff', 0.85, true); this.ring(x, z, r * 0.73, '#ff4f57', 0.65, true); this.glowDisc(x, z, r, '#6424a0', 0.8, 0.8); this.spikes(x, z, r, '#6d2e94', 12, 0.75, 1.8); fx.burst(x, z, '#d963ff', 24, 5); break;
+      case 'abysschains': this.ring(x, z, r, '#9865d0', 0.8, true); for (let j = 0; j < 8; j++) { const a = j * Math.PI / 4; this.ring(x + Math.cos(a) * r * .65, z + Math.sin(a) * r * .65, r * .18, '#c7a6ee', 0.9); } this.spikes(x, z, r, '#61426e', 8, 0.85, 0.8); break;
       case 'star': this.fall(x, z, '#ffe9a0', 0, 1.2); this.ring(x, z, r, '#ffe9a0', 0.3); fx.spark(x, z, '#fff0b8', 6); break;
       case 'cut': { const y = this.world.height(x, z), a = Math.random() * 6.283; fx.slash(x, y, z, a, r, 3.2, '#a8e4ff', false); fx.slash(x, y + 0.2, z, a + 2, r, 3.2, '#d8b8ff', true); break; }
       case 'crack': this.spikes(x, z, 0.5, '#7a6c68', 3, 0.5, 0.7); fx.dust(x, z, '#e8d4b0', 5, 2.4, 0.28); this.glowDisc(x, z, r * 0.8, '#ffb060', 0.3, 0.35); break;

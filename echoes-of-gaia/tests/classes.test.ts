@@ -1,5 +1,5 @@
 // The six later classes: spirits that rise, marks and stray shots, other bodies, energy, machines and songs. Each does what its node says, and nothing without it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BOLTS, FEAT, SERVE, SHAPE, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, NECROMANCER, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf } from '../src/sim/progress.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts';
 type Stage = ReturnType<typeof stage>; const of = (q: Stage, kind: BoltKind) => [...q.s.bolts.values()].filter(b => b.kind === kind), with1 = (...r: Rule[]) => stage(r.map(ruled)), big = (q: Stage) => { q.go(90, BTN.attack); q.go(60); }, fells = (q: Stage, e = q.es[0]) => { e.hp = 1; q.hit(e); };
 const gun = (q: Stage, id: WeaponId = 'pistol') => { const w = weaponAt(id); become(q.p, { ...q.p.b, w: [w, 1, 2] }); return { weapon: w }; }, friend = (q: Stage, x = 62) => { const f = Object.assign(newPlayer(1, 'B'), { x, y: 120 }); become(f, having([])); f.hp = f.maxHp; q.s.players.set(1, f); return f; };
 test('Necromancer: what falls rises, fights, and fades', () => {
@@ -52,7 +52,39 @@ test('Chanter: songs reach friends who are near, and the last note lifts the fal
   const end = with1('finale'), down = friend(end) as Player; down.hp = 0; down.act = 'down'; down.wake = 9999; end.p.hp = 50; const was = end.es[0].hp; big(end); assert.equal(end.said('finale'), 1); assert.notEqual(down.act, 'down'); assert.ok(down.hp > 0); assert.ok(end.p.hp > 50); assert.ok(end.es[0].hp < was);
 });
 test('others in the room see the body someone wears, and what fights for them', () => {
-  const r = new Room(7, () => 't'), got: { ps?: unknown[][]; bs?: unknown[][] }[] = [[], []].map(() => ({})); [0, 1].forEach(i => r.join('P' + i, m => { if (m.t === 's') got[i] = m as never; })); const [a, b] = [...r.sim.players.values()]; b.x = a.x; b.y = a.y; a.shape = HUNTER; a.shapeT = 60; const id = 900; r.sim.bolts.set(id, { id, kind: 'turret', own: a.id, x: a.x, y: a.y, vx: 1, vy: 0, life: 60, r: 0, power: 0, pierce: 0, done: new Set(), how: {} }); for (let i = 0; i < 3; i++) r.step();
-  const row = got[1].ps!.find(p => p[0] === a.id)!; assert.equal(Number(row[16]) >> 3, HUNTER); assert.ok(got[1].bs!.some(q => q[1] === BOLTS.indexOf('turret')));
+  const r = new Room(7, () => 't'), got: { ps?: unknown[][]; bs?: unknown[][] }[] = [[], []].map(() => ({})); [0, 1].forEach(i => r.join('P' + i, m => { if (m.t === 's') got[i] = m as never; })); const [a, b] = [...r.sim.players.values()]; b.x = a.x; b.y = a.y; become(a, having([ruled('warrior')])); a.shape = HUNTER; a.shapeT = 60; const id = 900; r.sim.bolts.set(id, { id, kind: 'turret', own: a.id, x: a.x, y: a.y, vx: 1, vy: 0, life: 60, r: 0, power: 0, pierce: 0, done: new Set(), how: {} }); const s = r.sim.bolts.get(id)!; r.sim.bolts.set(id+1, { ...s, id: id+1, kind: 'shade', how: { el: UNDEAD_WARRIOR }, done: new Set() }); for (let i = 0; i < 3; i++) r.step();
+  const row = got[1].ps!.find(p => p[0] === a.id)!; assert.equal(Number(row[16]) >> 3, HUNTER); assert.ok(got[1].bs!.some(q => q[1] === BOLTS.indexOf('turret'))); assert.ok(got[1].bs!.some(q => q[1] === BOLTS.indexOf('shade') && q[6] === UNDEAD_WARRIOR), 'the other client sees a sword warrior, not a beast');
 });
 test('a class is nobody\'s alone: none of its nodes names an attribute, an element or a weapon to keep to', () => { assert.ok(TREE.filter(n => n.at >= 6).every(n => n.el === undefined && n.w === undefined)); });
+
+test('a legal Underworld build unlocks all attacks and Hellgate without a summoning node', () => {
+  let b = { ...newBuild(), k: 0, lv: 50 };
+  const nodes = TREE.filter(n => n.at === NECROMANCER && n.y >= 205), feat = nodes.find(n => n.rule === 'hellgate')!;
+  for (const n of nodes.filter(n => n.kind !== 'feat')) {
+    b = grow(b, pathTo(openOf(b), b.n, n.id))!;
+    assert.ok(b, n.name);
+    while (b.n.filter(id => id === n.id).length < n.max) b = grow(b, [n.id])!;
+  }
+  b = grow(b, [feat.id])!;
+  assert.ok(b);
+  const rules = statsOf(b).rules;
+  for (const r of ['hellfire', 'soulreap', 'abysschains', 'hellgate'] as const) assert.ok(rules.has(r));
+  for (const r of ['risen', 'warrior', 'gravecall'] as const) assert.ok(!rules.has(r));
+  assert.deepEqual(readBuild(JSON.parse(JSON.stringify(b))).n, b.n);
+});
+test('Raise Undead Warrior produces a sword warrior that follows, fights, and expires', () => {
+  const q = stage([ruled('warrior')], [3]);
+  big(q); const warrior = of(q, 'shade')[0]; assert.ok(warrior); assert.equal(warrior.how.el, UNDEAD_WARRIOR);
+  const was = q.es[0].hp; q.go(120); assert.ok(q.es[0].hp < was);
+  big(q); assert.equal(of(q, 'shade').length, 1, 'cooldown');
+  q.go(SERVE.shade.time); assert.equal(of(q, 'shade').length, 0);
+  const army = with1('gravecall'); big(army); assert.equal(of(army, 'shade').filter(b => b.how.el === UNDEAD_WARRIOR).length, 3);
+});
+test('Underworld attacks damage, bind and reap enemies without creating servants', () => {
+  const q = stage([ruled('hellfire'), ruled('hellgate')], [2, 3]);
+  const hits = (look: string) => q.s.events.filter(e => e.k === 'blast' && BLASTS[e.n] === look).length;
+  const before = q.es[1].hp; big(q); q.go(60); assert.equal(hits('hellfire'), 1); assert.equal(hits('hellgate'), 3); assert.ok(q.es[1].hp < before); big(q);
+  assert.equal(hits('hellfire'), 1); assert.equal(hits('hellgate'), 3); assert.equal(of(q, 'shade').length, 0);
+  const c = stage([ruled('abysschains')], [1.5], false); const hp = c.es[0].hp; c.go(1, BTN.dodge); assert.ok(c.es[0].root > 0); assert.ok(c.es[0].hp < hp); assert.equal(of(c, 'shade').length, 0);
+  const reaper = with1('soulreap'); reaper.p.hp = 50; reaper.p.mp = 10; fells(reaper); assert.ok(reaper.p.hp > 50); assert.ok(reaper.p.mp >= 18); assert.equal(of(reaper, 'shade').length, 0);
+});

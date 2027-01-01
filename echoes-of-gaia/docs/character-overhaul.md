@@ -315,3 +315,11 @@ Preview-only change; live service and production branch remain on the previous r
 ### 0.33.1 — Even attribute branches
 
 Every attribute branch now has exactly 40 nodes: 8 central nodes, 16 on the left and 16 on the right. Each still has four weapon specializations (two per side) and the same 72 purchasable ranks. Twenty-nine branch-appropriate stat upgrades were appended; all 552 existing node IDs and links are preserved. Existing central utility nodes are aligned to the spine. Save version 20 and protocol 26 keep newer investments safe when an older client is used.
+
+### 0.33.2 — Attribute layout and Necromancer specializations
+
+The Attributes page used to translate each branch 330 units toward its center, causing distinct sectors to look crowded together even when the raw tree did not overlap. Display coordinates now expand by 25% and move outward by 120 units per branch; the viewport, branch focus, keyboard search and labels use the same layout. Each attribute keeps its 40 nodes and 72 ranks, and has a distinct tint.
+
+Necromancer retains its existing summoning nodes and their saved IDs, with clearer names. Raise the Dead still reanimates defeated creatures (not living, kneeling kindred). Raise Undead Warrior raises a visible spectral sword fighter from the ground; Army of the Dead raises three of them. Undead AI follows the owner, strikes nearby engaged enemies, and expires; duration and shared limits use the existing Legion rule. Allies receive the warrior kind in the existing servant snapshot. The new Underworld Caster lane branches off Necromancer II and requires no summoning nodes: Hellfire Eruption (finisher), Soul Reaping (defeat), Abyssal Chains (defensive move), and Hellgate (signature, three damage pulses). Both lanes can be mixed voluntarily. All new node IDs append; save version 21 and protocol 27. No database changes.
+
+For preview: test the enlarged Attributes map on desktop and phone and the two Necromancer builds in live combat. Automated checks cover actual rendered coordinates, label crowding, legal unlocks, damage, roots, cooldowns, expiry, and room snapshots. A real-device graphics and live co-op test is still outstanding; no production worker changes.

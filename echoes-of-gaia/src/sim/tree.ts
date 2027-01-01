@@ -7,10 +7,10 @@ export type Fx = Record<string, number>;
 /** Effects that change a rule instead of a number. deft and deep improve one move or one combo, each in its own way. */
 export type Rule = 'guard' | 'glean' | 'flurry' | 'heavydraw' | 'lastword' | 'wideshell' | 'vigil' | 'overflow' | 'coils' | 'moths' | 'marked' | 'peal' | 'green' | 'kindled' | 'snap' | 'hungry' | 'breath' | 'stone' | 'hearth' | 'cold' | 'unbroken' | 'fresh' | 'through' | 'hex' | 'twin' | 'open' | 'deft' | 'deep' | 'red' | 'prey'
   /* What the paths teach, and the powers they end in. */ | 'quill' | 'gust' | 'gorge' | 'frenzy' | 'reckless' | 'opening' | 'ledger' | 'finish' | 'feast' | 'corner' | 'beside' | 'sap' | 'weather' | 'thorn' | 'vesper' | 'oath' | 'shine' | 'rally'
-  | 'risen' | 'tithe' | 'legion' | 'lament' | 'company' | 'sighted' | 'ricochet' | 'round' | 'powder' | 'longeye' | 'tusks' | 'chase' | 'feral' | 'molt' | 'longskin' | 'inner' | 'supple' | 'mend' | 'flowing' | 'halfstep' | 'snare' | 'turret' | 'springs' | 'pair' | 'works' | 'march' | 'lull' | 'carry' | 'chorus' | 'refill' | Feat
+  | 'risen' | 'warrior' | 'hellfire' | 'soulreap' | 'abysschains' | 'tithe' | 'legion' | 'lament' | 'company' | 'sighted' | 'ricochet' | 'round' | 'powder' | 'longeye' | 'tusks' | 'chase' | 'feral' | 'molt' | 'longskin' | 'inner' | 'supple' | 'mend' | 'flowing' | 'halfstep' | 'snare' | 'turret' | 'springs' | 'pair' | 'works' | 'march' | 'lull' | 'carry' | 'chorus' | 'refill' | Feat
   | 'glass' | 'thinking' | 'blood' | 'rooted' | 'ghost' | 'sure' | 'gambler' | 'well' | 'avalanche' | 'swarm' | 'keeper' | 'shared' | 'pack';
 /** The powers at the end of the paths, in the order events count them. */
-export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale'] as const;
+export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale', 'hellgate'] as const;
 export type Feat = typeof FEATS[number];
 /** The three ways a weapon fights, in the order links count them. */
 export const FIGHTS = ['strike', 'magic', 'shot'] as const;
@@ -26,10 +26,11 @@ export const REGIONS: readonly Region[] = [
   { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 150 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 90 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 30 },
   { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'One clean hit, and nobody saw who it was.', turn: 90 },
   { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 90 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 90 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 90 },
-  { name: 'Necromancer', text: 'What falls in front of you gets up again, on your side.', turn: 90 }, { name: 'Deadeye', text: 'Pick one, and do not miss. The shot goes on without you.', turn: 90 }, { name: 'Wildskin', text: 'Three other bodies: one that holds, one that runs, one that flies.', turn: 90 },
+  { name: 'Necromancer', text: 'Raise undead creatures and warriors, or unleash hellfire and the powers of the underworld without summons.', turn: 90 }, { name: 'Deadeye', text: 'Pick one, and do not miss. The shot goes on without you.', turn: 90 }, { name: 'Wildskin', text: 'Three other bodies: one that holds, one that runs, one that flies.', turn: 90 },
   { name: 'Monk', text: 'Every hit gathers something. Then you let it go.', turn: 90 }, { name: 'Artificer', text: 'Traps, turrets, and a small machine that follows you around.', turn: 90 }, { name: 'Chanter', text: 'Songs that strengthen whoever can hear them, you first.', turn: 90 },
 ];
 export const BRANCHES = 6;
+export const NECROMANCER = REGIONS.findIndex(r => r.name === 'Necromancer');
 /** How far the circle in the middle reaches. */
 export const RIM = 440;
 /** How many classes there are, and where each one's page lies: far from everything else, so nothing on it is ever near something of another page. */
@@ -125,10 +126,10 @@ const PATHS: readonly Path[] = [
     deeds: [{ name: 'Kept Promise', fx: { def: 0.06, heal: 0.1 }, text: 'You said you would' }, { name: 'Last One Standing', rule: 'rally', fx: { def: 0.05 }, text: 'Below 30% health you take 20% less damage' }], tie: ['Numb, then Loud', 1, 0, 'hard'],
     ends: [small('Good example', { def: 0.05, dmg: 0.02 }), small('Evening watch', { hp: 0.04, spl: 0.03 })], power: { name: 'Answer in Light', rule: 'dawn', text: 'Blocking or parrying bursts into light: it strikes everything near for 250% of your attack, and returns 8% health to you and your friends. Once every 5 seconds' } },
   { way: [2, 4, 2, 4], heart: small('Cold hands', { spl: 0.03, dmg: 0.03 }),
-    near: [lot({ name: 'They Get Up', rule: 'risen', fx: { dmg: 0.02 }, text: 'A creature you defeat rises as a spirit and fights beside you for 12 seconds. Two at a time' }, small('Soft ground', { dmg: 0.03, spl: 0.02 }), small('Names on stones', { mp: 10, spl: 0.02 })), lot({ name: 'Thin Hands', rule: 'tithe', fx: { heal: 0.05 }, text: 'Every hit by one of your spirits returns 1% of your health' }, small('Little to lose', { hp: 0.04 }), small('Borrowed warmth', { heal: 0.08, hp: 0.02 }))],
-    far: [lot({ name: 'Room for One More', rule: 'legion', fx: { mp: 10 }, text: 'Three spirits can walk with you, and each stays 6 seconds longer' }, small('Long table', { mp: 10, reg: 0.05 }), small('Spare chairs', { dmg: 0.03, hp: 0.02 })), lot({ name: 'Parting Breath', rule: 'lament', fx: { area: 0.05 }, text: 'A spirit that fades bursts, for 120% of your attack' }, small('Wide sleeves', { area: 0.05, spl: 0.02 }), small('Last words', { spl: 0.05 }))],
-    deeds: [{ name: 'Old Friends', fx: { spl: 0.05, dmg: 0.04 }, text: 'They remember you kindly, mostly' }, { name: 'Not Alone', rule: 'company', fx: { hp: 0.03 }, text: 'While a spirit is with you, everything you do hits 12% harder' }], tie: ['Cut Down, Called Up', 0, 1, 'hard'],
-    ends: [small('Lit candle', { spl: 0.04, dmg: 0.02 }), small('No hurry', { hp: 0.05 })], power: { name: 'Everyone, Up', rule: 'gravecall', text: 'A third blow or charged attack in a fight calls three spirits out of the ground, though nothing has fallen. Once every 20 seconds' } },
+    near: [lot({ name: 'Raise the Dead', rule: 'risen', fx: { dmg: 0.02 }, text: 'A creature you defeat rises as a spirit and fights beside you for 12 seconds. Two at a time' }, small('Soft ground', { dmg: 0.03, spl: 0.02 }), small('Names on stones', { mp: 10, spl: 0.02 })), lot({ name: 'Undead Soul Tithe', rule: 'tithe', fx: { heal: 0.05 }, text: 'Every hit by one of your spirits returns 1% of your health' }, small('Little to lose', { hp: 0.04 }), small('Borrowed warmth', { heal: 0.08, hp: 0.02 }))],
+    far: [lot({ name: 'Undead Legion', rule: 'legion', fx: { mp: 10 }, text: 'Three spirits can walk with you, and each stays 6 seconds longer' }, small('Long table', { mp: 10, reg: 0.05 }), small('Spare chairs', { dmg: 0.03, hp: 0.02 })), lot({ name: 'Death Burst', rule: 'lament', fx: { area: 0.05 }, text: 'A spirit that fades bursts, for 120% of your attack' }, small('Wide sleeves', { area: 0.05, spl: 0.02 }), small('Last words', { spl: 0.05 }))],
+    deeds: [{ name: 'Old Friends', fx: { spl: 0.05, dmg: 0.04 }, text: 'They remember you kindly, mostly' }, { name: 'Deathbound Commander', rule: 'company', fx: { hp: 0.03 }, text: 'While a spirit is with you, everything you do hits 12% harder' }], tie: ['Cut Down, Called Up', 0, 1, 'hard'],
+    ends: [small('Lit candle', { spl: 0.04, dmg: 0.02 }), small('No hurry', { hp: 0.05 })], power: { name: 'Army of the Dead', rule: 'gravecall', text: 'A third blow or charged attack in a fight raises three undead sword warriors from the ground for 12 seconds, even without corpses. Once every 20 seconds. Undead Legion extends their duration' } },
   { way: [1, 3, 1, 3], heart: small('Dry powder', { shot: 0.02, crit: 0.005 }),
     near: [lot({ name: 'Same Hole Twice', rule: 'sighted', fx: { dmg: 0.03 }, text: 'Every hit in a row on the same creature does 4% more, up to 24%' }, small('One eye shut', { crit: 0.02, dmg: 0.02 }), small('Steady elbow', { shot: 0.02, sta: 0.06 })), lot({ name: 'Off the Wall', rule: 'ricochet', fx: { fly: 0.05 }, text: 'Every third shot that hits flies on to another creature nearby, for 60% of its damage' }, small('Good angles', { shot: 0.02, fly: 0.05 }), small('Clean barrel', { pace: 0.03, dmg: 0.02 }))],
     far: [lot({ name: 'Next Round', rule: 'round', fx: { pace: 0.03 }, text: 'Defeating a creature loads a counter shot, and your next shot within 3 seconds does double damage' }, small('Quick fingers', { pace: 0.04 }), small('Full belt', { dmg: 0.03, sta: 0.05 })), lot({ name: 'Too Much Powder', rule: 'powder', fx: { area: 0.06 }, text: 'Every sixth shot that hits explodes, for 80% of your attack on everything near' }, small('Short fuse', { area: 0.05, dmg: 0.02 }), small('Long recoil', { poi: 0.1 }))],
@@ -260,6 +261,27 @@ function build(): TreeNode[] {
       nodes.forEach((n, j) => { const [r, s] = spots[j]; last = add(P(r, side * s), n, last); });
     }
   });
+  // Two distinct Necromancer specializations. The summoning tree keeps its original IDs
+  // and links. The Underworld path begins before any summoning node, so a pure caster
+  // can unlock every power without raising a single undead creature.
+  at = NECROMANCER; const cx = pageAt(at);
+  const nec = out.filter(n => n.at === at), root = nec[1].id, rise = nec.find(n => n.rule === 'risen')!.id;
+  const place = (x: number, y: number, n: Partial<TreeNode> & { kind: NodeKind; name: string }, from: number) => add([cx + x, y], n, from);
+  place(158, -165, { kind: 'notable', rule: 'warrior', name: 'Raise Undead Warrior', text: 'A third blow or charged attack in combat raises a sword-wielding undead warrior for 12 seconds. Once every 8 seconds. Shares the undead limit; Undead Legion extends its duration' }, rise);
+  const lower = place(-230, 205, minor('Underworld Attunement', { spl: 0.04, mp: 10 }), root);
+  const a1 = place(-102, 205, minor('Ashes of the Pit', { spl: 0.06 }), lower);
+  const a2 = place(30, 205, { kind: 'notable', name: 'Hellfire Eruption', rule: 'hellfire', text: 'A third blow or charged attack in combat erupts beneath a nearby foe for 155% of your attack as Ember damage. Once every 6 seconds.' }, a1);
+  const a3 = place(168, 205, minor('Infernal Focus', { cd: -0.04, spl: 0.04 }), a2);
+  const a4 = place(300, 205, minor('Abyssal Force', { area: 0.06, spl: 0.04 }), a3);
+  place(445, 205, { kind: 'feat', name: 'Hellgate', rule: 'hellgate', text: 'A third blow or charged attack in combat tears open a gate beneath a nearby foe: three eruptions of 135% of your attack as Gloam damage each, within 3.5 tiles. Once every 18 seconds. No summons.' }, a4);
+  const b1 = place(-102, 350, minor('Soul Hunger', { heal: 0.08, spl: 0.03 }), lower);
+  const b2 = place(30, 350, minor('Grave Essence', { reg: 0.06, mp: 8 }), b1);
+  const b3 = place(168, 350, { kind: 'notable', name: 'Soul Reaping', rule: 'soulreap', text: 'Defeating a creature consumes its soul to restore 4% of your health and 8 mana. Does not raise it.' }, b2);
+  place(300, 350, minor('Forbidden Knowledge', { spl: 0.06, cost: -0.04 }), b3);
+  const c1 = place(-102, 495, minor('Depths of the Abyss', { area: 0.05, spl: 0.03 }), lower);
+  const c2 = place(30, 495, minor('Iron Will', { hp: 0.04, def: 0.04 }), c1);
+  const c3 = place(168, 495, { kind: 'notable', name: 'Abyssal Chains', rule: 'abysschains', text: 'Using a defensive move in combat pulls chains from below, dealing 90% of your attack as Gloam damage and rooting nearby foes for 2 seconds. Once every 8 seconds.' }, c2);
+  place(300, 495, minor('Sealed Pact', { hp: 0.04, spl: 0.05 }), c3);
   return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
@@ -285,7 +307,7 @@ const BONDS: readonly [from: string, by: number, ...to: string[]][] = [
   ['Known to Them', 0.25, 'One of Us', 'Same Prey'], ['One of Us', 0.2, 'Known to Them'], ['The Long Way Round', 0.2, 'Nothing Wasted', 'Leaf on the Wind'],
   // The paths and magic: whatever a path does for one spell it does for every spell.
   ['Ink on Steel', 0.05, ...SPELLS], ['Turning Weather', 0.05, ...SPELLS], ['Bright Edge', 0.04, ...SPELLS], ['Well Read', 0.15, 'Blade and Breath', 'Ink on Steel'], ['Loud Heart', 0.15, 'Old Soldier', 'Scar Tissue'], ['Taken Back', 0.15, 'Hearthblood'], ['Out of Reach', 0.12, 'Hexblade', 'Lucky Streak'], ['Soft Landing', 0.2, 'Out of Reach'], ['Cold Nerve', 0.15, 'Lucky Streak', 'First Word'],
-  ['Old Friends', 0.15, 'Not Alone', 'Parting Breath'], ['No Wasted Lead', 0.15, 'Lucky Streak', 'Same Hole Twice'], ['Good Nose', 0.15, 'Warm Blood', 'Hearthblood'], ['Empty Cup', 0.15, 'Everything Moves', 'Out of Reach'], ['Measured Twice', 0.15, 'Wind It Up', 'Lucky Streak'], ['Full Lungs', 0.15, 'Marching Song', 'Quiet Song'],
+  ['Old Friends', 0.15, 'Deathbound Commander', 'Death Burst'], ['No Wasted Lead', 0.15, 'Lucky Streak', 'Same Hole Twice'], ['Good Nose', 0.15, 'Warm Blood', 'Hearthblood'], ['Empty Cup', 0.15, 'Everything Moves', 'Out of Reach'], ['Measured Twice', 0.15, 'Wind It Up', 'Lucky Streak'], ['Full Lungs', 0.15, 'Marching Song', 'Quiet Song'],
   ['Shared Kill', 0.2, 'One of Us'], ['Good Company', 0.15, 'Same Prey', 'Both Ends of the Path'], ['Still Water', 0.2, 'Deep Cup', 'Fed by Rain'], ['Deep Shade', 0.15, 'Winter Stores'], ['Answering Shell', 0.2, 'Unbroken', 'Stand Behind Me'], ['Kept Promise', 0.15, 'Answering Shell'],
 ];
 export const FEEDS: readonly Feed[] = (() => {
