@@ -311,3 +311,7 @@ Whip is a tapered leather weapon with windup, lash, crack and recovery, and a fl
 Eight elements: existing Verdant, Ember, Rime and Gloam joined by Gale, Stone, Tide and Radiance. Each has two spells, three lasting skills, and three study nodes. Two affinities awaken through fighting in each region. All paths use the same skill point pool, three active spell slots are unchanged. New nodes and affixes append without changing old IDs; version 19 saves and protocol 25.
 
 Preview-only change; live service and production branch remain on the previous release.
+
+### 0.33.1 — Even attribute branches
+
+Every attribute branch now has exactly 40 nodes: 8 central nodes, 16 on the left and 16 on the right. Each still has four weapon specializations (two per side) and the same 72 purchasable ranks. Twenty-nine branch-appropriate stat upgrades were appended; all 552 existing node IDs and links are preserved. Existing central utility nodes are aligned to the spine. Save version 20 and protocol 26 keep newer investments safe when an older client is used.

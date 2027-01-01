@@ -173,14 +173,16 @@ function build(): TreeNode[] {
   const top = (p: Peak): Partial<TreeNode> & { name: string } => ({ name: p.name, ...(p.text ? { text: p.text } : {}), fx: p.fx ?? {}, ...(p.rule ? { rule: p.rule } : {}), ...(p.imbue ? { imbue: of(p.imbue) } : {}), ...(p.wake ? { wake: of(p.wake) } : {}) });
   /** A corner: where it starts, and which side it leans to. */
   const corner = (c: Arm | Cluster, from: number, r: number, side: number) => {
-    const s = Math.sign(side) || 1, m = Math.abs(side), spot = (o: number, d: number) => P(r + o, s * (m + d)); let a: number, l: number, q: number, peak: Partial<TreeNode> & { name: string }, tag: Partial<TreeNode> = {};
+    const s = Math.sign(side) || 1, m = Math.abs(side), spot = (o: number, d: number) => P(r + o, side === 0 ? 0 : s * (m + d)); let a: number, l: number, q: number, peak: Partial<TreeNode> & { name: string }, tag: Partial<TreeNode> = {};
     if ('w' in c) { const w = weaponAt(c.w), n = WEAPONS[w].name; tag = { w }; a = add(spot(0, 0), { kind: 'small', ...small(`${n} drill`, { ['w' + w]: 0.1 }), ...tag }, from); l = add(spot(52, -34), { kind: 'small', ...small(`${n} tempo`, { ['p' + w]: 0.05, ['c' + w]: 0.03 }), ...tag }, a); q = add(spot(48, 44), { kind: 'notable', ...top(c.lift), ...tag }, a); peak = top({ ...c.peak, fx: { ['w' + w]: 0.16, ...c.peak.fx } }); return add(spot(104, 8), { kind: 'notable', ...peak, ...tag }, l, q); }
     if (c.el !== undefined) tag = { el: c.el }; a = add(spot(0, 0), { kind: 'small', ...c.parts[0], ...tag }, from); l = add(spot(56, 12), { kind: 'small', ...c.parts[1], ...tag }, a); return add(spot(112, 0), { kind: 'notable', ...top(c.peak), ...tag }, l);
   };
   const extra: { at: number; from: number; r: number; side: number; arm: Arm }[] = [];
+  const branchRoots: [first: number, third: number][] = [];
   const mid = add([0, 0], { kind: 'gate', move: 0, combo: 0, gift: 0, name: 'Adventurer', fx: { mas: 0.25 } });
   PLANS.forEach((q, i) => {
     at = i; turn = REGIONS[i].turn; const a = step(P(500), q.way[0], mid), b = step(P(640), q.way[1], a), c = step(P(815), q.way[2], b), d = step(P(965), q.way[3], c), e = step(P(1155), q.way[4], d);
+    branchRoots.push([a, c]);
     // Moves lie beside the first step; the combo beside the second; the gift where the path goes on.
     q.moves.forEach(([k, better], n) => { const g = add(n ? P(551, -96) : P(615, -64), { kind: 'gate', move: k, name: MOVES[k].name }, a); add(n ? P(607, -152) : P(689, -108), { kind: 'notable', of: k, ...top({ ...better, rule: 'deft' }) }, g); });
     if (q.combo) { const [k, better] = q.combo, g = k ? add(P(705, -34), { kind: 'gate', combo: k, name: COMBOS[k].name }, b) : b; add(k ? P(755, -62) : P(715, -52), { kind: 'notable', of: k, ...top({ ...better, rule: 'deep' }) }, g); }
@@ -214,6 +216,50 @@ function build(): TreeNode[] {
   classes(6, PATHS.length);
   for (let el=4; el<ELEMENTS.length; el++) magic(el);
   for (const q of extra) { at = q.at; turn = REGIONS[at].turn; left = 0; corner(q.arm, q.from, q.r, q.side); }
+  // The far utility chain sits on the center line. Complete the two side lanes without
+  // inserting into the old list: existing saves retain all node IDs, links and effects.
+  const minor = (name: string, fx: Fx) => ({ kind: 'small' as const, name, fx });
+  const major = (name: string, fx: Fx) => ({ kind: 'notable' as const, name, fx });
+  type ExtraNode = ReturnType<typeof minor> | ReturnType<typeof major>;
+  type Lane = [from: 0 | 1, side: -1 | 1, ...nodes: ExtraNode[]];
+  const lanes: readonly (readonly Lane[])[] = [
+    [
+      [0, -1, minor('Mana pool', { mp: 8 }), major('Inner Current', { reg: 0.08, mp: 8 })],
+      [0, 1, minor('Spellcraft', { spl: 0.035 }), major('Arcane Control', { cost: -0.05 })],
+      [1, -1, minor('Calm focus', { cd: -0.025 }), major('Clear Spirit', { reg: 0.08, cost: -0.03 })],
+      [1, 1, minor('Mage ward', { hp: 0.03 }), major('Spell Guard', { def: 0.04, mp: 8 })],
+    ],
+    [
+      [0, -1, minor('Grip', { sta: 0.04 }), minor('Brace', { poi: 0.05 })],
+      [0, 1, minor('Heavy breath', { sta: 0.05 }), major('Firm Ground', { hp: 0.035, poi: 0.04 })],
+      [1, 1, minor('Measured swing', { chg: -0.035 }), major('Full Force', { area: 0.045, dmg: 0.025 })],
+    ],
+    [
+      [0, 1, minor('Light stride', { run: 0.01 }), minor('Swift turn', { dodge: -0.035 })],
+      [1, 1, minor('Quick grip', { pace: 0.02 }), minor('Second wind', { sta: 0.06 })],
+    ],
+    [
+      [0, -1, minor('Patient aim', { crit: 0.012 }), minor('Sightline', { fly: 0.05 })],
+      [0, 1, minor('Balanced stance', { sta: 0.05 }), major('Steady Grip', { cdm: 0.05, shot: 0.025 })],
+      [1, 1, minor('Exact distance', { fly: 0.05 }), major('Clean Shot', { crit: 0.02, shot: 0.03 })],
+    ],
+    [
+      [1, -1, major('Field Remedy', { heal: 0.06, hp: 0.03 })],
+      [1, 1, major('Forager', { find: 0.06, tame: 0.025 })],
+    ],
+    [
+      [0, -1, minor('Iron posture', { def: 0.04 }), minor('Guard breath', { block: -0.04 })],
+      [1, 1, major('Stand Fast', { def: 0.05, hp: 0.03 })],
+    ],
+  ];
+  lanes.forEach((paths, i) => {
+    at = i; turn = REGIONS[i].turn; left = 0;
+    for (const [from, side, ...nodes] of paths) {
+      const spots = from === 0 ? [[551, 96], [607, 152]] : nodes.length === 1 ? [[889, 60]] : [[850, 90], [907, 135]];
+      let last = branchRoots[i][from];
+      nodes.forEach((n, j) => { const [r, s] = spots[j]; last = add(P(r, side * s), n, last); });
+    }
+  });
   return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
