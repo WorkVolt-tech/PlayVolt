@@ -242,3 +242,12 @@ Found in Safari's engine (WebKitGTK, software graphics, touch layout) and by cou
 Time between frames in that engine, median / slowest in a hundred, 0.27.0 (one run) against 0.27.1 (two runs): standing 64/72 to 35-38/43-48 ms, running 73/88 to 43-47/63-71, fighting 65/90 to 41-50/59-79, among creatures 76/167 to 47-61/72-151. One program is still built on entering the Ringworks. Graphics were drawn by the processor here. **No real iPhone has been tried by us**, so these show the direction, not the frame rate to expect.
 
 Detail in the art is not the limit: Safari's engine draws a hero in the same time as Chrome's (15 ms against 16), on a thread of its own. `tests/browser.integration.ts phone` keeps all of this from coming back.
+
+## Light cartoon: built, 0.28.0
+
+The owner tried a sample of two cartoon looks beside the old one and chose the light one for heroes and enemies. Villagers and the world stay as they were; villager pictures are byte for byte the same.
+
+- **Drawing.** `Toon` in `art/figure/easel.ts` shades in five flat tones with a soft dark outline. Heroes use it through `HeroEasel`; their proportions are in `art/heroic/forge.ts` and the face in `art/heroic/head.ts`. Creatures, mounts and the Quenchmother are drawn with it and with the eyes, tubes, thorns and lathe of `art/toon.ts`. Creatures look calm at rest, cross when they chase or strike, and have crossed eyes when stunned.
+- **Delivery.** Creatures used to be drawn on the game's own thread, one dot to a unit. They now come from the same workers as people, two or three dots to a unit, and only the frames in use are kept (`Herd` in `art/figure/reel.ts`). Kinds nobody has asked for in three seconds are forgotten first.
+- **Look at it** with `node scripts/sheet-beasts.ts <name>` and `node scripts/sheet-figure.ts <name>`.
+- **Time between frames** in WebKitGTK with software graphics, median / slowest in a hundred, one run, against 0.27.1 (two runs): standing 35/42 (35-38/43-48), running 40/61 (43-47/63-71), fighting 36/49 (41-50/59-79), among creatures 42/70 ms (47-61/72-151). The look itself is not meant to make the game faster.
