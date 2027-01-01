@@ -14,7 +14,7 @@ export function Admin({ game, hud }: { game: Game; hud: Hud }) {
   const [part, setPart] = useState<typeof PARTS[number][0]>('hero'), [said, setSaid] = useState(''), { b } = hud;
   const [base, setBase] = useState(0), [rarity, setRarity] = useState(4), [lv, setLv] = useState(b.lv), [find, setFind] = useState(''), [coat, setCoat] = useState(0);
   const go = (e: Edit, ok = '') => { game.command({ c: 'admin', ...e }); setSaid(ok); };
-  const nodes = part !== 'tree' || b.k < 0 ? [] : find.trim().length > 1 ? [...findNodes(find)] : b.n.length ? [...new Set(b.n)] : TREE.filter(n => n.kind === 'key').map(n => n.id);
+  const nodes = part !== 'tree' || b.k < 0 ? [] : find.trim().length > 1 ? [...findNodes(find)] : b.n.length ? [...new Set(b.n)] : TREE.filter(n => n.kind === 'key' || n.kind === 'feat').map(n => n.id);
   return <div className="admin"><header><p role="status">{said || (hud.practice || hud.trial ? ADMIN.fleeting : ADMIN.kept)}</p><button disabled={!hud.undo} onClick={() => go({ do: 'undo' }, 'Last change taken back.')}>Undo{hud.undo > 0 && ` (${hud.undo})`}</button></header>
     <div className="tabs" role="tablist" aria-label="What to edit">{PARTS.map(([k, t]) => <button key={k} role="tab" aria-selected={part === k} onClick={() => { setPart(k); setSaid(''); }}>{t}</button>)}</div>
     {part === 'hero' && <div className="cols"><section>{(['move', 'combo'] as const).map(of => <div key={of}><h2>{ART.title[of]}</h2><div className="chips">{(of === 'move' ? MOVES : COMBOS).map((c, i) => <button key={c.name} aria-pressed={(of === 'move' ? b.k : b.c) === i} onClick={() => go({ do: of, n: i }, `${c.name} in use.`)}>{c.name}</button>)}</div></div>)}<p className="fine">{ADMIN.arts}</p></section>

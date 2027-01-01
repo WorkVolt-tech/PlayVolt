@@ -5,10 +5,14 @@ import { CLAD, CLAD_BOSS, DAZE, FLINCH, isBoss, ORB, STEADY, TRAIL, committed, d
 import { COUNTER, FIELD, AFTER, AID, BACK, BASH, BTN, DT, HZ, PARRY, RELAY, SLIDE, WAKE, become, echoes, invulnerable, knows, moveOf, moveTo, place, rankOf, stepPlayer, stir, weaponOf, type Input, type Player } from './player.ts';
 import { UNDO_MOST, edit, keep, type AdminChange, type Edit, type Kept } from './admin.ts'; import { MASTERY, addEcho, addMastery, addXp, awake, PER_MINUTE, practice, born, dress, equip, grow, growth, killXp, practiceBuild, prune, pruneCost, resetCost, rank, fedOf, setSlot, statsOf, spend, strip, uproot, wear, xpFrom, type Build, useCombo, useMove } from './progress.ts';
 import { BLOOM, CAST, HEAT, HIDE, HOLD, KINDS, SKILLS, SPRING, WARD_TIME, affinity, bloom, briar, cinder, natural, ring, shard, tow, ward, wisp, wisps } from './skills.ts';
-import { BLEED, LANTERN, ULT, WEAPONS, WEIGHTS, weaponAt, weightOf, type Charged, type Move, type Weapon } from './weapons.ts'; import { everyArt, fightOf, type Rule } from './tree.ts';
+import { BLEED, LANTERN, ULT, WEAPONS, WEIGHTS, weaponAt, weightOf, type Charged, type Move, type Weapon } from './weapons.ts'; import { FEATS, everyArt, fightOf, type Feat, type Rule } from './tree.ts';
 import { COMBOS, STYLES, STARTERS, ownerOf } from './styles.ts'; import { ARMOUR, BAG, BETTER, CHARM0, CHEST, DRILL, DROP, FORGE, GEM0, GEMS, MOST, SADDLE, STUFF, affords, baseOfWeapon, canForge, find, forge, improveCost, make, pay, renewCost, reroll, rerollCost, salvaged, socketsMost, stuffFrom, type Cost, type Item } from './items.ts'; import { newBeast, stepBeast, type Beast, type Pack } from './beasts.ts'; import { CHARMS, COATS, FALL, FLEE, KEEP, KNEEL, STABLE, TAME_RANGE, charmUsed, isKin, isRare, learned, newPet, petAtk, petBond, petDef, petHp, petName, raise, tameChance, type Pet } from './kin.ts'; import { BOAR, HERD, MOUNTS, SADDLE_COST, charmOn, luckOf, newSteed } from './mounts.ts'; import { GRID, bolt, herdAt, newWild, stepWild, type Spot, type Wild } from './herds.ts'; import { CHUNK, inTown, waystoneAt, type World } from './world.ts'; import { FOLK, TALK, folkAt, waresOf } from './folk.ts'; import { DAY, START_CLOCK, dayAt, hourAt } from './time.ts'; import { schooled, lessons, begin, boardNear, bought, canTake, counted, dropped, echoNear, liveOf, offered, isNight, onward, soldOut, stepOf, worthOf } from './story.ts'; import { FOES, JOBS, QUESTS, needOf, questOf, type Deed, type Gain, type Step } from './quests.ts';
-export type EvKind = /** Somebody taught us a move. */ 'lesson' | /** Underground. */ 'locked' | 'below' | 'lever' | 'lamp' | 'coffer' | 'open' | 'quench' | 'reheat' | 'mark' | 'spill' | 'spit' | 'climbs' | 'hit' | 'hurt' | 'block' | 'parry' | 'break' | /** A force field held, ran out of mana; a counter shot, at what it hit. */ 'field' | 'drained' | 'counter' | 'kill' | 'mastery' | 'level' | 'echo' | 'awake' | 'down' | 'up' | 'found' | 'way' | 'alert' | 'daze' | 'freeze' | 'crash' | 'land' | 'pop' | 'cast' | 'blast' | 'heal' | 'ward' | 'spring' | 'loot' | 'stuff' | 'full' | 'made' | 'kneel' | 'tamed' | 'shy' | 'felled' | 'lost' | 'grown' | 'steed' | 'startle' | 'shove' | 'begun' | /** The story gave a tree point. */ 'point' | 'step' | 'quest' | 'aided' | 'rises' | 'calls' | 'elder';
+export type EvKind = /** Somebody taught us a move. */ 'lesson' | /** Underground. */ 'locked' | 'below' | 'lever' | 'lamp' | 'coffer' | 'open' | 'quench' | 'reheat' | 'mark' | 'spill' | 'spit' | 'climbs' | 'hit' | 'hurt' | 'block' | 'parry' | 'break' | /** A force field held, ran out of mana; a counter shot, at what it hit. */ 'field' | 'drained' | 'counter' | 'kill' | 'mastery' | 'level' | 'echo' | 'awake' | 'down' | 'up' | 'found' | 'way' | 'alert' | 'daze' | 'freeze' | 'crash' | 'land' | 'pop' | 'cast' | 'blast' | 'heal' | 'ward' | 'spring' | /** A power from the end of a path answered: n is its place in FEATS. */ 'feat' | 'loot' | 'stuff' | 'full' | 'made' | 'kneel' | 'tamed' | 'shy' | 'felled' | 'lost' | 'grown' | 'steed' | 'startle' | 'shove' | 'begun' | /** The story gave a tree point. */ 'point' | 'step' | 'quest' | 'aided' | 'rises' | 'calls' | 'elder';
 /** n is an amount or an index, by the player who caused it, r a radius, el an element, weak: 1 when a creature minds that more, -1 when it minds it less, -2 when it does not mind at all. */
+/** In ticks: what was cast last, how far Loud Heart has built, when each power can answer again, and until when it lasts. */
+interface Feats { spell: number; el: number; heat: number; beat: number; drink: number; ready: number[]; until: number[]; grove: { x: number; y: number } }
+/** How the powers at the end of the paths work. In ticks, as shares, and in the order of FEATS. */
+export const FEAT = { wait: [360, 5400, 600, 180, 900, 300], last: [0, 360, 180, 0, 540, 0], grove: { r: 3.4, heal: 0.01, every: 30, more: 0.15 }, dawn: { r: 3.2, power: 2.5, heal: 0.08 }, hunt: 3, fury: 0.5 } as const;
 export interface Ev { k: EvKind; x: number; y: number; n: number; by: number; crit?: boolean; r?: number; el?: number; weak?: 1 | -1 | -2 }
 /** A thrown orb. own is the player who sent it back, or -1. */
 export interface Orb { id: number; x: number; y: number; vx: number; vy: number; t: number; atk: number; from: string; own: number }
@@ -62,6 +66,7 @@ export class Sim implements Mind, Pack {
   /** Practice: every creature has this level, and nothing is earned. */ practice = 0;
   /** Kindred on their knees, companions by whose they are, and which creatures are kindred at present. */ kneeling = new Map<string, Kneel>(); beasts = new Map<number, Beast>(); era = 0; /** Wild animals, where their herds belong, and those that are gone for a while. */ wilds = new Map<string, Wild>(); private herds = new Map<string, Spot[]>(); private away = new Map<string, number>(); private struckBy = new Map<number, [id: string, tick: number]>();
   private struck = new Map<number, Set<string>>(); private roll = 0; private harms: Harm[] = []; private taken = new Map<string, number>(); private judged = new Map<number, number>(); private turns = new Map<number, number>(); private nextOrb = 0; private later: { at: number; f: () => void }[] = []; private shots = new Map<number, number>(); /** Images left by back steps, by whose they are. */ private images = new Map<number, Bolt>(); /** What a spell gains from Rising Verse, and an attack from Held Breath. */ private verse = new Map<number, number>(); private breath = new Map<number, number>(); /** When Patter last grew: a handful of cards counts once. */ private beat = new Map<number, number>();
+  /** What the paths of the tree remember about each player. */ private feats = new Map<number, Feats>();
   readonly works: Works;
   constructor(world: World) { this.world = world; this.works = new Works(this); }
   random() { return hash(this.world.seed, this.tick, ++this.roll & 1023, 77); }
@@ -79,6 +84,22 @@ export class Sim implements Mind, Pack {
     if (i.btn & ~prev & BTN.use) this.use(p); if (i.btn & BTN.use && p.act === 'idle') this.help(p);
     if (p.act === 'cast' && p.t === CAST.at) this.cast(p); this.strike(p);
   }
+  // ---- the powers at the end of the paths
+  private feat(p: Player): Feats { let f = this.feats.get(p.id); if (!f) this.feats.set(p.id, f = { spell: -1, el: -1, heat: 0, beat: -999, drink: -99, ready: FEATS.map(() => 0), until: FEATS.map(() => 0), grove: { x: 0, y: 0 } }); return f; }
+  /** Does this power last right now? */
+  private lasts(p: Player, k: Feat) { const f = this.feats.get(p.id); return f !== undefined && this.tick < f.until[FEATS.indexOf(k)]; }
+  /** Calls a power, if this player has it and it is ready again. */
+  private call(p: Player, k: Feat) { if (!statsOf(p.b).rules.has(k)) return false; const f = this.feat(p), i = FEATS.indexOf(k); if (this.tick < f.ready[i]) return false; f.ready[i] = this.tick + FEAT.wait[i]; f.until[i] = this.tick + FEAT.last[i]; this.say('feat', p, i, p.id); /* While it lasts, everybody can see that it does. */ if (k === 'undying' || k === 'unseen') for (let t = 30; t < FEAT.last[i]; t += 30) this.after(t, () => { if (this.lasts(p, k)) this.say('feat', p, i, p.id, { r: 1 }); }); return true; }
+  hidden(p: Player) { return this.lasts(p, 'unseen'); }
+  /** Creatures lose someone they were after. Elders and the Quenchmother are not fooled. */
+  private vanish(p: Player) { for (const e of this.enemies.values()) if (e.foe === p.id && e.foe0 < 0 && !committed(e) && e.mood !== 'stun') { e.foe = -1; setMood(e, 'idle'); } }
+  private grow(p: Player) {
+    const at = { x: p.x, y: p.y }, { r, every, heal } = FEAT.grove, n = FEAT.last[4] / every; this.feat(p).grove = at;
+    for (let k = 0; k < n; k++) this.after(1 + k * every, () => { if (k % 6 === 0) this.say('blast', at, -1, p.id, { r }); for (const q of this.players.values()) if (q.act !== 'down' && Math.hypot(q.x - at.x, q.y - at.y) < r) this.heal(q, q.maxHp * heal, true); for (const e of this.near(p, at, r)) e.slow = Math.max(e.slow, every + 5); });
+  }
+  private dawn(p: Player) { if (!this.call(p, 'dawn')) return; const { r, power, heal } = FEAT.dawn; this.after(1, () => { if (p.act === 'down') return; this.blast(p, p, r, power, { el: -1, knock: 12, poise: 4, extra: true }, 'shock'); for (const q of this.players.values()) if (Math.hypot(q.x - p.x, q.y - p.y) < 6) this.heal(q, q.maxHp * heal, true); }); }
+  /** The companion leaps at what we have just hit. */
+  private pounce(p: Player, e: Enemy) { const b = this.beasts.get(p.id); if (!b || b.mood === 'down' || !this.pet(p) || Math.hypot(b.x - p.x, b.y - p.y) > 12 || !this.call(p, 'onehunt')) return; this.after(8, () => { const q = this.pet(p); if (!q || !this.enemies.has(e.id) || b.mood === 'down') return; const at = { x: e.x - p.fx * 0.8, y: e.y - p.fy * 0.8 }; if (this.world.open(at.x, at.y, 0.28, this.world.level(e.x, e.y))) { this.say('blast', b, -2, p.id, { r: 0.5 }); b.x = at.x; b.y = at.y; } this.say('blast', e, BLASTS.indexOf('cut'), p.id, { r: 1 }); this.bite(b, q, p, e, FEAT.hunt); }); }
   // ---- the defensive moves
   private image(p: Player, x: number, y: number) { const id = this.nextOrb++, b: Bolt = { id, kind: 'image', own: p.id, x, y, vx: p.fx, vy: p.fy, life: 96, r: 0, power: 0, pierce: 0, done: new Set(), how: { el: p.id } }; this.bolts.set(id, b); this.images.set(p.id, b); }
   where(p: Player, e: Enemy) { const pet = e.lure ? this.beasts.get(p.id) : undefined; if (pet && pet.mood !== 'down' && Math.hypot(pet.x - e.x, pet.y - e.y) < 9) return pet; const b = this.images.get(p.id); return b && Math.hypot(b.x - e.x, b.y - e.y) < 9 ? b : p; }
@@ -207,6 +228,7 @@ export class Sim implements Mind, Pack {
       // Stoking: four blows of heat, and the next big one lets it out.
       if (big && p.b.c === 1 && p.flow >= COMBOS[1].flow[0]) { const deep = st.rules.has('deep'); p.flow = p.flowT = 0; if (wp.shot) this.breath.set(p.id, deep ? 0.6 : 0.4); else this.after(3, () => this.blast(p, { x: p.x + p.fx * 1.3, y: p.y + p.fy * 1.3 }, deep ? 3 : 2, deep ? 2.1 : 1.4, { weapon, el: 1, burn: this.fire(p), knock: 6, poise: 3, extra: true }, 'burst')); if (wp.shot) how.burn = this.fire(p); }
     }
+    if (first && big && st.rules.has('refrain')) { const f = this.feat(p), i = f.spell; if (i >= 0 && p.b.t[i] && this.call(p, 'refrain')) this.after(4, () => { if (p.act === 'down') return; this.verse.set(p.id, 0); this.say('cast', p, i, p.id, { el: SKILLS[i].el }); this.work(p, SKILLS[i].id, p.b.t[i], SKILLS[i].el); }); }
     how.more = this.breath.get(p.id) ?? 0;
     if (wp.shot) { this.shoot(p, wp, s, how, spin, t - s.a); return; }
     if (spin && first) {
@@ -305,7 +327,7 @@ export class Sim implements Mind, Pack {
   }
   // ---- magic
   private cast(p: Player) {
-    const i = p.spell, s = SKILLS[i], twice = echoes(p); p.casts++; p.calm = Math.max(p.calm, 0); this.say('cast', p, i, p.id, { el: s.el }); this.verse.set(p.id, p.b.c === 3 ? 0.08 * p.flow : 0); if (p.b.c === 3) p.flow = p.flowT = 0; this.work(p, s.id, p.b.t[i], s.el); if (twice) this.after(16, () => { if (p.act !== 'down') { this.say('cast', p, i, p.id, { el: s.el }); this.work(p, s.id, p.b.t[i], s.el); } });
+    const i = p.spell, s = SKILLS[i], twice = echoes(p); p.casts++; p.calm = Math.max(p.calm, 0); this.say('cast', p, i, p.id, { el: s.el }); const st = statsOf(p.b), f = this.feat(p), turned = st.rules.has('weather') && f.el >= 0 && f.el !== s.el; f.spell = i; f.el = s.el; this.verse.set(p.id, (p.b.c === 3 ? 0.08 * p.flow : 0) + (turned ? 0.2 : 0)); if (p.b.c === 3) p.flow = p.flowT = 0; if (st.rules.has('sap')) this.heal(p, p.maxHp * 0.03); if (this.call(p, 'grove')) this.grow(p); this.work(p, s.id, p.b.t[i], s.el); if (twice) this.after(16, () => { if (p.act !== 'down') { this.say('cast', p, i, p.id, { el: s.el }); this.work(p, s.id, p.b.t[i], s.el); } });
   }
   private work(p: Player, id: string, r: number, el: number) {
     const fx = p.fx, fy = p.fy, x = p.x, y = p.y, a = Math.atan2(fy, fx), /* what other nodes add */ k0 = fedOf(p.b, id), verse = this.verse.get(p.id) ?? 0;
@@ -336,20 +358,25 @@ export class Sim implements Mind, Pack {
     // A link in the tree: a finishing blow with another weapon has prepared this one.
     const tie = wp && !how.extra && p.relay >= 0 ? st.links.find(l => l.from === p.relay && l.to === fightOf(w)) : undefined; if (tie) { p.relay = -1; p.relayT = 0; }
     let k = power * p.atk * bond * (1 + (how.more ?? 0)) * (tie?.gift === 'hard' ? 1.5 : 1) * (el < 0 ? 1 : wp ? 1 + (st.el[el] - 1) / 2 : st.el[el]) * (dazed ? 1.5 * (rule('open') ? 1.2 : 1) : 1); if (e.root) k *= 1 + 0.1 * rank(p.b, 'growth') * fedOf(p.b, 'growth'); if (e.slow || e.ice) k *= 1 + 0.08 * rank(p.b, 'brittle') * fedOf(p.b, 'brittle');
+    const f = this.feat(p); if (this.lasts(p, 'grove') && Math.hypot(e.x - f.grove.x, e.y - f.grove.y) < FEAT.grove.r + 0.3) k *= 1 + FEAT.grove.more;
     if (w < 0) k *= st.spell * (1 + (this.verse.get(p.id) ?? 0)) * (knows(p, 'staff', 20) ? 1.15 : 1);
     else {
       let more = st.dmg[w] + (p.heat ? HEAT.dmg : 0) + (p.lift ? 0.15 : 0); if (p.fresh) { more += 0.4; p.fresh = 0; } if (p.primed && WEAPONS[w].way === 'shot' && !how.extra) { k *= 2; p.primed = 0; } if (rule('kindled') && e.burn) more += 0.15; if (p.after) more += st.after[w]; if (e.mark && id !== 'lantern') more += 0.12;
       if (flows === 0 || flows === 2) more += 0.08 * p.flow; if (flows === 4) more += 0.04 * p.flow + ((knock < 0 ? -1 : 1) * (dx * e.dx + dy * e.dy) > 0.35 ? 0.2 : 0);
       if (rule('red') && p.hp < p.maxHp / 2) more += 0.25; if (rule('prey') && e.prey && e.prey[0] === p.id && this.tick - e.prey[1] < 180) more += 0.15;
+      if (rule('opening') && life === 1) more += 0.5; if (rule('finish') && life < 0.3) more += 0.25; if (rule('shine') && p.ward > 0) more += 0.2; if (this.lasts(p, 'undying')) more += FEAT.fury;
+      if (rule('frenzy')) { if (this.tick - f.beat > 180) f.heat = 0; more += 0.03 * f.heat; if (this.tick - f.beat > 4) { f.heat = Math.min(8, f.heat + 1); f.beat = this.tick; } }
       if (rule('hex') && (e.burn || e.cut || e.slow || e.root || e.ice)) more += 0.18;
       if (id === 'greatsword' && p.b.m[w] >= 20 && life > 0.7) more += 0.25; if (id === 'revolver' && rule('lastword') && life < 0.35) more += 0.3; if (id === 'crossbow' && rule('heavydraw') && dazed) more += 0.2;
       k *= more * (rule('avalanche') ? how.big ? 1.4 : 0.85 : 1) * (how.far && gap > 5 ? how.far : 1) * (how.fell && life < 0.5 ? 2 : 1);
     }
-    const answer = id === 'sword' && p.answer > 0; if (answer) p.answer = 0; const crit = !(w >= 0 && rule('sure')) && (how.crit || answer || tie?.gift === 'sure' || (w >= 0 && e.ice > 0 && rule('snap')) || this.random() < (w >= 0 ? st.crit[w] + (flows === 4 && rule('deep') && p.flow >= COMBOS[4].flow[0] ? 0.12 : 0) : 0.05)); if (!crit && rule('gambler')) k *= 0.75;
+    const shade = w >= 0 && !how.extra && this.lasts(p, 'unseen'); if (shade) { k *= 2; f.until[FEATS.indexOf('unseen')] = 0; }
+    const answer = id === 'sword' && p.answer > 0; if (answer) p.answer = 0; const crit = !(w >= 0 && rule('sure')) && (how.crit || shade || answer || tie?.gift === 'sure' || (w >= 0 && e.ice > 0 && rule('snap')) || this.random() < (w >= 0 ? st.crit[w] + (flows === 4 && rule('deep') && p.flow >= COMBOS[4].flow[0] ? 0.12 : 0) : 0.05)); if (!crit && rule('gambler')) k *= 0.75;
     const n = damage(k * (crit ? w >= 0 ? st.critMul[w] : 1.5 : 1), e.def, this.random());
     p.calm = 0; this.struckBy.set(p.id, [e.id, this.tick]); e.hit = 8; e.last = this.tick; e.poise -= (how.poise ?? 1) * st.poise * (id === 'crossbow' && rule('heavydraw') ? 1.4 : 1); e.hp -= n; this.say('hit', e, n, p.id, { ...(crit || dazed ? { crit: true } : {}), ...(el >= 0 ? { el } : {}), ...(bond > 1 ? { weak: 1 } : bond < 1 ? { weak: -1 } : {}) });
     if (w >= 0) { p.mp = Math.min(p.maxMp, p.mp + MANA_PER_HIT + (id === 'wand' && rule('overflow') ? 2 : 0)); if (!this.practice) this.master(p, w, MASTERY.hit); if (crit && rule('hungry')) this.hasten(p, 24); if (crit && id === 'cards' && rule('marked')) p.mp = Math.min(p.maxMp, p.mp + 3); if (e.root && rule('green')) this.heal(p, p.maxHp * 0.01); 
       if (!how.extra) {
+        if (rule('quill')) this.hasten(p, 6); if (rule('reckless') && p.hp < p.maxHp / 2 && this.tick - f.drink > 4) { f.drink = this.tick; this.heal(p, p.maxHp * 0.02); } if (how.fin) this.pounce(p, e);
         if (flows === 1 || flows === 3 || (flows === 4 && this.tick - (this.beat.get(p.id) ?? -99) > 4)) { stir(p); this.beat.set(p.id, this.tick); } if (how.fin && st.links.some(l => l.from === fightOf(w))) { p.relay = fightOf(w); p.relayT = RELAY; }
         if (id === 'cards' && p.b.m[w] >= 20 && ++e.cards % 3 === 0) this.after(1, () => this.blast(p, e, 1.3, 0.4, { weapon: w, el, knock: 3, poise: 1, extra: true }, 'card'));
       } } if (how.leech) this.heal(p, n * how.leech);
@@ -370,6 +397,7 @@ export class Sim implements Mind, Pack {
     if (e.kin) this.kneeling.set(e.id, { id: e.id, kind: e.kind, nature: e.nature, lv: e.lv, x: e.x, y: e.y, dx: e.dx, dy: e.dy, t: 0, off: false });
     if (e.burn && rank(by.b, 'wildfire')) for (const o of this.near(by, e, 3, 2)) { this.ignite(o, by, e.burnDmg); this.say('blast', o, BLASTS.indexOf('fire'), by.id, { r: 0.8, el: 1 }); }
     if (w === weaponAt('scythe')) { if (by.b.m[w] >= 20) this.heal(by, by.maxHp * 0.04); if (statsOf(by.b).rules.has('glean')) by.mp = Math.min(by.maxMp, by.mp + 12); }
+    const tree = statsOf(by.b).rules; if (tree.has('gorge')) this.heal(by, by.maxHp * 0.05); if (tree.has('ledger')) { this.hasten(by, 120); by.sta = Math.min(100, by.sta + 20); } if (tree.has('feast')) { const q = this.pet(by); this.heal(by, by.maxHp * 0.03); if (q && !by.fall) by.vigor = Math.min(petHp(q), by.vigor + Math.ceil(petHp(q) * 0.15)); } if (this.call(by, 'unseen')) this.vanish(by);
     this.works.fallen(e); if (this.practice) return; if (e.foe0 >= 0) this.fell(e);
     for (const q of this.players.values()) if (Math.hypot(q.x - e.x, q.y - e.y) < SHARE) {     // nearby friends learn from it too
       if (q !== by || w >= 0) this.master(q, q === by ? w : q.b.w[q.arm], MASTERY.kill); this.learnFrom(q, xpFrom(e.lv, q.b.lv)); this.spoils(q, e); this.teach(q, e.lv); this.slain(q, e);
@@ -490,10 +518,10 @@ export class Sim implements Mind, Pack {
   private teach(p: Player, creature: number) { const q = this.pet(p); if (!q || p.fall) return; const n = raise(q, xpFrom(creature, q.lv), p.b.lv); if (n === q) return; p.pets = p.pets.map(o => o === q ? n : o); if (n.lv > q.lv) { p.vigor = Math.min(petHp(n), p.vigor + petHp(n) - petHp(q)); this.say('grown', this.beasts.get(p.id) ?? p, n.lv, p.id); } }
   prey(p: Player) { const s = this.struckBy.get(p.id); return s && this.tick - s[1] < 240 ? this.enemies.get(s[0]) ?? null : null; }
   /** A companion's hit. It has numbers of its own, and from its owner only what the tree says about companions. */
-  bite(b: Beast, q: Pet, p: Player, e: Enemy) {
+  bite(b: Beast, q: Pet, p: Player, e: Enemy, k = 1) {
     if (!this.enemies.has(e.id) || (e.mood === 'idle' && e.id !== b.foe)) return; const heavy = specOf(e).heavy, knows = (kind: number, n: number) => q.k === kind && learned(q, n), bond = petBond(q, affinity(q.k, e.nature), e.nature); b.calm = p.calm = 0;
     if (!bond) { this.say('hit', e, 0, -1, { el: q.k, weak: -2 }); return; }
-    e.prey = [p.id, this.tick]; const n = damage(petAtk(q) * statsOf(p.b).pet * bond * (e.mood === 'stun' ? 1.3 : 1), e.def, this.random()); e.hp -= n; e.hit = 8; e.last = this.tick; this.say('hit', e, n, -1, { el: q.k, ...(bond > 1 ? { weak: 1 } : bond < 1 ? { weak: -1 } : {}) });
+    e.prey = [p.id, this.tick]; const st = statsOf(p.b), n = damage(petAtk(q) * k * st.pet * (st.rules.has('corner') && this.prey(p) === e ? 1.3 : 1) * bond * (e.mood === 'stun' ? 1.3 : 1), e.def, this.random()); e.hp -= n; e.hit = 8; e.last = this.tick; this.say('hit', e, n, -1, { el: q.k, ...(bond > 1 ? { weak: 1 } : bond < 1 ? { weak: -1 } : {}) });
     if (knows(3, 1)) this.heal(p, p.maxHp * 0.01, true); if (knows(3, 3)) p.mp = Math.min(p.maxMp, p.mp + 4); if (e.hp <= 0) { this.defeat(e, p, -1); return; }
     if (this.random() < (knows(1, 2) ? 0.65 : 0.3)) e.lure = 150; e.poise -= knows(1, 3) ? 3 : 1;
     if (knows(0, 2)) e.root = Math.max(e.root, heavy ? 30 : 50); if (knows(1, 1)) this.ignite(e, p, petAtk(q) * 0.16); if (knows(2, 1)) e.slow = Math.max(e.slow, 90); if (knows(2, 3) && ++e.chill >= 3 && e.mood !== 'stun') this.freeze(e, p.id);
@@ -594,7 +622,7 @@ export class Sim implements Mind, Pack {
     const stop = (k: number) => { if (h.orb >= 0) { if (o) this.pop(o); } else if (e && e.mood !== 'stun') { this.forget(e.id); recover(this, e); e.kx = ax * k; e.ky = ay * k; } };
     const st = statsOf(p.b), rule = (r: Rule) => st.rules.has(r), busy = p.act === 'swing' || p.act === 'charge' || p.act === 'spin', way = weaponOf(p).way, weapon = p.b.w[p.arm]; let field = false;
     if (p.act === 'block' && (way === 'magic' || ax * p.fx + ay * p.fy > (p.b.k === 5 ? -0.8 : -0.1))) {
-      if (rule('guard')) p.answer = 90; if (p.b.k === 5) p.after = AFTER; if (p.b.c === 5) { stir(p); if (rule('deep')) this.heal(p, p.maxHp * 0.03); }
+      if (rule('vesper')) this.hasten(p, 30); this.dawn(p); if (rule('guard')) p.answer = 90; if (p.b.k === 5) p.after = AFTER; if (p.b.c === 5) { stir(p); if (rule('deep')) this.heal(p, p.maxHp * 0.03); }
       if (p.t <= PARRY + (rule('unbroken') ? 3 : 0) + (p.b.k === 1 ? 4 : 0)) {
         this.say('parry', p, 0, p.id); if (p.b.k === 1) this.did(p, 'move'); if (rule('cold') && p.ward < p.maxHp * 0.12) { p.ward = Math.round(p.maxHp * 0.12); p.wardT = WARD_TIME; this.say('ward', p, 1, p.id); }
         if (h.orb >= 0) { if (o) { this.harms = this.harms.filter(q => q.orb !== o.id); Object.assign(o, { x: p.x + p.fx * 0.5, y: p.y + p.fy * 0.5, vx: p.fx * ORB.speed * 1.6, vy: p.fy * ORB.speed * 1.6, t: 0, own: p.id }); } if (way === 'shot' && e && e.foe0 < 0) { this.forget(e.id); daze(e, DAZE); this.say('daze', e, 0, p.id); } }
@@ -613,11 +641,13 @@ export class Sim implements Mind, Pack {
       if (way === 'strike' && p.sta > 0) { const n = Math.max(1, Math.round(p.maxHp * 0.03)); p.hp = Math.max(1, p.hp - n); this.say('block', p, n, p.id); return; }
       if (!field) this.say('break', p, 0, p.id);                                              // out of stamina or shots: the guard gives way
     } else if (!h.heavy) stop(0);                                                             // heavy rolls carry on through
-    let n = Math.max(1, Math.round(damage(h.atk, p.def, this.random()) * st.hurt * (busy && rule('stone') ? 0.85 : 1)));
+    let n = Math.max(1, Math.round(damage(h.atk, p.def, this.random()) * st.hurt * (busy && rule('stone') ? 0.85 : 1) * (rule('rally') && p.hp < p.maxHp * 0.3 ? 0.8 : 1) * (rule('beside') && this.beasts.has(p.id) && this.beasts.get(p.id)!.mood !== 'down' ? 0.9 : 1) * ([...this.players.values()].some(q => q.act !== 'down' && Math.hypot(q.x - p.x, q.y - p.y) < 6 && statsOf(q.b).rules.has('oath')) ? 0.92 : 1)));
     if (field) { const cost = FIELD.mana * n / p.maxHp * st.block, k = Math.min(1, p.mp / cost), had = p.mp >= 1; p.mp = Math.max(0, p.mp - cost); if (had && p.mp < 1) this.say('drained', p, 0, p.id); n = Math.max(1, Math.round(n * (FIELD.through * k + FIELD.bare * (1 - k)))); }
     else if (rule('keeper')) { const took = Math.min(Math.floor(p.mp), Math.round(n / 3)); p.mp -= took; n -= took; }
     if (p.ward > 0) { const took = Math.min(p.ward, n); p.ward -= took; n -= took; this.say('ward', p, p.ward > 0 ? 2 : 0, p.id); if (p.ward <= 0) { p.wardT = 0; this.winter(p); } if (n <= 0) { p.safe = 20; return; } }
     p.hp -= n; if (field) this.say('field', p, n, p.id); else { p.safe = 50; this.say('hurt', p, n, p.id); }
+    if (rule('thorn') && h.orb < 0 && e) this.after(1, () => this.wound(e, p, 0.6, ax, ay, { el: -1, knock: 2, poise: 1, extra: true }));
+    if (p.hp <= 0 && (this.lasts(p, 'undying') || this.call(p, 'undying'))) p.hp = 1;
     if (p.hp <= 0 && rank(p.b, 'spring') && !p.spring) { p.hp = Math.round(p.maxHp * 0.3); p.spring = SPRING; p.safe = 90; this.say('spring', p, 0, p.id); }
     if (p.hp > 0 && (field || rule('rooted') || (p.ride && !h.heavy) || (busy && knows(p, 'hammer', 20)))) return;
     p.act = 'hurt'; p.t = 0; p.ride = 0; p.queued = false; p.fx = ax; p.fy = ay;

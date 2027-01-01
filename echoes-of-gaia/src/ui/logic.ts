@@ -45,7 +45,7 @@ export const usable = (o: Offer) => o.state === 'taken' || o.state === 'free';
 /** Nodes that do something for one weapon: its own corner, links to its way of fighting, its elements, and what helps every weapon of its kind. */
 export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === fightOf(w) || n.link?.to === fightOf(w) || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
 /** Nodes whose name, words or weapon contain what was typed. */
-export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? '' : REGIONS[n.at].name, ...(n.skill !== undefined ? [ELEMENTS[n.el!].name + ' magic', SKILLS[n.skill].spell ? 'spell' : ''] : []), ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
+export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? n.el === undefined ? '' : ELEMENTS[n.el].name + ' magic' : REGIONS[n.at].name, ...(n.skill !== undefined ? [SKILLS[n.skill].spell ? 'spell' : ''] : []), ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
 /** The nearest node in a direction, for arrow keys and gamepads, or -1 at the edge. */
 export function nodeTowards(from: number, dx: number, dy: number): number {
   const a = TREE[from], l = Math.hypot(dx, dy) || 1; let best = -1, bs = Infinity; for (const n of TREE) { const x = n.x - a.x, y = n.y - a.y, d = Math.hypot(x, y); if (!d) continue; const dot = (x * dx + y * dy) / (d * l); if (dot < 0.5) continue; const s = d * (1 + (1 - dot) * 2.2) * (a.links.includes(n.id) ? 0.7 : 1); if (s < bs) { bs = s; best = n.id; } } return bs < 420 ? best : -1;
@@ -143,7 +143,7 @@ export const updateHold = (s: { fleeting: boolean; saved: boolean; under: boolea
 export const sameLook = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((n, i) => n === b[i]);
 
 /** Nodes with a name on the tree, and how far each reaches. */
-export const NODE_R = { gate: 27, step: 9, small: 13, notable: 22, key: 23, spell: 27 } as const; const NAMED = TREE.filter(n => n.kind === 'gate' || n.kind === 'spell' || n.kind === 'notable' || n.kind === 'key');
+export const NODE_R = { gate: 27, step: 9, small: 13, notable: 22, key: 23, spell: 27, feat: 33 } as const; const NAMED = TREE.filter(n => n.kind === 'gate' || n.kind === 'spell' || n.kind === 'notable' || n.kind === 'key' || n.kind === 'feat');
 /** Where a name stands, from the middle of its node. Magic has a ring of ranks around it. */
 export const nameAt = (n: TreeNode, over: boolean) => over ? -NODE_R[n.kind] - (n.skill !== undefined ? 12 : 7) : NODE_R[n.kind] + (n.skill !== undefined ? 20 : 15);
 type Box = [x0: number, y0: number, x1: number, y1: number]; const boxAt = (n: TreeNode, over: boolean): Box => { const w = n.name.length * 3.9 + 3, y = n.y + nameAt(n, over); return [n.x - w, y - 12, n.x + w, y + 4]; };

@@ -6,9 +6,9 @@ import { fight, type Kit } from '../tests/bots.ts'; import { delve } from '../te
 /** What a player with this idea would do: weapon, nodes wanted in order, magic in order, move, combo, a companion or not, and whether they fight with spells. */
 export interface Plan { name: string; w: WeaponId; want: string[]; magic: string[]; k?: number; c?: number; pet?: 0 | 1 | 2 | 3; cast?: boolean }
 export const PLANS: Plan[] = [
-  { name: 'Spellblade', w: 'sword', want: ['Blade and Breath', 'Kindled Blade', 'Thinking Blade', 'Rising Verse', 'Ready Guard'], magic: ['cinder', 'kindling', 'ring', 'wildfire', 'heat'], c: 3, cast: true },
+  { name: 'Spellblade', w: 'sword', want: ['Blade and Breath', 'Kindled Blade', 'Thinking Blade', 'Ink on Steel', 'Rising Verse', 'Ready Guard'], magic: ['cinder', 'kindling', 'ring', 'wildfire', 'heat'], c: 3, cast: true },
   { name: 'Berserker', w: 'axe', want: ['Red Weather', 'Red Grain', 'Stoking', 'Glass Edge', 'Open Season'], magic: ['kindling'], c: 1 },
-  { name: 'Paladin', w: 'bell', want: ['Cold Shell', 'Cold Snap', 'Iron Answer', 'Double Peal', 'Winter Stores', 'Wardkeeper'], magic: ['shard', 'mind', 'ward', 'brittle', 'winter'], k: 1, cast: true },
+  { name: 'Paladin', w: 'bell', want: ['Answering Shell', 'Cold Snap', 'Iron Answer', 'Double Peal', 'Winter Stores', 'Wardkeeper'], magic: ['shard', 'mind', 'ward', 'brittle', 'winter'], k: 1, cast: true },
   { name: 'Druid', w: 'whip', want: ['Green Blood', 'Still Water', 'Long Coils', 'Hearthblood'], magic: ['briar', 'roots', 'bloom', 'growth', 'spring'], cast: true },
   { name: 'Assassin', w: 'knives', want: ['Hexblade', 'Hungry Hands', 'Patter', 'Duskfang', 'Lucky Streak', "Gambler's Edge"], magic: ['wisp', 'dusk', 'tow', 'hunger', 'echo'], c: 4, cast: true },
   { name: 'Beast Hunter', w: 'bow', want: ['Same Prey', 'Known to Them', 'One of Us', 'Living Wood', 'First of the Pack'], magic: ['roots'], pet: 0 },

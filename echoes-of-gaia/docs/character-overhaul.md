@@ -263,3 +263,16 @@ Asked for by the owner after the 0.28.2 release.
 - **Keeping it in bounds.** What the tree adds to a weapon's damage counts half beyond +100% (`PLENTY`, `eased`). Creatures gained a little more health and bite with level (`seasoned`).
 - **Older heroes (save version 15).** Every magic rank and tree node is kept and the points respent along real paths; if a path costs more than the hero had, the difference is given. The last older save is kept aside as before.
 - **Balance** with bots: twelve builds at levels 10, 25 and 45 win every ordinary fight, as before. Elders: 382 of 384 won (381 before). Quenchmother: 36 of 36 (35 before), about a fifth quicker. Hex cards built for damage are the quickest of all, about a second a fight.
+
+## Twelve paths, part 1: even paths, and magic for everyone: built, 0.30.0
+
+The owner asked for twelve paths instead of six and approved the plan, with two corrections to 0.29.0: **every path has to be as easy to reach as any other**, and **magic belongs to no path**. In 0.29.0 four paths could be reached through an element and two could not.
+
+- **Magic in the middle.** The four elements lie in a circle around the start (`RIM` in `src/sim/tree.ts`), each in its own quarter, its first spell one step from the start. They lead nowhere else. No node of a path names an element or strengthens one alone; what helps spells helps all four alike. Keep it so for the paths still to come.
+- **Even paths.** Each has 23 nodes and 45 points in the same shape, its first step one step from the middle, and joins the branch on either side. A test compares them.
+- **Signature powers.** Each path ends in one (`FEATS`, kind `feat`), which needs 30 points in that path. A hero holds two at most, beside two keystones. They are The Sentence Finished, Not Yet, Nobody There, One Hunt, Where You Stand It Grows, and Answer in Light. The rules engine runs them (`feat` in `src/sim/sim.ts`, numbers in `FEAT`), so co-op gets them too.
+- **How far points go.** 105 at level 50: one path finished by about level 25, two at 50 with 15 left, never three.
+- **Nodes are saved by their place in the list.** New ones go at the end. This version moved the old paths and elements; `src/sim/past.ts` holds where each went and must not be changed. Save version 16, `PROTOCOL` 22. A node that lies off a hero's old way is bought back with its way, and the difference is given.
+- **Balance** with bots: twelve builds at levels 10, 25 and 45 win every ordinary fight. Elders 382 of 384, Quenchmother 36 of 36, both as in 0.29.0. Heroes who finish a path fight about as quickly as those who pick the strongest nodes from everywhere (2.1 to 5.4 seconds against 2.2 to 5.3 for three creatures). Glass Edge gives 35% damage instead of 30%, and 10% stronger critical hits, or it was no longer worth its points beside the new nodes.
+
+**Still to come**, each with its own preview: (2) Necromancer and Deadeye, (3) Wildskin, (4) Monk, Artificer and Chanter. Two paths then share each gap between branches, ten degrees either side of its middle; that was checked to fit.

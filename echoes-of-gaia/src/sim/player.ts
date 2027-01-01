@@ -183,7 +183,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
       if (p.t < c.b && (p.t >= c.a || c.speed < 5)) { const v = c.speed * (knows(p, 'spear', 15) ? 1.4 : 1); vx = p.fx * v; vy = p.fy * v; } if (p.t >= c.end) go('idle');
       break; }
     case 'cast':
-      if (p.t === CAST.at) { const i = p.spell; if (!canCast(p, i)) { go('idle'); break; } const c = costOf(p, i); if (st.rules.has('blood')) p.hp = Math.max(1, p.hp - Math.round(c * BLOOD * p.maxHp)); else p.mp -= c; p.last = SKILLS[i].el; p.cds = p.cds.map((n, k) => k === i ? Math.round(SKILLS[i].spell!.cd * st.cd) : n); if (rank(p.b, 'heat')) p.heat = HEAT.time; if (st.rules.has('breath')) p.lift = 240; }
+      if (p.t === CAST.at) { const i = p.spell; if (!canCast(p, i)) { go('idle'); break; } const c = costOf(p, i); if (st.rules.has('blood')) p.hp = Math.max(1, p.hp - Math.round(c * BLOOD * p.maxHp)); else p.mp -= c; p.last = SKILLS[i].el; p.cds = p.cds.map((n, k) => k === i ? Math.round(SKILLS[i].spell!.cd * st.cd) : n); if (rank(p.b, 'heat')) p.heat = HEAT.time; if (st.rules.has('breath')) p.lift = 240; if (st.rules.has('gust')) p.sta = Math.min(100, p.sta + 15); }
       if (p.t >= CAST.end) go('idle');
       break;
     case 'block':

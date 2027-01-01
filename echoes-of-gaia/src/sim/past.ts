@@ -1,0 +1,4 @@
+// Where the nodes of an earlier tree lie now. A hero is saved with the places of their nodes in the list, so a list that changed needs this once.
+/** Versions 14 and 15: the first 200 nodes, the middle and the six branches, are where they were. These are the ones after them, in their old order. */
+const MOVED: readonly number[] = [201, 200, 202, 351, 352, 353, 205, 206, 207, 204, 219, 224, 223, 225, 228, 229, 230, 231, 232, 233, 227, 247, 246, 248, 367, 368, 369, 251, 252, 253, 250, 270, 269, 271, 274, 275, 276, 277, 278, 279, 273, 293, 292, 294, 343, 344, 345, 300, 301, 302, 296, 316, 315, 317, 320, 321, 322, 359, 360, 361, 319, 346, 347, 348, 349, 350, 362, 363, 364, 365, 366, 338, 339, 340, 341, 342, 354, 355, 356, 357, 358], KEPT = 200;
+export const placeNow = (id: unknown): unknown => typeof id !== 'number' || id < KEPT ? id : MOVED[id - KEPT];

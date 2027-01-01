@@ -1,9 +1,9 @@
 // What a journey stores, and how untrusted or older data becomes a valid save.
 import { LANDMARKS, WORLD_HALF, WORLD_SEED } from './atlas.ts';
-import { readBuild, statsOf, type Build } from './progress.ts';
+import { placeNow } from './past.ts'; import { readBuild, statsOf, type Build } from './progress.ts';
 import { MOVE, become, newPlayer, place, type Player } from './player.ts';
 import type { World } from './world.ts'; import { COFFERS, leaveTo, under } from './ringworks.ts'; import { lessons, readStory, taught, type Story } from './story.ts'; import { HERD, readSteed, type Steed } from './mounts.ts'; import { FALL, KEEP, petHp, readPet, type Pet } from './kin.ts'; import { BAG, CHARM0, CHEST, readItem, readStuff, type Item } from './items.ts';
-export const SAVE_VERSION = 15;
+export const SAVE_VERSION = 16;
 export interface Save { v: number; seed: number; x: number; y: number; hp: number; found: number; ways: number; home: number; b: Build; arm: 0 | 1 | 2; clock: number; /** Carried, in the town chest, materials, and the number the next item gets. */ bag: Item[]; box: Item[]; mats: number[]; nid: number; /** Companions, which one is at our side, its health and how long a fallen one has left. */ pets: Pet[]; side: number; vigor: number; fall: number; /** Tame animals, and the one we ride. */ steeds: Steed[]; mount: number; story: Story; /** Chests opened in the dungeons. */ coffers: number; /** Version this hero came over from, until the player has read what became of them. */ past: number }
 const ALL = (1 << LANDMARKS.length) - 1, WAYS = LANDMARKS.reduce((m, l, i) => l.way ? m | 1 << i : m, 0);
 const num = (v: unknown, lo: number, hi: number, or: number) => typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;
@@ -24,9 +24,10 @@ export function readSave(raw: unknown): Save | null {
   // class instead of a look: readBuild finds the closest one there is now, and offers the mirror once. Version 11 had classes for good:
   // that hero knows the class as a style from the start, keeps every tree point where it was, and its plain weapons become real ones. Version 12 had six trees: every tree point comes back, to be spent in the one there is now. Version 13 had styles, each a move, a combo and a gift in one:
   // that hero keeps all three of the one in use without a point, and gets the tree points back. Version 14 had magic apart from the tree, with points of its own:
-  // that hero keeps every node and every rank of magic where they were.
+  // that hero keeps every node and every rank of magic where they were. Version 15 had magic between the branches, and paths that hung on them:
+  // that hero keeps every node, wherever it lies now.
   const story = readStory(s.story), was = s.b && typeof s.b === 'object' ? s.b as Record<string, unknown> : {};
-  let b = readBuild(s.v === 1 ? { m: [s.mastery], mx: [s.mxp] } : s.v < 14 ? { ...was, ...(s.v < 4 ? { k: -1 } : {}), n: [], r: 0, magic: was.t, p: lessons(story), j: taught(story) } : { ...was, magic: s.v < 15 ? was.t : undefined, p: lessons(story), j: taught(story) }), full = statsOf(b).hp;
+  let b = readBuild(s.v === 1 ? { m: [s.mastery], mx: [s.mxp] } : s.v < 14 ? { ...was, ...(s.v < 4 ? { k: -1 } : {}), n: [], r: 0, magic: was.t, p: lessons(story), j: taught(story) } : { ...was, ...(s.v < 16 && Array.isArray(was.n) ? { n: was.n.map(placeNow) } : {}), moved: s.v < 16, magic: s.v < 15 ? was.t : undefined, p: lessons(story), j: taught(story) }), full = statsOf(b).hp;
   const ways = (num(s.ways, 0, ALL, 1) | 1) & WAYS, home = Math.floor(num(s.home, 0, LANDMARKS.length - 1, 0)), list = (v: unknown, most: number) => (Array.isArray(v) ? v : []).slice(0, most).map(readItem).filter((q): q is Item => q !== null);
   // Every item needs a number of its own, and the next one has to be higher than all of them.
   const seen = new Set<number>(); let nid = Math.floor(num(s.nid, 1, 1e9, 1)), bag = list(s.bag, BAG), box = list(s.box, CHEST); for (const q of [...b.g, ...bag, ...box]) if (q) nid = Math.max(nid, q.i + 1);

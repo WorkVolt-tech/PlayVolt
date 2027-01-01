@@ -85,7 +85,7 @@ export function daze(e: Enemy, ticks = DAZE) { setMood(e, 'stun', ticks); e.pois
 export interface Mind {
   world: World; tick: number; players: Map<number, Player>; enemies: Map<string, Enemy>;
   random(): number; safe(p: Player): boolean; /** Where a creature believes this player is: the image left by a back step can fool it. */ where(p: Player, e: Enemy): { x: number; y: number }; /** Asks for a turn to attack. */ turn(e: Enemy): boolean;
-  harm(e: Enemy, r: number): void; orb(e: Enemy): void; /** Hot iron meets cold water. */ quench(e: Enemy): void; tell(k: 'alert' | 'crash' | 'land', e: Enemy): void;
+  /** Cannot be seen by ordinary creatures now. */ hidden(p: Player): boolean; harm(e: Enemy, r: number): void; orb(e: Enemy): void; /** Hot iron meets cold water. */ quench(e: Enemy): void; tell(k: 'alert' | 'crash' | 'land', e: Enemy): void;
 }
 const aim = (e: Enemy, x: number, y: number) => { const l = Math.hypot(x, y); if (l > 1e-6) { e.dx = x / l; e.dy = y / l; } };
 /** Moves straight ahead, or not at all. Attacks use this, so a warning always matches the attack. */
@@ -104,7 +104,7 @@ function seek(e: Enemy) { e.side = -e.side; e.detour = 35 * Math.min(4, ++e.trie
 function giveUp(m: Mind, e: Enemy) { e.bored = m.tick + 20 * HZ; e.stuck = e.tries = e.detour = 0; e.home = true; e.foe = -1; setMood(e, 'idle'); }
 /** Keeps the current target unless it is gone, or someone else is much closer. */
 function look(m: Mind, e: Enemy) {
-  const lvl = m.world.level(e.x, e.y), can = (p: Player) => p.act !== 'down' && (!isBoss(e) || inDen(p.x, p.y)) && !m.safe(p) && Math.abs(m.world.level(p.x, p.y) - lvl) <= 3; let best: Player | null = null, bd = SIGHT;
+  const lvl = m.world.level(e.x, e.y), can = (p: Player) => p.act !== 'down' && (e.foe0 >= 0 || !m.hidden(p)) && (!isBoss(e) || inDen(p.x, p.y)) && !m.safe(p) && Math.abs(m.world.level(p.x, p.y) - lvl) <= 3; let best: Player | null = null, bd = SIGHT;
   for (const p of m.players.values()) { const d = Math.hypot(p.x - e.x, p.y - e.y); if (d < bd && can(p)) { bd = d; best = p; } }
   const now = m.players.get(e.foe), nd = now && can(now) ? Math.hypot(now.x - e.x, now.y - e.y) : Infinity;
   if (nd > LOSE) e.foe = -1; if (best && (e.foe < 0 || bd < nd * 0.55)) e.foe = best.id;
