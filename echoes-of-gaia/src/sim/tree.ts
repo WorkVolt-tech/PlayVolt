@@ -1,5 +1,6 @@
 // The passive tree: one web for everybody. In the middle stands the adventurer, with the magic of all four elements around them, inside a circle that
-// belongs to nobody. From its rim six branches lead outwards, and between them the paths, every one of them as near as any other. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
+// belongs to nobody. From its rim the classes lead out on one side and the attributes on the other, every one of them as near as any other. A class
+// stands on its own: no attribute leads into it, and it leads into none. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
 import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
 /** Numbers a node adds. Shares are written as fractions: 0.08 is 8%. w, p, c and x with a weapon's index: damage, speed and critical chance with it, and damage after the defensive move. e with an element's index: its damage. */
 export type Fx = Record<string, number>;
@@ -18,12 +19,12 @@ export interface Link { from: number; to: number; gift: 'hard' | 'sure' }
 export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key' | 'spell' | 'feat';
 export interface TreeNode { id: number; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
 export interface Region { name: string; text: string; /** Degrees, clockwise from the top. */ turn: number }
-/** Six branches, then the paths that lie between them. */
+/** The six branches of the attributes, then the classes. A class has a path of its own; nobody has to choose one, and nobody is held to one. */
 export const REGIONS: readonly Region[] = [
-  { name: 'Magic', text: 'Spells, mana, and the weapons that carry them.', turn: 0 }, { name: 'Might', text: 'Heavy weapons, big swings, and creatures too dazed to answer.', turn: 60 }, { name: 'Agility', text: 'Speed, light weapons, and never being where the blow lands.', turn: 120 },
-  { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 180 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 240 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 300 },
-  { name: 'Spellblade', text: 'Between Magic and Might: weapon and spell, each setting up the other.', turn: 30 }, { name: 'Berserker', text: 'Between Might and Agility: stronger the closer it gets.', turn: 90 }, { name: 'Assassin', text: 'Between Agility and Finesse: one clean hit, and nobody saw who it was.', turn: 150 },
-  { name: 'Beast Hunter', text: 'Between Finesse and Survival: you and your companion, one hunt.', turn: 210 }, { name: 'Druid', text: 'Between Survival and Defense: the caster the wild answers. It heals, shelters and holds.', turn: 270 }, { name: 'Paladin', text: 'Between Defense and Magic: wards, mercy, and a shield for everyone near.', turn: 330 },
+  { name: 'Magic', text: 'Spells, mana, and the weapons that carry them.', turn: 105 }, { name: 'Might', text: 'Heavy weapons, big swings, and creatures too dazed to answer.', turn: 135 }, { name: 'Agility', text: 'Speed, light weapons, and never being where the blow lands.', turn: 165 },
+  { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 195 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 225 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 255 },
+  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 285 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 315 }, { name: 'Assassin', text: 'One clean hit, and nobody saw who it was.', turn: 345 },
+  { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 15 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 45 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 75 },
 ];
 export const BRANCHES = 6;
 /** How far the circle in the middle reaches. */
@@ -44,7 +45,7 @@ const lift = (id: WeaponId, name: string, el?: number, text?: string): Peak => (
 const arm = (w: WeaponId, peak: Peak, up: Peak): Arm => ({ w, peak, lift: up });
 const HOLDS = 'are Verdant, and hold creatures briefly', BURNS = 'are Ember, and set creatures alight', CHILLS = 'are Rime, and slow and chill creatures', DRINKS = 'are Gloam, and return 8% of their damage as health';
 interface Branch { /** Attributes its path gives, from the middle outwards. */ way: [number, number, number, number, number]; /** Defensive moves learned beside its first step, each with what makes it better. */ moves: [move: number, deft: Peak][]; /** The combo learned further in, and what makes it better. */ combo?: [combo: number, deep: Peak]; /** Something that always works once taken. */ gift?: [school: number, Peak]; near: Cluster; /** Four corners: left and right of the third step, then of the fourth. */ corners: [Arm | Cluster, Arm | Cluster, Arm | Cluster, Arm | Cluster]; far: Cluster; keys: [Peak, Peak] }
-/** A path. Every one has the same shape: four steps, four corners of two small nodes and a notable, two notables of its own, a link, and the power at its end. */
+/** The path of a class. Every one has the same shape: four steps, four corners of two small nodes and a notable, two notables of its own, a link, and the power at its end. */
 interface Path { /** Attributes its steps give. */ way: [number, number, number, number]; heart: Part; near: [Cluster, Cluster]; far: [Cluster, Cluster]; /** One beside the way, one on it. */ deeds: [Peak, Peak]; tie: [name: string, from: number, to: number, gift: Link['gift']]; ends: [Part, Part]; power: Peak }
 // In the order of REGIONS.
 const PLANS: readonly Branch[] = [
@@ -137,9 +138,9 @@ function build(): TreeNode[] {
     if ('w' in c) { const w = weaponAt(c.w), n = WEAPONS[w].name; tag = { w }; a = add(spot(0, 0), { kind: 'small', ...small(`${n} drill`, { ['w' + w]: 0.1 }), ...tag }, from); l = add(spot(52, -34), { kind: 'small', ...small(`${n} tempo`, { ['p' + w]: 0.05, ['c' + w]: 0.03 }), ...tag }, a); q = add(spot(48, 44), { kind: 'notable', ...top(c.lift), ...tag }, a); peak = top({ ...c.peak, fx: { ['w' + w]: 0.16, ...c.peak.fx } }); return add(spot(104, 8), { kind: 'notable', ...peak, ...tag }, l, q); }
     if (c.el !== undefined) tag = { el: c.el }; a = add(spot(0, 0), { kind: 'small', ...c.parts[0], ...tag }, from); l = add(spot(56, 12), { kind: 'small', ...c.parts[1], ...tag }, a); return add(spot(112, 0), { kind: 'notable', ...top(c.peak), ...tag }, l);
   };
-  const mid = add([0, 0], { kind: 'gate', move: 0, combo: 0, gift: 0, name: 'Adventurer', fx: { mas: 0.25 } }), third: number[] = [];
+  const mid = add([0, 0], { kind: 'gate', move: 0, combo: 0, gift: 0, name: 'Adventurer', fx: { mas: 0.25 } });
   PLANS.forEach((q, i) => {
-    at = i; turn = REGIONS[i].turn; const a = step(P(500), q.way[0], mid), b = step(P(640), q.way[1], a), c = step(P(815), q.way[2], b), d = step(P(965), q.way[3], c), e = step(P(1155), q.way[4], d); third.push(c);
+    at = i; turn = REGIONS[i].turn; const a = step(P(500), q.way[0], mid), b = step(P(640), q.way[1], a), c = step(P(815), q.way[2], b), d = step(P(965), q.way[3], c), e = step(P(1155), q.way[4], d);
     // Moves lie beside the first step; the combo beside the second; the gift where the path goes on.
     q.moves.forEach(([k, better], n) => { const g = add(n ? P(551, -96) : P(615, -64), { kind: 'gate', move: k, name: MOVES[k].name }, a); add(n ? P(607, -152) : P(689, -108), { kind: 'notable', of: k, ...top({ ...better, rule: 'deft' }) }, g); });
     if (q.combo) { const [k, better] = q.combo, g = k ? add(P(705, -34), { kind: 'gate', combo: k, name: COMBOS[k].name }, b) : b; add(k ? P(755, -62) : P(715, -52), { kind: 'notable', of: k, ...top({ ...better, rule: 'deep' }) }, g); }
@@ -147,11 +148,11 @@ function build(): TreeNode[] {
     corner(q.near, b, 647, 66); corner(q.corners[0], d, 985, -78); corner(q.corners[1], d, 985, 78); corner(q.corners[2], e, 1180, -96); corner(q.corners[3], e, 1180, 96);
     const f = corner(q.far, e, 1240, 0); q.keys.forEach((k, n) => add(P(1410, n ? 58 : -58), { kind: 'key', ...top(k) }, f));
   });
-  // The paths: each begins at the rim like a branch does, and is joined to what lies on both sides of it at its second step.
+  // The classes: each begins at the rim with a step that bears its name, and touches nothing but the middle.
   PATHS.forEach((q, i) => {
-    at = BRANCHES + i; turn = REGIONS[at].turn; const a = step(P(590), q.way[0], mid), b = step(P(850), q.way[1], a, third[i], third[(i + 1) % BRANCHES]), h = add(P(925), { kind: 'small', ...q.heart }, b), [name, from, to, gift] = q.tie, say = [['strikes', 'magic', 'shoots'], ['strikes', 'is magic', 'shoots']];
+    at = BRANCHES + i; turn = REGIONS[at].turn; const own = (p: [number, number], k: number, to: number) => { const id = step(p, q.way[k], to); out[id].name = `${REGIONS[at].name} ${['I', 'II', 'III', 'IV'][k]}`; return id; }, a = own(P(620), 0, mid), b = own(P(800), 1, a), h = add(P(925), { kind: 'small', ...q.heart }, b), [name, from, to, gift] = q.tie, say = [['strikes', 'magic', 'shoots'], ['strikes', 'is magic', 'shoots']];
     add(P(918, -62), { kind: 'notable', ...top(q.deeds[0]) }, h); add(P(918, 62), { kind: 'notable', name, fx: { dmg: 0.05 }, link: { from, to, gift }, text: `A third blow or charged attack with a weapon that ${say[1][from]} makes your next hit with one that ${say[1][to]} within 4 seconds ${gift === 'hard' ? 'do 50% more' : 'strike critically'}` }, h);
-    corner(q.near[0], h, 1000, -70); corner(q.near[1], h, 1000, 70); const c = step(P(1020), q.way[2], h), d = step(P(1165), q.way[3], c); corner(q.far[0], d, 1205, -80); corner(q.far[1], d, 1205, 80);
+    corner(q.near[0], h, 1000, -70); corner(q.near[1], h, 1000, 70); const c = own(P(1100), 2, h), d = own(P(1165), 3, c); corner(q.far[0], d, 1205, -80); corner(q.far[1], d, 1205, 80);
     const e = add(P(1240), { kind: 'notable', ...top(q.deeds[1]) }, d), f = add(P(1310), { kind: 'small', ...q.ends[0] }, e), g = add(P(1365), { kind: 'small', ...q.ends[1] }, f); add(P(1440), { kind: 'feat', ...top(q.power) }, g);
   });
   // The magic of the four elements lies around the start, each in its own quarter: as near to everyone as anything can be, and a way to nothing but itself.
