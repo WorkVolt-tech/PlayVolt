@@ -1,5 +1,5 @@
 // The six later classes: spirits that rise, marks and stray shots, other bodies, energy, machines and songs. Each does what its node says, and nothing without it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, NECROMANCER, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf } from '../src/sim/progress.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, NECROMANCER, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf } from '../src/sim/progress.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts';
 type Stage = ReturnType<typeof stage>; const of = (q: Stage, kind: BoltKind) => [...q.s.bolts.values()].filter(b => b.kind === kind), with1 = (...r: Rule[]) => stage(r.map(ruled)), big = (q: Stage) => { q.go(90, BTN.attack); q.go(60); }, fells = (q: Stage, e = q.es[0]) => { e.hp = 1; q.hit(e); };
 const gun = (q: Stage, id: WeaponId = 'pistol') => { const w = weaponAt(id); become(q.p, { ...q.p.b, w: [w, 1, 2] }); return { weapon: w }; }, friend = (q: Stage, x = 62) => { const f = Object.assign(newPlayer(1, 'B'), { x, y: 120 }); become(f, having([])); f.hp = f.maxHp; q.s.players.set(1, f); return f; };
 test('Necromancer: what falls rises, fights, and fades', () => {
@@ -59,7 +59,7 @@ test('a class is nobody\'s alone: none of its nodes names an attribute, an eleme
 
 test('a legal Underworld build unlocks all attacks and Hellgate without a summoning node', () => {
   let b = { ...newBuild(), k: 0, lv: 50 };
-  const nodes = TREE.filter(n => n.at === NECROMANCER && n.y >= 205), feat = nodes.find(n => n.rule === 'hellgate')!;
+  const nodes = TREE.filter(n => n.spec === 'underworld'), feat = nodes.find(n => n.rule === 'hellgate')!;
   for (const n of nodes.filter(n => n.kind !== 'feat')) {
     b = grow(b, pathTo(openOf(b), b.n, n.id))!;
     assert.ok(b, n.name);
@@ -67,6 +67,7 @@ test('a legal Underworld build unlocks all attacks and Hellgate without a summon
   }
   b = grow(b, [feat.id])!;
   assert.ok(b);
+  assert.ok(b.n.every(id => TREE[id].spec === 'underworld'));
   const rules = statsOf(b).rules;
   for (const r of ['hellfire', 'soulreap', 'abysschains', 'hellgate'] as const) assert.ok(rules.has(r));
   for (const r of ['risen', 'warrior', 'gravecall'] as const) assert.ok(!rules.has(r));
@@ -87,4 +88,31 @@ test('Underworld attacks damage, bind and reap enemies without creating servants
   assert.equal(hits('hellfire'), 1); assert.equal(hits('hellgate'), 3); assert.equal(of(q, 'shade').length, 0);
   const c = stage([ruled('abysschains')], [1.5], false); const hp = c.es[0].hp; c.go(1, BTN.dodge); assert.ok(c.es[0].root > 0); assert.ok(c.es[0].hp < hp); assert.equal(of(c, 'shade').length, 0);
   const reaper = with1('soulreap'); reaper.p.hp = 50; reaper.p.mp = 10; fells(reaper); assert.ok(reaper.p.hp > 50); assert.ok(reaper.p.mp >= 18); assert.equal(of(reaper, 'shade').length, 0);
+});
+
+test('Necromancer lanes have equal counts, independent entrances and capstone budgets', () => {
+  const fresh = { ...newBuild(), k: 0, lv: 50 };
+  for (const spec of ['undead', 'underworld'] as const) {
+    const nodes = TREE.filter(n => n.spec === spec), power = nodes.find(n => n.kind === 'feat')!;
+    assert.equal(nodes.length, 24);
+    assert.equal(nodes.reduce((n, q) => n + q.max, 0), 46);
+    assert.equal(nodes.filter(n => n.links.includes(MOVE_NODES[0])).length, 1);
+    for (const n of nodes) {
+      assert.ok(n.links.every(id => id === MOVE_NODES[0] || TREE[id].spec === spec), n.name);
+      assert.ok(pathTo(openOf(fresh), [], n.id).every(id => TREE[id].spec === spec), n.name);
+    }
+    const other = TREE.filter(n => n.at === NECROMANCER && n.spec !== spec && n.kind !== 'feat').flatMap(n => Array(n.max).fill(n.id));
+    assert.equal(lacking(openOf(fresh), other, power.id), FEAT_NEEDS);
+    let b = fresh;
+    for (const n of nodes.filter(n => n.kind !== 'feat')) {
+      const way = pathTo(openOf(b), b.n, n.id);
+      if (way.length) b = grow(b, way)!;
+      while (b.n.filter(id => id === n.id).length < n.max) b = grow(b, [n.id])!;
+    }
+    assert.equal(pointsInPath(b.n, power), 45);
+    b = grow(b, [power.id])!;
+    assert.ok(b && whole(openOf(b), b.n));
+    assert.equal(b.n.length, 46);
+    assert.deepEqual(readBuild(JSON.parse(JSON.stringify(b))).n, b.n);
+  }
 });

@@ -57,7 +57,7 @@ export const ATTRIBUTE_SCALE = 1.25, ATTRIBUTE_GAP = 120;
 export const attributeSpot = (at: number, r: number) => { const a = (REGIONS[at].turn - 90) * Math.PI / 180; return { x: Math.cos(a) * r, y: Math.sin(a) * r }; };
 /** Where a node lies on its page. A class runs from left to right, or from top to bottom on a tall screen. */
 export function spotOf(n: TreeNode, tall = false): { x: number; y: number } {
-  if (n.at === NECROMANCER) { const x = (n.x - pageAt(n.at)) * 1.2, y = (n.y - 165) * 1.25; return tall ? { x: -y, y: x } : { x, y }; }
+  if (n.at === NECROMANCER) { const x = n.x - pageAt(n.at), y = (n.y - 35) * 1.05; return tall ? { x: -y, y: x } : { x, y }; }
   if (n.at >= BRANCHES) { const x = n.x - pageAt(n.at), along = (x < -200 ? -200 + (x + 200) / 2 : x) - 52; return tall ? { x: -n.y * 1.12, y: along } : { x: along, y: n.y * 1.3 }; }
   if (n.at < 0) return n; const g = attributeSpot(n.at, ATTRIBUTE_GAP); return { x: n.x * ATTRIBUTE_SCALE + g.x, y: n.y * ATTRIBUTE_SCALE + g.y };
 }

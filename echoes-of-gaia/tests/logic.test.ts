@@ -32,7 +32,7 @@ test('the block button and the mana bar follow the weapon in hand', () => {
 });
 test('names on the tree do not cover each other', () => { for (const tall of [false, true]) assert.deepEqual(crowded(tall).filter(q => q[1] > 200), []); });
 test('classes are built apart: nothing else on the page of a class, and no class on any other page', () => {
-  const pages = REGIONS.map((_, i) => i).slice(BRANCHES); assert.equal(pages.length, 12); for (const p of pages) { const on = pageNodes(p); assert.equal(on.length, p === NECROMANCER ? 38 : 23); assert.ok(on.every(n => n.at === p)); } for (const p of [ATTRIBUTES, MAGICS]) assert.ok(pageNodes(p).every(n => n.at < BRANCHES)); assert.equal(pageNodes(CARDS).length, 0); assert.deepEqual(new Set([ATTRIBUTES, MAGICS, ...pages].flatMap(p => pageNodes(p).map(n => n.id))).size, TREE.length, 'and nothing is left out');
+  const pages = REGIONS.map((_, i) => i).slice(BRANCHES); assert.equal(pages.length, 12); for (const p of pages) { const on = pageNodes(p); assert.equal(on.length, p === NECROMANCER ? 48 : 23); assert.ok(on.every(n => n.at === p)); } for (const p of [ATTRIBUTES, MAGICS]) assert.ok(pageNodes(p).every(n => n.at < BRANCHES)); assert.equal(pageNodes(CARDS).length, 0); assert.deepEqual(new Set([ATTRIBUTES, MAGICS, ...pages].flatMap(p => pageNodes(p).map(n => n.id))).size, TREE.length, 'and nothing is left out');
 });
 
 test('rendered attribute branches leave clear corridors, including rank rings and the root', () => {
@@ -41,5 +41,16 @@ test('rendered attribute branches leave clear corridors, including rank rings an
     if (a.id >= b.id || a.at === b.at) continue;
     const p = spotOf(a, tall), q = spotOf(b, tall), gap = Math.hypot(p.x-q.x, p.y-q.y)-NODE_R[a.kind]-NODE_R[b.kind]-14;
     assert.ok(gap >= 260, `${a.name} and ${b.name}: ${gap}`);
+  }
+});
+
+test('the Necromancer lanes are visually separated on landscape and portrait screens', () => {
+  const nodes = pageNodes(NECROMANCER);
+  for (const tall of [false, true]) {
+    assert.deepEqual(crowded(tall).filter(([name]) => nodes.some(n => n.name === name)), []);
+    for (const a of nodes.filter(n => n.spec === 'undead')) for (const b of nodes.filter(n => n.spec === 'underworld')) {
+      const p = spotOf(a, tall), q = spotOf(b, tall);
+      assert.ok(Math.hypot(p.x-q.x,p.y-q.y)-NODE_R[a.kind]-NODE_R[b.kind]>=100, a.name+' / '+b.name);
+    }
   }
 });

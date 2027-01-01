@@ -18,7 +18,8 @@ export const fightOf = (weapon: number) => FIGHTS.indexOf(WEAPONS[weapon].way);
 /** A finishing blow in one way of fighting lifts the next hit in another: harder, or surely critical. */
 export interface Link { from: number; to: number; gift: 'hard' | 'sure' }
 export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key' | 'spell' | 'feat';
-export interface TreeNode { id: number; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
+export type NecroPath = 'undead' | 'underworld';
+export interface TreeNode { id: number; /** Independent Necromancer specialization. */ spec?: NecroPath; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
 export interface Region { name: string; text: string; /** Degrees, clockwise from the top. A class has a page to itself and lies along it. */ turn: number }
 /** The six branches of the attributes, then the classes. A class has a path of its own; nobody has to choose one, and nobody is held to one. */
 export const REGIONS: readonly Region[] = [
@@ -265,23 +266,37 @@ function build(): TreeNode[] {
   // and links. The Underworld path begins before any summoning node, so a pure caster
   // can unlock every power without raising a single undead creature.
   at = NECROMANCER; const cx = pageAt(at);
-  const nec = out.filter(n => n.at === at), root = nec[1].id, rise = nec.find(n => n.rule === 'risen')!.id;
+  const nec = out.filter(n => n.at === at), rise = nec.find(n => n.rule === 'risen')!.id;
   const place = (x: number, y: number, n: Partial<TreeNode> & { kind: NodeKind; name: string }, from: number) => add([cx + x, y], n, from);
   place(158, -165, { kind: 'notable', rule: 'warrior', name: 'Raise Undead Warrior', text: 'A third blow or charged attack in combat raises a sword-wielding undead warrior for 12 seconds. Once every 8 seconds. Shares the undead limit; Undead Legion extends its duration' }, rise);
-  const lower = place(-230, 205, minor('Underworld Attunement', { spl: 0.04, mp: 10 }), root);
-  const a1 = place(-102, 205, minor('Ashes of the Pit', { spl: 0.06 }), lower);
-  const a2 = place(30, 205, { kind: 'notable', name: 'Hellfire Eruption', rule: 'hellfire', text: 'A third blow or charged attack in combat erupts beneath a nearby foe for 155% of your attack as Ember damage. Once every 6 seconds.' }, a1);
-  const a3 = place(168, 205, minor('Infernal Focus', { cd: -0.04, spl: 0.04 }), a2);
-  const a4 = place(300, 205, minor('Abyssal Force', { area: 0.06, spl: 0.04 }), a3);
-  place(445, 205, { kind: 'feat', name: 'Hellgate', rule: 'hellgate', text: 'A third blow or charged attack in combat tears open a gate beneath a nearby foe: three eruptions of 135% of your attack as Gloam damage each, within 3.5 tiles. Once every 18 seconds. No summons.' }, a4);
-  const b1 = place(-102, 350, minor('Soul Hunger', { heal: 0.08, spl: 0.03 }), lower);
-  const b2 = place(30, 350, minor('Grave Essence', { reg: 0.06, mp: 8 }), b1);
-  const b3 = place(168, 350, { kind: 'notable', name: 'Soul Reaping', rule: 'soulreap', text: 'Defeating a creature consumes its soul to restore 4% of your health and 8 mana. Does not raise it.' }, b2);
-  place(300, 350, minor('Forbidden Knowledge', { spl: 0.06, cost: -0.04 }), b3);
-  const c1 = place(-102, 495, minor('Depths of the Abyss', { area: 0.05, spl: 0.03 }), lower);
-  const c2 = place(30, 495, minor('Iron Will', { hp: 0.04, def: 0.04 }), c1);
-  const c3 = place(168, 495, { kind: 'notable', name: 'Abyssal Chains', rule: 'abysschains', text: 'Using a defensive move in combat pulls chains from below, dealing 90% of your attack as Gloam damage and rooting nearby foes for 2 seconds. Once every 8 seconds.' }, c2);
-  place(300, 495, minor('Sealed Pact', { hp: 0.04, spl: 0.05 }), c3);
+  for (const n of out.filter(n => n.at === at)) { n.spec = 'undead'; if (n.kind === 'step') n.name = n.name.replace('Necromancer', 'Undead Commander'); n.x = cx + Math.round((n.x - cx) * 1.2); n.y = Math.round(n.y * 1.4) - 300; }
+  const lower = place(-500, 300, minor('Underworld Attunement', { spl: 0.04, mp: 10 }), mid);
+  const a1 = place(-300, 300, minor('Ashes of the Pit', { spl: 0.06 }), lower);
+  const a2 = place(-110, 300, { kind: 'notable', name: 'Hellfire Eruption', rule: 'hellfire', text: 'A third blow or charged attack in combat erupts beneath a nearby foe for 155% of your attack as Ember damage. Once every 6 seconds.' }, a1);
+  const a3 = place(60, 300, minor('Infernal Focus', { cd: -0.04, spl: 0.04 }), a2);
+  const a4 = place(240, 300, minor('Abyssal Force', { area: 0.06, spl: 0.04 }), a3);
+  place(500, 300, { kind: 'feat', name: 'Hellgate', rule: 'hellgate', text: 'A third blow or charged attack in combat tears open a gate beneath a nearby foe: three eruptions of 135% of your attack as Gloam damage each, within 3.5 tiles. Once every 18 seconds. No summons.' }, a4);
+  const b1 = place(-300, 450, minor('Soul Hunger', { heal: 0.08, spl: 0.03 }), lower);
+  const b2 = place(-110, 450, minor('Grave Essence', { reg: 0.06, mp: 8 }), b1);
+  const b3 = place(60, 450, { kind: 'notable', name: 'Soul Reaping', rule: 'soulreap', text: 'Defeating a creature consumes its soul to restore 4% of your health and 8 mana. Does not raise it.' }, b2);
+  const b4 = place(240, 450, minor('Forbidden Knowledge', { spl: 0.06, cost: -0.04 }), b3);
+  const c1 = place(-300, 150, minor('Depths of the Abyss', { area: 0.05, spl: 0.03 }), lower);
+  const c2 = place(-110, 150, minor('Iron Will', { hp: 0.04, def: 0.04 }), c1);
+  const c3 = place(60, 150, { kind: 'notable', name: 'Abyssal Chains', rule: 'abysschains', text: 'Using a defensive move in combat pulls chains from below, dealing 90% of your attack as Gloam damage and rooting nearby foes for 2 seconds. Once every 8 seconds.' }, c2);
+  const c4 = place(240, 150, minor('Sealed Pact', { hp: 0.04, spl: 0.05 }), c3);
+  // Ten new caster passives: recovery, spell damage, control and staying power.
+  // Eleven three-rank nodes and thirteen single-rank nodes in each specialization.
+  const b5 = place(-300, 600, minor('Soul Reservoir', { mp: 8, reg: 0.03 }), b1);
+  place(-110, 600, major('Deathless Resolve', { hp: 0.04, heal: 0.04 }), b5);
+  const b6 = place(60, 600, major('Soul Siphon', { heal: 0.04, reg: 0.05 }), b3);
+  place(240, 600, major('Forbidden Rite', { cost: -0.05, spl: 0.04 }), b6);
+  place(420, 450, major('Eternal Hunger', { heal: 0.06, mp: 10 }), b4);
+  const c5 = place(-300, 0, major('Pit Ward', { def: 0.05, hp: 0.03 }), c1);
+  place(-110, 0, major('Nether Reach', { area: 0.06, spl: 0.03 }), c5);
+  const c6 = place(60, 0, major('Grave Pressure', { poi: 0.06, spl: 0.03 }), c3);
+  place(240, 0, major('Dread Focus', { cd: -0.05, spl: 0.04 }), c6);
+  place(420, 150, major('Abyssal Mastery', { area: 0.06, dmg: 0.03 }), c4);
+  for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'underworld';
   return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
@@ -359,15 +374,17 @@ export const pointsIn = (has: readonly number[], el: number) => has.reduce((n, i
 export const sleeps = (open: Open, id: number) => TREE[id]?.skill !== undefined && Boolean((open.asleep ?? 0) >> TREE[id].el! & 1);
 /** Points in one region. */
 export const pointsAt = (has: readonly number[], at: number) => has.reduce((n, i) => n + (TREE[i].at === at ? 1 : 0), 0);
+/** A Necromancer capstone counts only its own specialization, not the other lane. */
+export const pointsInPath = (has: readonly number[], n: TreeNode) => n.spec ? has.reduce((sum, id) => sum + Number(TREE[id].at === n.at && TREE[id].spec === n.spec), 0) : pointsAt(has, n.at);
 /** Points still missing in the element, or for a power in its path, before this can be taken. */
-export const lacking = (open: Open, has: readonly number[], id: number) => { const n = TREE[id]; if (n?.kind === 'feat') return open.free ? 0 : Math.max(0, FEAT_NEEDS - pointsAt(has, n.at)); const need = n?.skill === undefined || open.free ? 0 : SKILLS[n.skill].need; return need ? Math.max(0, need - pointsIn(has, n.el!)) : 0; };
+export const lacking = (open: Open, has: readonly number[], id: number) => { const n = TREE[id]; if (n?.kind === 'feat') return open.free ? 0 : Math.max(0, FEAT_NEEDS - pointsInPath(has, n)); const need = n?.skill === undefined || open.free ? 0 : SKILLS[n.skill].need; return need ? Math.max(0, need - pointsIn(has, n.el!)) : 0; };
 const many = (has: readonly number[], kind: NodeKind) => has.reduce((n, i) => n + (TREE[i].kind === kind ? 1 : 0), 0);
 /** Is this a keystone or a power, for someone who has all they can hold? */
 export const keysFull = (has: readonly number[], id: number) => { const k = TREE[id]?.kind; return (k === 'key' || k === 'feat') && !has.includes(id) && many(has, k) >= (k === 'key' ? KEYS_MOST : FEATS_MOST); };
 /** Can one more point go into this node? */
 export function canTake(open: Open, has: readonly number[], id: number): boolean { const n = TREE[id]; return Boolean(n) && !open.includes(id) && timesIn(has, id) < n.max && !sleeps(open, id) && !lacking(open, has, id) && !keysFull(has, id) && (has.includes(id) || n.links.some(l => has.includes(l) || open.includes(l))); }
 /** Is everything still connected to the middle, or to a place that is open anyway? */
-export function whole(open: Open, has: readonly number[]): boolean { const q = [...open], left = new Set(has); while (q.length) for (const l of TREE[q.pop()!].links) if (left.delete(l)) q.push(l); return ![...left].some(i => !open.includes(i)) && (open.free || !has.some(i => TREE[i].kind === 'feat' ? pointsAt(has, TREE[i].at) - 1 < FEAT_NEEDS : TREE[i].skill !== undefined && SKILLS[TREE[i].skill!].need > pointsIn(has, TREE[i].el!) - 1 && SKILLS[TREE[i].skill!].need > 0)); }
+export function whole(open: Open, has: readonly number[]): boolean { const q = [...open], left = new Set(has); while (q.length) for (const l of TREE[q.pop()!].links) if (left.delete(l)) q.push(l); return ![...left].some(i => !open.includes(i)) && (open.free || !has.some(i => TREE[i].kind === 'feat' ? pointsInPath(has, TREE[i]) - 1 < FEAT_NEEDS : TREE[i].skill !== undefined && SKILLS[TREE[i].skill!].need > pointsIn(has, TREE[i].el!) - 1 && SKILLS[TREE[i].skill!].need > 0)); }
 /** For every node that can be reached: the one before it on the shortest way, or -1 for what is already ours. No way leads through a keystone. */
 export function ways(open: Open, has: readonly number[]): Map<number, number> {
   const from = new Map<number, number>(); let q = [...new Set([...open, ...has])]; for (const n of q) from.set(n, -1);
