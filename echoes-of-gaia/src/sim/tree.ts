@@ -1,4 +1,4 @@
-// What points can be spent on, in pages that are laid out and shown apart: the six attributes around the adventurer, the magic of the eight elements,
+// What points can be spent on, in pages that are laid out and shown apart: the six attributes around the adventurer, the magic of the nine elements,
 // and twelve classes, each a tree of its own. Every class begins with the adventurer and is as near as any other; no attribute and no magic leads into
 // one, and none leads anywhere else. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
 import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS, elementTurn } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
@@ -7,10 +7,10 @@ export type Fx = Record<string, number>;
 /** Effects that change a rule instead of a number. deft and deep improve one move or one combo, each in its own way. */
 export type Rule = 'guard' | 'glean' | 'flurry' | 'heavydraw' | 'lastword' | 'wideshell' | 'vigil' | 'overflow' | 'coils' | 'moths' | 'marked' | 'peal' | 'green' | 'kindled' | 'snap' | 'hungry' | 'breath' | 'stone' | 'hearth' | 'cold' | 'unbroken' | 'fresh' | 'through' | 'hex' | 'twin' | 'open' | 'deft' | 'deep' | 'red' | 'prey'
   /* What the paths teach, and the powers they end in. */ | 'quill' | 'gust' | 'gorge' | 'frenzy' | 'reckless' | 'opening' | 'ledger' | 'finish' | 'feast' | 'corner' | 'beside' | 'sap' | 'weather' | 'thorn' | 'vesper' | 'oath' | 'shine' | 'rally'
-  | 'risen' | 'warrior' | 'hellfire' | 'soulreap' | 'abysschains' | 'tithe' | 'legion' | 'lament' | 'company' | 'sighted' | 'ricochet' | 'round' | 'powder' | 'longeye' | 'tusks' | 'chase' | 'feral' | 'molt' | 'longskin' | 'inner' | 'supple' | 'mend' | 'flowing' | 'halfstep' | 'snare' | 'turret' | 'springs' | 'pair' | 'works' | 'march' | 'lull' | 'carry' | 'chorus' | 'refill' | Feat
+  | 'venomedge' | 'smokestep' | 'contract' | 'pointblank' | 'cleanexit' | 'execution' | 'risen' | 'warrior' | 'hellfire' | 'soulreap' | 'abysschains' | 'tithe' | 'legion' | 'lament' | 'company' | 'sighted' | 'ricochet' | 'round' | 'powder' | 'longeye' | 'tusks' | 'chase' | 'feral' | 'molt' | 'longskin' | 'inner' | 'supple' | 'mend' | 'flowing' | 'halfstep' | 'snare' | 'turret' | 'springs' | 'pair' | 'works' | 'march' | 'lull' | 'carry' | 'chorus' | 'refill' | Feat
   | 'glass' | 'thinking' | 'blood' | 'rooted' | 'ghost' | 'sure' | 'gambler' | 'well' | 'avalanche' | 'swarm' | 'keeper' | 'shared' | 'pack';
 /** The powers at the end of the paths, in the order events count them. */
-export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale', 'hellgate'] as const;
+export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale', 'hellgate', 'finalcontract'] as const;
 export type Feat = typeof FEATS[number];
 /** The three ways a weapon fights, in the order links count them. */
 export const FIGHTS = ['strike', 'magic', 'shot'] as const;
@@ -18,24 +18,27 @@ export const fightOf = (weapon: number) => FIGHTS.indexOf(WEAPONS[weapon].way);
 /** A finishing blow in one way of fighting lifts the next hit in another: harder, or surely critical. */
 export interface Link { from: number; to: number; gift: 'hard' | 'sure' }
 export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key' | 'spell' | 'feat';
-export type NecroPath = 'undead' | 'underworld';
-export interface TreeNode { id: number; /** Independent Necromancer specialization. */ spec?: NecroPath; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
+export type Specialization = 'undead' | 'underworld' | 'ninja' | 'hitman';
+export const SPEC_NAMES: Record<Specialization, string> = { undead: 'Undead Commander', underworld: 'Underworld Caster', ninja: 'Ninja', hitman: 'Hitman' };
+export interface TreeNode { id: number; /** Independent class specialization. */ spec?: Specialization; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
 export interface Region { name: string; text: string; /** Degrees, clockwise from the top. A class has a page to itself and lies along it. */ turn: number }
 /** The six branches of the attributes, then the classes. A class has a path of its own; nobody has to choose one, and nobody is held to one. */
 export const REGIONS: readonly Region[] = [
   { name: 'Magic', text: 'Spells, mana, and the weapons that carry them.', turn: 330 }, { name: 'Might', text: 'Heavy weapons, big swings, and creatures too dazed to answer.', turn: 270 }, { name: 'Agility', text: 'Speed, light weapons, and never being where the blow lands.', turn: 210 },
   { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 150 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 90 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 30 },
-  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'One clean hit, and nobody saw who it was.', turn: 90 },
+  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'Ninja stealth and swift blades, or Hitman contracts and precise ranged executions.', turn: 90 },
   { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 90 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 90 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 90 },
   { name: 'Necromancer', text: 'Raise undead creatures and warriors, or unleash hellfire and the powers of the underworld without summons.', turn: 90 }, { name: 'Deadeye', text: 'Pick one, and do not miss. The shot goes on without you.', turn: 90 }, { name: 'Wildskin', text: 'Three other bodies: one that holds, one that runs, one that flies.', turn: 90 },
   { name: 'Monk', text: 'Every hit gathers something. Then you let it go.', turn: 90 }, { name: 'Artificer', text: 'Traps, turrets, and a small machine that follows you around.', turn: 90 }, { name: 'Chanter', text: 'Songs that strengthen whoever can hear them, you first.', turn: 90 },
 ];
 export const BRANCHES = 6;
+export const ASSASSIN = REGIONS.findIndex(r => r.name === 'Assassin');
 export const NECROMANCER = REGIONS.findIndex(r => r.name === 'Necromancer');
 /** How far the circle in the middle reaches. */
 export const RIM = 440;
 /** How many classes there are, and where each one's page lies: far from everything else, so nothing on it is ever near something of another page. */
 export const CLASS_COUNT = REGIONS.length - BRANCHES;
+export const dualClass = (at: number) => at === NECROMANCER || at === ASSASSIN;
 const FAR = 6000;
 export const pageAt = (at: number) => at < BRANCHES ? 0 : FAR * (at - BRANCHES + 1);
 
@@ -163,6 +166,7 @@ const STUDIES: readonly Peak[] = [
   { name: 'Cold Snap', rule: 'snap', text: 'Weapon hits on frozen creatures are always critical' }, { name: 'Hungry Hands', rule: 'hungry', text: 'Critical weapon hits bring your spells back 0.4 seconds sooner' },
   { name: 'Windswept', fx: { pace: 0.04, run: 0.03 }, text: 'Faster movement and weapon attacks' }, { name: 'Stonebound', fx: { poi: 0.12, def: 0.05 }, text: 'Stronger staggering and defense' },
   { name: 'Flowing Water', fx: { heal: 0.12, reg: 0.08 }, text: 'Healing and mana recovery' }, { name: 'Light Within', fx: { spl: 0.06, hp: 0.04 }, text: 'Stronger spells and more health' },
+  { name: 'Venom Edge', rule: 'venomedge', text: 'Weapon hits on poisoned enemies do 15% more damage' },
 ];
 
 function build(): TreeNode[] {
@@ -207,16 +211,16 @@ function build(): TreeNode[] {
     const e = add(P(1240), { kind: 'notable', ...top(q.deeds[1]) }, d), f = add(P(1310), { kind: 'small', ...q.ends[0] }, e), g = add(P(1365), { kind: 'small', ...q.ends[1] }, f); add(P(1440), { kind: 'feat', ...top(q.power) }, g); left = 0;
   });
   classes(0, 6);
-  // The magic of the eight elements lies around the start, each in its own quarter: as near to everyone as anything can be, and a way to nothing but itself.
+  // The magic of the nine elements lies around the start, each in its own quarter: as near to everyone as anything can be, and a way to nothing but itself.
   const magic = (el: number) => {
     at = -1; turn = elementTurn(el); const [s1, last, s2, deep, crown] = SKILLS.flatMap((s, k) => s.el === el ? [k] : []), node = (k: number, p: [number, number], ...to: number[]) => add(p, { kind: SKILLS[k].spell ? 'spell' : 'notable', name: SKILLS[k].name, skill: k, el, max: SKILLS[k].max }, ...to), n = ELEMENTS[el].name;
-    const a = node(s1, P(145, -24), mid), b = node(last, P(245, -65), a), c = node(deep, P(245, 3), a), d = node(s2, P(330, -38), b, c); node(crown, P(405, -34), d);
-    const e = add(P(145, 37), { kind: 'small', ...small(`${n} study`, { ['e' + el]: 0.12 }), el }, mid), f = add(P(245, 72), { kind: 'small', ...small('Easy breath', { cost: -0.06, mp: 10 }), el }, e), peak = STUDIES[el]; add(P(340, 90), { kind: 'notable', ...top(peak), fx: { ['e' + el]: 0.16, ...peak.fx }, el }, f);
+    const a = node(s1, P(150, -24), mid), b = node(last, P(245, -57), a), c = node(deep, P(245, 3), a), d = node(s2, P(330, -38), b, c); node(crown, P(405, -34), d);
+    const e = add(P(150, 32), { kind: 'small', ...small(`${n} study`, { ['e' + el]: 0.12 }), el }, mid), f = add(P(245, 63), { kind: 'small', ...small('Easy breath', { cost: -0.06, mp: 10 }), el }, e), peak = STUDIES[el]; add(P(340, 79), { kind: 'notable', ...top(peak), fx: { ['e' + el]: 0.16, ...peak.fx }, el }, f);
   };
   for (let el=0; el<4; el++) magic(el);
   // Preserve all existing indices, including the six later classes.
   classes(6, PATHS.length);
-  for (let el=4; el<ELEMENTS.length; el++) magic(el);
+  for (let el=4; el<8; el++) magic(el);
   for (const q of extra) { at = q.at; turn = REGIONS[at].turn; left = 0; corner(q.arm, q.from, q.r, q.side); }
   // The far utility chain sits on the center line. Complete the two side lanes without
   // inserting into the old list: existing saves retain all node IDs, links and effects.
@@ -297,6 +301,37 @@ function build(): TreeNode[] {
   place(240, 0, major('Dread Focus', { cd: -0.05, spl: 0.04 }), c6);
   place(420, 150, major('Abyssal Mastery', { area: 0.06, dmg: 0.03 }), c4);
   for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'underworld';
+  // Append new nodes only: old Assassin and magic IDs remain intact.
+  at = ASSASSIN; const ax = pageAt(at), aplace = (x: number, y: number, n: Partial<TreeNode> & { kind: NodeKind; name: string }, from: number) => add([ax + x, y], n, from);
+  const ninja = out.filter(n => n.at === at), soft = ninja.find(n => n.name === 'Soft Landing')!;
+  aplace(355, -165, { kind: 'notable', name: 'Smoke Step', rule: 'smokestep', text: 'Your defensive move in combat creates a smoke cloud and hides you for 1.5 seconds, or until your next hit. Once every 8 seconds' }, soft.id);
+  for (const n of out.filter(n => n.at === at)) { n.spec = 'ninja'; if (n.kind === 'step') n.name = n.name.replace('Assassin', 'Ninja'); n.x = ax + Math.round((n.x - ax) * 1.2); n.y = Math.round(n.y * 1.4) - 300; }
+  const h = aplace(-500, 300, minor('Contract Initiation', { shot: 0.04, crit: 0.01 }), mid);
+  const h1 = aplace(-300, 300, minor('Quiet Aim', { crit: 0.02, shot: 0.03 }), h);
+  const h2 = aplace(-110, 300, { kind: 'notable', name: 'Marked Contract', rule: 'contract', text: 'A ranged finishing or charged hit marks its target for 6 seconds. Your ranged hits on that target deal 20% more damage. Once every 10 seconds' }, h1);
+  const h3 = aplace(60, 300, minor('Steady Trigger', { shot: 0.04, pace: 0.02 }), h2);
+  const h4 = aplace(240, 300, minor('Critical Intent', { cdm: 0.06, shot: 0.03 }), h3);
+  aplace(500, 300, { kind: 'feat', name: 'Final Contract', rule: 'finalcontract', text: 'A ranged finishing or charged hit on a surviving enemy calls a delayed precision strike for 220% attack, only on that enemy. Once every 18 seconds' }, h4);
+  const j1 = aplace(-300, 450, minor('Close Approach', { run: 0.02, dodge: -0.04 }), h);
+  const j2 = aplace(-110, 450, minor('Quick Draw', { shot: 0.04, chg: -0.04 }), j1);
+  const j3 = aplace(60, 450, { kind: 'notable', name: 'Close Quarters', rule: 'pointblank', text: 'Ranged weapon hits within four tiles deal 25% more damage' }, j2);
+  const j4 = aplace(240, 450, minor('Exit Route', { sta: 0.06, run: 0.02 }), j3);
+  const k1 = aplace(-300, 150, minor('Target Study', { crit: 0.02, cdm: 0.04 }), h);
+  const k2 = aplace(-110, 150, minor('Patient Hands', { pace: 0.025, shot: 0.03 }), k1);
+  const k3 = aplace(60, 150, { kind: 'notable', name: 'Execution Window', rule: 'execution', text: 'Ranged hits against your marked contract target below 30% health deal 30% more damage' }, k2);
+  const k4 = aplace(240, 150, minor('No Hesitation', { cdm: 0.05, shot: 0.03 }), k3);
+  const j5 = aplace(-300, 600, minor('Light Footwork', { dodge: -0.04, run: 0.02 }), j1);
+  aplace(-110, 600, major('Escape Artist', { sta: 0.07, dodge: -0.05 }), j5);
+  const j6 = aplace(60, 600, { kind: 'notable', name: 'Clean Exit', rule: 'cleanexit', text: 'A ranged kill restores 25 stamina and readies a new marked contract' }, j3);
+  aplace(240, 600, major('Calm Under Fire', { def: 0.05, hurt: -0.03 }), j6);
+  aplace(420, 450, major('Rapid Follow-up', { pace: 0.04, shot: 0.04 }), j4);
+  const k5 = aplace(-300, 0, major('Calculated Risk', { crit: 0.02, cdm: 0.06 }), k1);
+  aplace(-110, 0, major('Sightline', { fly: 0.08, shot: 0.04 }), k5);
+  const k6 = aplace(60, 0, major('Cold Precision', { crit: 0.025, shot: 0.03 }), k3);
+  aplace(240, 0, major('Confirmed Hit', { cdm: 0.09, shot: 0.03 }), k6);
+  aplace(420, 150, major('Professional', { shot: 0.06, hp: 0.03 }), k4);
+  for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'hitman';
+  magic(8);
   return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
@@ -364,7 +399,7 @@ export const treePoints = (lv: number, has: readonly number[]) => 2 * lv - 1 - h
 const openMemo = new Map<number, Open>();
 /** was: the class from before, 0 for none. taught: moves learned from somebody, one bit each. asleep: elements that have not woken, one bit each. free: an admin has lifted the limits. */
 export function openNodes(was: number, taught: number, asleep = 0, free = false): Open {
-  const key = (was * 256 + taught) * 32 + (free ? 16 : asleep); let out = openMemo.get(key); if (!out) openMemo.set(key, out = Object.assign([...new Set([MID, MOVE_NODES[was], COMBO_NODES[was], GIFT_NODES[was], ...MOVES.flatMap((_, i) => taught >> i & 1 ? [MOVE_NODES[i]] : [])])], { asleep: free ? 0 : asleep, free })); return out;
+  const masks = 2 ** ELEMENTS.length, key = (was * 256 + taught) * (masks * 2) + (free ? masks : asleep); let out = openMemo.get(key); if (!out) openMemo.set(key, out = Object.assign([...new Set([MID, MOVE_NODES[was], COMBO_NODES[was], GIFT_NODES[was], ...MOVES.flatMap((_, i) => taught >> i & 1 ? [MOVE_NODES[i]] : [])])], { asleep: free ? 0 : asleep, free })); return out;
 }
 export type Open = readonly number[] & { readonly asleep?: number; readonly free?: boolean };
 export const timesIn = (has: readonly number[], id: number) => has.reduce((n, i) => n + (i === id ? 1 : 0), 0);
@@ -374,7 +409,7 @@ export const pointsIn = (has: readonly number[], el: number) => has.reduce((n, i
 export const sleeps = (open: Open, id: number) => TREE[id]?.skill !== undefined && Boolean((open.asleep ?? 0) >> TREE[id].el! & 1);
 /** Points in one region. */
 export const pointsAt = (has: readonly number[], at: number) => has.reduce((n, i) => n + (TREE[i].at === at ? 1 : 0), 0);
-/** A Necromancer capstone counts only its own specialization, not the other lane. */
+/** A specialization capstone counts only its own specialization, not the other lane. */
 export const pointsInPath = (has: readonly number[], n: TreeNode) => n.spec ? has.reduce((sum, id) => sum + Number(TREE[id].at === n.at && TREE[id].spec === n.spec), 0) : pointsAt(has, n.at);
 /** Points still missing in the element, or for a power in its path, before this can be taken. */
 export const lacking = (open: Open, has: readonly number[], id: number) => { const n = TREE[id]; if (n?.kind === 'feat') return open.free ? 0 : Math.max(0, FEAT_NEEDS - pointsInPath(has, n)); const need = n?.skill === undefined || open.free ? 0 : SKILLS[n.skill].need; return need ? Math.max(0, need - pointsIn(has, n.el!)) : 0; };

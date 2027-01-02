@@ -37,7 +37,7 @@ export const BONUSES: readonly Bonus[] = [
   { word: 'Ready', key: 'cd', top: -0.035, slots: 'hkw' }, { word: 'Thrifty', key: 'cost', top: -0.05, slots: 'hcf' }, { word: 'Tireless', key: 'sta', top: 0.08, slots: 'ckf' }, { word: 'Steadfast', key: 'block', top: -0.1, slots: 'cg' }, { word: 'Light', key: 'dodge', top: -0.07, slots: 'kf' }, { word: 'Fleet', key: 'run', top: 0.02, slots: 'f' },
   { word: 'Mending', key: 'heal', top: 0.12, slots: 'hck' }, { word: 'Weighty', key: 'poi', top: 0.1, slots: 'gw' }, { word: 'Sweeping', key: 'area', top: 0.06, slots: 'w' }, { word: 'Eager', key: 'chg', top: -0.07, slots: 'gw' }, { word: 'Far-eyed', key: 'shot', top: 0.08, slots: 'hg' }, { word: 'Finder\'s', key: 'luck', top: 0.12, slots: 'hkf' },
   { word: 'Honed', key: 'own', top: 0.12, slots: 'w' }, { word: 'Piercing', key: 'edge', top: 0.05, slots: 'w' }, { word: 'Swift', key: 'tempo', top: 0.04, slots: 'w' },
-  { word: 'Windswept', key: 'e4', top: 0.12, slots: 'hkgw' }, { word: 'Stoneforged', key: 'e5', top: 0.12, slots: 'hkgw' }, { word: 'Tidal', key: 'e6', top: 0.12, slots: 'hkgw' }, { word: 'Radiant', key: 'e7', top: 0.12, slots: 'hkgw' },
+  { word: 'Windswept', key: 'e4', top: 0.12, slots: 'hkgw' }, { word: 'Stoneforged', key: 'e5', top: 0.12, slots: 'hkgw' }, { word: 'Tidal', key: 'e6', top: 0.12, slots: 'hkgw' }, { word: 'Radiant', key: 'e7', top: 0.12, slots: 'hkgw' }, { word: 'Venomous', key: 'e8', top: 0.12, slots: 'hkgw' },
 ];
 /** What makes a legendary piece one: a rule from the trees, open to everyone. */
 export interface Power { of: string; rule: Rule; text: string }
@@ -79,7 +79,14 @@ export const nameOf = (it: Item) => (it.p >= 0 ? `${baseOf(it).name} of ${POWERS
 export type Dice = () => number;
 const pick = (w: readonly number[], d: Dice) => { let n = d() * w.reduce((a, b) => a + b, 0); for (let i = 0; i < w.length; i++) if ((n -= w[i]) < 0) return i; return w.length - 1; };
 const roll = (d: Dice) => Math.floor(d() * 101);
-function bonuses(b: number, count: number, d: Dice): Item['a'] { const letter = SLOT_LETTER[BASES[b].slot], open = BONUSES.map((_, i) => i).filter(i => BONUSES[i].slots.includes(letter) && !(BONUSES[i].key === 'spl' && BASES[b].weapon >= 0 && WEAPONS[BASES[b].weapon].way !== 'magic')), out: Item['a'] = []; while (out.length < count && open.length) out.push([open.splice(Math.floor(d() * open.length), 1)[0], roll(d)]); return out; }
+function bonuses(b: number, count: number, d: Dice): Item['a'] {
+  const letter = SLOT_LETTER[BASES[b].slot], open = BONUSES.map((_, i) => i).filter(i => BONUSES[i].slots.includes(letter) && !(BONUSES[i].key === 'spl' && BASES[b].weapon >= 0 && WEAPONS[BASES[b].weapon].way !== 'magic')), out: Item['a'] = [];
+  // Add Poison within the existing elemental share rather than diluting every non-elemental affix.
+  const poison = BONUSES.findIndex(q => q.key === 'e8'), place = open.indexOf(poison); let venom = place >= 0; if (venom) open.splice(place, 1);
+  while (out.length < count && open.length) { const x = d() * open.length, i = Math.floor(x), id = open[i]; if (venom && /^e\d$/.test(BONUSES[id].key) && x - i < 1 / ELEMENTS.length) { out.push([poison, roll(d)]); venom = false; } else out.push([open.splice(i, 1)[0], roll(d)]); }
+  if (venom && out.length < count) out.push([poison, roll(d)]);
+  return out;
+}
 export function make(b: number, r: number, lv: number, d: Dice): Item {
   const it: Item = { i: 0, b, r, lv: Math.min(HIGHEST, Math.max(1, lv)), a: bonuses(b, BONUS_COUNT[r], d), g: [], u: 0, p: r >= 4 ? Math.floor(d() * POWERS.length) : -1 }, most = socketsMost(it);
   return { ...it, g: Array.from({ length: Math.min(most, r === 5 ? most : Math.floor(d() * (r / 2 + 0.6))) }, () => -1) };

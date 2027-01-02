@@ -1,5 +1,5 @@
 // The six later classes: spirits that rise, marks and stray shots, other bodies, energy, machines and songs. Each does what its node says, and nothing without it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, NECROMANCER, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf } from '../src/sim/progress.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf } from '../src/sim/progress.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { ELEMENTS, POISON, skillAt } from '../src/sim/skills.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts';
 type Stage = ReturnType<typeof stage>; const of = (q: Stage, kind: BoltKind) => [...q.s.bolts.values()].filter(b => b.kind === kind), with1 = (...r: Rule[]) => stage(r.map(ruled)), big = (q: Stage) => { q.go(90, BTN.attack); q.go(60); }, fells = (q: Stage, e = q.es[0]) => { e.hp = 1; q.hit(e); };
 const gun = (q: Stage, id: WeaponId = 'pistol') => { const w = weaponAt(id); become(q.p, { ...q.p.b, w: [w, 1, 2] }); return { weapon: w }; }, friend = (q: Stage, x = 62) => { const f = Object.assign(newPlayer(1, 'B'), { x, y: 120 }); become(f, having([])); f.hp = f.maxHp; q.s.players.set(1, f); return f; };
 test('Necromancer: what falls rises, fights, and fades', () => {
@@ -90,9 +90,9 @@ test('Underworld attacks damage, bind and reap enemies without creating servants
   const reaper = with1('soulreap'); reaper.p.hp = 50; reaper.p.mp = 10; fells(reaper); assert.ok(reaper.p.hp > 50); assert.ok(reaper.p.mp >= 18); assert.equal(of(reaper, 'shade').length, 0);
 });
 
-test('Necromancer lanes have equal counts, independent entrances and capstone budgets', () => {
+test('Necromancer and Assassin lanes have equal counts, independent entrances and capstone budgets', () => {
   const fresh = { ...newBuild(), k: 0, lv: 50 };
-  for (const spec of ['undead', 'underworld'] as const) {
+  for (const spec of ['undead', 'underworld', 'ninja', 'hitman'] as const) {
     const nodes = TREE.filter(n => n.spec === spec), power = nodes.find(n => n.kind === 'feat')!;
     assert.equal(nodes.length, 24);
     assert.equal(nodes.reduce((n, q) => n + q.max, 0), 46);
@@ -101,7 +101,7 @@ test('Necromancer lanes have equal counts, independent entrances and capstone bu
       assert.ok(n.links.every(id => id === MOVE_NODES[0] || TREE[id].spec === spec), n.name);
       assert.ok(pathTo(openOf(fresh), [], n.id).every(id => TREE[id].spec === spec), n.name);
     }
-    const other = TREE.filter(n => n.at === NECROMANCER && n.spec !== spec && n.kind !== 'feat').flatMap(n => Array(n.max).fill(n.id));
+    const other = TREE.filter(n => n.at === power.at && n.spec !== spec && n.kind !== 'feat').flatMap(n => Array(n.max).fill(n.id));
     assert.equal(lacking(openOf(fresh), other, power.id), FEAT_NEEDS);
     let b = fresh;
     for (const n of nodes.filter(n => n.kind !== 'feat')) {
@@ -115,4 +115,42 @@ test('Necromancer lanes have equal counts, independent entrances and capstone bu
     assert.equal(b.n.length, 46);
     assert.deepEqual(readBuild(JSON.parse(JSON.stringify(b))).n, b.n);
   }
+});
+
+test('Ninja Smoke Step hides during combat, ends on a hit and obeys its cooldown', () => {
+  const q = with1('smokestep'); q.go(1, BTN.dodge); assert.ok(q.s.hidden(q.p)); q.hit(); assert.ok(!q.s.hidden(q.p));
+  q.go(60); q.p.sta = 100; q.go(1, BTN.dodge); assert.ok(!q.s.hidden(q.p)); q.go(480); q.p.sta = 100; q.go(1, BTN.dodge); assert.ok(q.s.hidden(q.p)); q.go(91); assert.ok(!q.s.hidden(q.p));
+  const calm = with1('smokestep'); calm.s.enemies.clear(); calm.go(1, BTN.dodge); assert.ok(!calm.s.hidden(calm.p));
+});
+test('Hitman marks one target, executes wounded contracts, and earns a clean exit', () => {
+  const q = stage(['contract','execution','pointblank','cleanexit'].map(r => ruled(r as Rule)), [2, 2.5]); const shot = gun(q);
+  const first = q.hit(q.es[0], { ...shot, fin: true }); assert.ok(q.hit(q.es[0], shot) > first); assert.equal(q.hit(q.es[1], shot), first);
+  q.es[0].hp = q.es[0].maxHp * .2; assert.ok(q.hit(q.es[0], shot) > first * 1.25);
+  q.p.sta = 30; q.es[0].hp = 1; q.hit(q.es[0], shot); assert.ok(q.p.sta >= 55);
+  const before = q.hit(q.es[1], {...shot,fin:true}); assert.ok(q.hit(q.es[1], shot) > before);
+  const far = stage([ruled('pointblank')], [5]), near = with1('pointblank'); assert.ok(near.hit(near.es[0],gun(near)) > far.hit(far.es[0],gun(far)));
+});
+test('Final Contract is delayed, single-target, and cannot repeat during cooldown', () => {
+  const q = stage([ruled('finalcontract')], [2, 3]), shot = gun(q), other = q.es[1].hp;
+  q.hit(q.es[0], { ...shot, fin: true }); const hp = q.es[0].hp; assert.equal(q.said('finalcontract'), 1);
+  q.go(17); assert.equal(q.es[0].hp,hp); q.go(2); assert.ok(q.es[0].hp < hp); assert.equal(q.es[1].hp,other);
+  q.hit(q.es[0], { ...shot, fin: true }); assert.equal(q.said('finalcontract'),1);
+  const melee = with1('finalcontract'); melee.hit(melee.es[0],{fin:true}); assert.equal(melee.said('finalcontract'),0);
+});
+test('Poison spells deal delayed damage, refresh without stacking, and spread on defeat', () => {
+  const q = stage([], [2, 3]); const t = [...q.p.b.t]; t[skillAt('contagion')] = 1; t[skillAt('virulence')] = 2;
+  become(q.p, {...q.p.b,t,s:[skillAt('venom'),skillAt('miasma'),-1],e:ELEMENTS.map(()=>3)});
+  q.spell(0); assert.ok(q.es[0].poison > 0); const hp = q.es[0].hp; q.go(32); assert.ok(q.es[0].hp < hp);
+  const hp2 = q.es[1].hp; q.es[0].hp=1; q.hit(); assert.ok(q.es[1].poison>0); q.go(32); assert.ok(q.es[1].hp<hp2);
+  q.p.act = 'idle'; q.spell(1); q.go(180); assert.ok(q.s.events.filter(e=>e.k==='blast' && BLASTS[e.n]==='miasma' && e.r!>2).length>=6);
+  q.go(361); assert.equal(q.es[1].poison,0);
+  const edge=with1('venomedge'); const normal=edge.hit(); edge.es[0].poison=100; assert.ok(edge.hit()>normal);
+});
+
+test('room snapshots show poison to both nearby clients', () => {
+  const r = new Room(7, () => 't'), got: { es?: unknown[][] }[] = [{},{}];
+  [0,1].forEach(i=>r.join('P'+i,m=>{if(m.t==='s') got[i]=m as never;}));
+  const [a,b]=[...r.sim.players.values()]; b.x=a.x; b.y=a.y;
+  const e=newEnemy('9,9,0','meadow',a.x+1,a.y,10); e.poison=360; e.poisonNext=r.sim.tick+30; e.poisonBy=a.id; e.poisonDmg=5; r.sim.enemies.set(e.id,e);
+  for(let i=0;i<3;i++)r.step(); for(const snap of got)assert.ok(Number(snap.es!.find(row=>row[0]===e.id)![11]) & 8192);
 });

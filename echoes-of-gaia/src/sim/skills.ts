@@ -1,4 +1,4 @@
-// Magic: eight elements, two per region, sixteen spells and twenty-four lasting skills. Each is a node in the tree (tree.ts) and is learned there.
+// Magic: nine elements, eighteen spells and twenty-seven lasting skills. Each is a node in the tree (tree.ts) and is learned there.
 // Every number a player reads is produced by the same functions the rules use.
 import type { Biome } from './atlas.ts';
 export const KINDS: readonly Biome[] = ['meadow', 'amber', 'frost', 'fen'];
@@ -7,18 +7,20 @@ export const ELEMENTS = [
   { name: 'Rime', color: '#8fdcff', beats: 'Cinderbacks', region: 'Palefrost' }, { name: 'Gloam', color: '#c39bff', beats: 'Rimehares', region: 'Gloamfen' },
   { name: 'Gale', color: '#92f3df', beats: 'Sproutcaps', region: 'Hearthmeadow' }, { name: 'Stone', color: '#d9ad78', beats: 'Rimehares', region: 'Emberwold' },
   { name: 'Tide', color: '#579dff', beats: 'Cinderbacks', region: 'Palefrost' }, { name: 'Radiance', color: '#fff2a1', beats: 'Bogglows', region: 'Gloamfen' },
+  { name: 'Poison', color: '#b5e84e', beats: 'Sproutcaps', region: 'Hearthmeadow' },
 ] as const;
+export const POISON = 8, VENOM = { time: 360, every: 30, tick: 0.14 };
 /** Echoes needed before an element answers. Each first weapon leans towards one from the start. */
 export const ECHOES = 3;
 /** What a creature is made of. el: its element. pure: nothing of that element can hurt it. hide: strikes and shots do half. */
 export interface Nature { el: number; pure: boolean; hide: boolean }
 export const natural = (kind: Biome): Nature => ({ el: KINDS.indexOf(kind), pure: false, hide: false });
 /** Preserve the four original affinities. Each region also has one alternate weakness. */
-const WEAK = [[1,4], [2,6], [3,5], [0,7], [5], [6], [7], [4]];
+const WEAK = [[1,4,POISON], [2,6], [3,5], [0,7], [5], [6], [7], [4], [1,7]];
 export const affinity = (el: number, n: Nature) => el < 0 ? 1 : el === n.el ? n.pure ? 0 : 0.6 : WEAK[n.el]?.includes(el) ? 1.5 : 1;
 /** Both kinds of echoes can be earned in the same region; original element indices do not move. */
-export const echoesFor = (kind: Biome) => { const i = KINDS.indexOf(kind); return i < 0 ? [] : [i, i + 4]; };
-export const elementTurn = (el: number) => 22.5 + (el % 4) * 90 + (el >= 4 ? 45 : 0);
+export const echoesFor = (kind: Biome) => { const i = KINDS.indexOf(kind); return i < 0 ? [] : i === 0 ? [i, i + 4, POISON] : [i, i + 4]; };
+export const elementTurn = (el: number) => 22.5 + (el < 4 ? el * 2 : el < 8 ? (el - 4) * 2 + 1 : 8) * 40;
 export const HIDE = 0.5;
 export type SkillKind = 'spell' | 'lasting' | 'deepens' | 'crown';
 export interface Spell { mp: number; /** Ticks before it can be cast again. */ cd: number; /** Strength at a rank, as a multiple of attack, or a share of full health for healing and wards. */ power: (r: number) => number }
@@ -33,6 +35,7 @@ export const HOLD = lin(60, 12), WARD_TIME = 480, BLOOM = { r: 3, pulses: 6, eve
 export const briar = lin(1.4, 0.2), bloom = lin(0.18, 0.04), cinder = lin(1.6, 0.25), ring = lin(2.1, 0.3), shard = lin(0.75, 0.1), ward = lin(0.2, 0.05), wisp = lin(0.95, 0.12), tow = lin(1.1, 0.18);
 export const wisps = (r: number) => r >= 5 ? 3 : 2;
 export const gust = lin(1.35, 0.22), cyclone = lin(0.85, 0.13), spike = lin(1.8, 0.26), bulwark = lin(0.2, 0.04), surge = lin(1.45, 0.22), rain = lin(0.16, 0.04), beam = lin(1.45, 0.23), sanctuary = lin(0.12, 0.025);
+export const venomBolt = lin(1.1, 0.17), miasma = lin(0.35, 0.07);
 export const SKILLS: readonly Skill[] = [
   S(0, 'briar', 'Briar Line', 20, 240, briar, (r, k) => `Roots burst out in a line ahead for ${hits(briar(r) * k)} and hold creatures for ${(HOLD(r) / 60).toFixed(1)} seconds.`),
   L(0, 'roots', 'Deep Roots', (r, k) => `+${few(4 * r * k)}% health.`),
@@ -74,6 +77,12 @@ export const SKILLS: readonly Skill[] = [
   S(7, 'sanctuary', 'Sanctuary', 32, 720, sanctuary, (r,k) => `Allies within 4 tiles gain a ward worth ${pct(sanctuary(r)*k)} of full health for 8 seconds.`),
   D(7, 'bright', 'Brilliance', (r,k) => `Sunbeam deals ${few(10*r*k)}% more damage.`),
   C(7, 'dawnlight', 'Dawnlight', 'Radiance spells heal you and nearby living allies for 5% of full health.'),
+  S(POISON, 'venom', 'Venom Bolt', 18, 90, venomBolt, (r,k) => `A venomous projectile strikes for ${hits(venomBolt(r)*k)} and poisons its target for 6 seconds.`),
+  L(POISON, 'toxicity', 'Toxic Affinity', (r,k) => `+${few(6*r*k)}% Poison damage.`),
+  S(POISON, 'miasma', 'Miasma', 30, 420, miasma, (r,k) => `A toxic cloud at a point ahead pulses six times for ${hits(miasma(r)*k)} each over 3 seconds and refreshes poison.`),
+  D(POISON, 'virulence', 'Virulence', (r,k) => `Poison damage over time is ${few(20*r*k)}% stronger.`),
+  C(POISON, 'contagion', 'Contagion', 'Defeated poisoned enemies spread their remaining venom to nearby enemies.'),
+
 ];
 export const skillAt = (id: string) => SKILLS.findIndex(s => s.id === id);
 export const CAST = { at: 8, end: 21 };

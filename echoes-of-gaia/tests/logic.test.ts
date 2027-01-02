@@ -1,5 +1,5 @@
 import test from 'node:test'; import { guardLabel, loadsText } from '../src/ui/copy.ts'; import { showMana, ATTRIBUTES, CARDS, MAGICS, pageNodes, spotOf, NODE_R } from '../src/ui/logic.ts'; import { born, newBuild } from '../src/sim/progress.ts'; import assert from 'node:assert/strict';
-import { crowded, PLACES_TOTAL, countFound, helps, bearing, canTravel, cleanCode, clockText, findNodes, firstPage, markOf, nodeTowards, offer, usable, onMap, helpFrom } from '../src/ui/logic.ts'; import { grow, practiceBuild } from '../src/sim/progress.ts'; import { STYLES } from '../src/sim/styles.ts'; import { TREE, MOVE_NODES, BRANCHES, NECROMANCER, REGIONS } from '../src/sim/tree.ts'; import { WEAPONS, weaponAt } from '../src/sim/weapons.ts'; import { Explored, GRID } from '../src/client/explored.ts'; import { LANDMARKS } from '../src/sim/atlas.ts';
+import { crowded, PLACES_TOTAL, countFound, helps, bearing, canTravel, cleanCode, clockText, findNodes, firstPage, markOf, nodeTowards, offer, usable, onMap, helpFrom } from '../src/ui/logic.ts'; import { grow, practiceBuild } from '../src/sim/progress.ts'; import { STYLES } from '../src/sim/styles.ts'; import { TREE, MOVE_NODES, BRANCHES, NECROMANCER, ASSASSIN, dualClass, REGIONS } from '../src/sim/tree.ts'; import { WEAPONS, weaponAt } from '../src/sim/weapons.ts'; import { Explored, GRID } from '../src/client/explored.ts'; import { LANDMARKS } from '../src/sim/atlas.ts';
 test('a new journey shows its road neighbours as rumours and hides the rest', () => { const m = LANDMARKS.map((_, i) => markOf(i, 1, 1, 0)); assert.equal(m[0], 'home'); assert.deepEqual(m.map((v, i) => v === 'rumour' ? i : -1).filter(i => i >= 0), [1, 2, 3, 9]); assert.equal(m[7], 'hidden'); });
 test('there is always a rumour to follow until everything is found', () => { let found = 1; for (let n = 1; n < PLACES_TOTAL; n++) { const next = LANDMARKS.findIndex((_, i) => markOf(i, found, 1, 0) === 'rumour'); assert.ok(next > 0); found |= 1 << next; } assert.equal(countFound(found), PLACES_TOTAL); assert.equal(countFound(found, true), 0); LANDMARKS.forEach((l, i) => { if (l.kind === 'hollow') { assert.equal(markOf(i, found, 1, 0), 'hidden', 'nothing gives a secret away'); assert.equal(markOf(i, found | 1 << i, 1, 0), 'found'); } }); });
 test('travel is offered only from a waystone to another attuned one', () => { assert.equal(canTravel(3, 'attuned', 0), true); assert.equal(canTravel(3, 'attuned', -1), false); assert.equal(canTravel(3, 'found', 0), false); assert.equal(canTravel(0, 'home', 0), false); });
@@ -32,7 +32,7 @@ test('the block button and the mana bar follow the weapon in hand', () => {
 });
 test('names on the tree do not cover each other', () => { for (const tall of [false, true]) assert.deepEqual(crowded(tall).filter(q => q[1] > 200), []); });
 test('classes are built apart: nothing else on the page of a class, and no class on any other page', () => {
-  const pages = REGIONS.map((_, i) => i).slice(BRANCHES); assert.equal(pages.length, 12); for (const p of pages) { const on = pageNodes(p); assert.equal(on.length, p === NECROMANCER ? 48 : 23); assert.ok(on.every(n => n.at === p)); } for (const p of [ATTRIBUTES, MAGICS]) assert.ok(pageNodes(p).every(n => n.at < BRANCHES)); assert.equal(pageNodes(CARDS).length, 0); assert.deepEqual(new Set([ATTRIBUTES, MAGICS, ...pages].flatMap(p => pageNodes(p).map(n => n.id))).size, TREE.length, 'and nothing is left out');
+  const pages = REGIONS.map((_, i) => i).slice(BRANCHES); assert.equal(pages.length, 12); for (const p of pages) { const on = pageNodes(p); assert.equal(on.length, dualClass(p) ? 48 : 23); assert.ok(on.every(n => n.at === p)); } for (const p of [ATTRIBUTES, MAGICS]) assert.ok(pageNodes(p).every(n => n.at < BRANCHES)); assert.equal(pageNodes(CARDS).length, 0); assert.deepEqual(new Set([ATTRIBUTES, MAGICS, ...pages].flatMap(p => pageNodes(p).map(n => n.id))).size, TREE.length, 'and nothing is left out');
 });
 
 test('rendered attribute branches leave clear corridors, including rank rings and the root', () => {
@@ -44,13 +44,15 @@ test('rendered attribute branches leave clear corridors, including rank rings an
   }
 });
 
-test('the Necromancer lanes are visually separated on landscape and portrait screens', () => {
-  const nodes = pageNodes(NECROMANCER);
+test('the Necromancer and Assassin lanes are visually separated on landscape and portrait screens', () => {
+  for (const [at, first, second] of [[NECROMANCER, 'undead', 'underworld'], [ASSASSIN, 'ninja', 'hitman']] as const) {
+  const nodes = pageNodes(at);
   for (const tall of [false, true]) {
     assert.deepEqual(crowded(tall).filter(([name]) => nodes.some(n => n.name === name)), []);
-    for (const a of nodes.filter(n => n.spec === 'undead')) for (const b of nodes.filter(n => n.spec === 'underworld')) {
+    for (const a of nodes.filter(n => n.spec === first)) for (const b of nodes.filter(n => n.spec === second)) {
       const p = spotOf(a, tall), q = spotOf(b, tall);
       assert.ok(Math.hypot(p.x-q.x,p.y-q.y)-NODE_R[a.kind]-NODE_R[b.kind]>=100, a.name+' / '+b.name);
     }
+  }
   }
 });

@@ -15,6 +15,8 @@ const DRAW: Record<string, (g: Sculpt) => void> = {
   surge: g => {const c=M('#244888 #579dff #d1f2ff');for(let j=0;j<3;j++)g.next().limb([-10,0,-7+j*6],[8,0,2+j*5],2.4,0.5,c);},
   rain: g => {const c=M('#244888 #579dff #d1f2ff');for(const [x,z] of [[-6,3],[0,7],[7,1],[-3,-5],[5,-7]])g.next().limb([x,0,z+4],[x,0,z],0.4,2,c).ball([x,0,z-1],2,c);},
   beam: g => {g.next().limb([-10,0,-8],[9,0,8],1.8,3.4,GOLD).ball([7,0,6],3.7,GOLD);},
+  venom: g => { const c = M('#365722 #6c9f2c #b6e657 #eaffac'); g.next().limb([-10,0,-8],[6,0,5],1,4,c).ball([6,0,5],4,c); g.next().ball([8,3,6],1.5,GOLD); },
+  miasma: g => { const c = M('#344926 #729832 #b5da4a #ebffad'); ring(g,6,7,p=>g.next().ball(p,3.6,c)); g.next().ball([0,2,1],5,c); },
   sanctuary: g => {ring(g,8,10,p=>g.next().ball(p,1.7,GOLD));g.next().limb([0,0,-6],[0,0,6],1.5,1.5,GOLD).limb([-6,0,0],[6,0,0],1.5,1.5,GOLD);},
 };
 const pics = new Map<string, HTMLCanvasElement>(), memo = new Map<string, string>();
