@@ -25,7 +25,7 @@ export const elementTurn = (el: number) => 22.5 + (el < 4 ? el * 2 : el < 8 ? (e
 export const HIDE = 0.5;
 export type SkillKind = 'spell' | 'lasting' | 'deepens' | 'crown';
 export interface Spell { mp: number; /** Ticks before it can be cast again. */ cd: number; /** Strength at a rank, as a multiple of attack, or a share of full health for healing and wards. */ power: (r: number) => number }
-export const CLASS_ART_NAMES = { ninja: 'Ninja', hitman: 'Hitman', undead: 'Undead Commander', underworld: 'Underworld Caster', spellblade: 'Spellblade', berserker: 'Berserker', hunter: 'Beast Hunter', druid: 'Druid', paladin: 'Paladin', deadeye: 'Deadeye', wildskin: 'Wildskin', monk: 'Monk', artillerist: 'Artillerist', chanter: 'Chanter', alchemist: 'Alchemist' } as const;
+export const CLASS_ART_NAMES = { ninja: 'Ninja', hitman: 'Hitman', undead: 'Undead Commander', underworld: 'Underworld Caster', spellblade: 'Spellblade', bloodreaver: 'Blood Reaver', juggernaut: 'Juggernaut', hunter: 'Beast Hunter', druid: 'Druid', paladin: 'Paladin', deadeye: 'Deadeye', wildskin: 'Wildskin', monk: 'Monk', artillerist: 'Artillerist', chanter: 'Chanter', alchemist: 'Alchemist' } as const;
 export type ClassArt = keyof typeof CLASS_ART_NAMES;
 export interface Skill { /** Class abilities share the quick slots, but are not elemental magic. */ art?: ClassArt; tint?: number; id: string; el: number; name: string; kind: SkillKind; max: number; /** Points that must lie in this element first. */ need: number; /** At a rank. k: how much other nodes strengthen it, 1 for not at all. */ text: (r: number, k?: number) => string; spell?: Spell }
 const pct = (n: number) => Math.round(n * 100) + '%', few = (n: number) => +n.toFixed(1), hits = (n: number) => `${pct(n)} of your attack`;
@@ -48,11 +48,11 @@ export const artWeapon = (s: Skill | undefined, w: Weapon) => {
     case 'ninja': return w.id === 'sword' || w.id === 'knives';
     case 'hitman': return w.family === 'Firearms';
     case 'deadeye': return w.way === 'shot';
-    case 'berserker': return w.way === 'strike' || w.id === 'gauntlets';
+    case 'bloodreaver': case 'juggernaut': return w.way === 'strike' || w.id === 'gauntlets';
     default: return true;
   }
 };
-export const artRequirement = (s: Skill) => s.art === 'ninja' ? 'Requires a sword or dual knives' : s.art === 'hitman' ? 'Requires a firearm' : s.art === 'deadeye' ? 'Requires a ranged weapon' : s.art === 'berserker' ? 'Requires a melee weapon or gauntlet' : 'Any weapon';
+export const artRequirement = (s: Skill) => s.art === 'ninja' ? 'Requires a sword or dual knives' : s.art === 'hitman' ? 'Requires a firearm' : s.art === 'deadeye' ? 'Requires a ranged weapon' : (s.art === 'bloodreaver' || s.art === 'juggernaut') ? 'Requires a melee weapon or gauntlet' : 'Any weapon';
 export const SKILLS: readonly Skill[] = [
   S(0, 'briar', 'Briar Line', 20, 240, briar, (r, k) => `Roots burst out in a line ahead for ${hits(briar(r) * k)} and hold creatures for ${(HOLD(r) / 60).toFixed(1)} seconds.`),
   L(0, 'roots', 'Deep Roots', (r, k) => `+${few(4 * r * k)}% health.`),
@@ -114,9 +114,9 @@ export const SKILLS: readonly Skill[] = [
   art('spellblade', 'runeblade', 'Runic Blade', 4, 18, 360, 1.6, p => `Send a blade wave of your weapon’s element (Gale if uninfused) through up to three enemies for ${hits(p)}.`),
   art('spellblade', 'arcaneedge', 'Arcane Edge', 3, 22, 480, 1.9, p => `Unleash an elemental blade ring for ${hits(p)} and briefly empower weapon attacks.`),
   art('spellblade', 'spellburst', 'Spellblade Cascade', 7, 28, 660, 0.9, p => `Release three arcs of your weapon element (Gale if uninfused), each for ${hits(p)}.`),
-  art('berserker', 'bloodcleave', 'Blood Cleave', 1, 18, 360, 1.8, p => `Cleave nearby enemies for ${hits(p)}, doubled below half your health.`),
-  art('berserker', 'ragecrash', 'Rage Crash', 5, 22, 480, 2.1, p => `Smash ahead for ${hits(p)} with powerful stagger and knockback.`),
-  art('berserker', 'bloodreap', 'Blood Reap', 1, 26, 660, 1.65, p => `Sweep around you for ${hits(p)} and recover 15% of the damage dealt.`),
+  art('bloodreaver', 'bloodcleave', 'Blood Cleave', 1, 18, 360, 1.8, p => `Cleave nearby enemies for ${hits(p)}, doubled below half your health.`),
+  art('bloodreaver', 'ragecrash', 'Crimson Frenzy', 1, 22, 720, 1, p => `Enter a fury for ${few(6*p)} seconds: melee and gauntlet attacks deal 25% more damage, recover 12% of damage as health and have 20% shorter attack recovery.`),
+  art('bloodreaver', 'bloodreap', 'Blood Reap', 1, 26, 660, 1.65, p => `Sweep around you for ${hits(p)} and recover 15% of the damage dealt.`),
   art('hunter', 'huntersmark', 'Hunter’s Mark', 7, 16, 360, 0.9, p => `Shoot or strike a nearby foe for ${hits(p)} and mark it for bonus damage.`),
   art('hunter', 'beastpounce', 'Beast Pounce', 0, 22, 480, 2.5, p => `Command your living companion to leap at a nearby enemy for ${pct(p)} of its bite damage. Without one, throw a hunting strike for ${hits(p / 2)}.`),
   art('hunter', 'rallybeast', 'Rally Companion', 0, 24, 660, 0.2, p => `Restore ${pct(p)} of your living companion’s full health and half that share to you.`),
@@ -144,6 +144,9 @@ export const SKILLS: readonly Skill[] = [
   art('alchemist', 'corrosiveflask', 'Corrosive Flask', 8, 20, 360, 1.45, p => `Hurl a corrosive flask at a nearby foe or ahead; its 2.5-tile splash deals ${hits(p)} as Blight damage and poisons enemies for 6 seconds.`),
   art('alchemist', 'restorativeelixir', 'Restorative Elixir', 6, 26, 600, 0.18, p => `Break a restorative elixir to heal you and living allies within 5 tiles for ${pct(p)} of full health and restore 15 stamina each.`),
   art('alchemist', 'grandtransmutation', 'Grand Transmutation', 1, 36, 1080, 1.1, p => `Uncork a cascade of three reactions at a nearby foe or ahead: Blight poison, Rime chill and Ember flames. Each eruption deals ${hits(p)} in a 3.1-tile radius. No machines or summons.`),
+  art('juggernaut', 'seismicslam', 'Seismic Slam', 5, 20, 360, 2.1, p => `Smash ahead for ${hits(p)} within 2.4 tiles, with powerful stagger and knockback.`),
+  art('juggernaut', 'unstoppablecharge', 'Unstoppable Charge', 5, 24, 540, 1.65, p => `Rush up to four tiles, stopping at obstacles, hitting each foe in your path once for ${hits(p)} and knocking it back.`),
+  art('juggernaut', 'titansfury', 'Titan’s Fury', 5, 30, 720, .85, p => `Release three shockwaves from your position when cast, each dealing ${hits(p)} to nearby foes with stagger and a final knockback.`),
 ];
 /** Existing node anchors; never append or renumber tree nodes for class skills. */
 export const CLASS_ART_ANCHORS: readonly [ClassArt, string, string][] = [
@@ -156,9 +159,9 @@ export const CLASS_ART_ANCHORS: readonly [ClassArt, string, string][] = [
   ['spellblade', 'Blade and Breath', 'runeblade'],
   ['spellblade', 'Ink on Steel', 'arcaneedge'],
   ['spellblade', 'Thinking Blade', 'spellburst'],
-  ['berserker', 'Red Weather', 'bloodcleave'],
-  ['berserker', 'Loud Heart', 'ragecrash'],
-  ['berserker', 'Taken Back', 'bloodreap'],
+  ['bloodreaver', 'Red Weather', 'bloodcleave'],
+  ['bloodreaver', 'Loud Heart', 'ragecrash'],
+  ['bloodreaver', 'Taken Back', 'bloodreap'],
   ['hunter', 'Same Prey', 'huntersmark'],
   ['hunter', 'Both Ends of the Path', 'beastpounce'],
   ['hunter', 'Shared Kill', 'rallybeast'],
@@ -186,6 +189,9 @@ export const CLASS_ART_ANCHORS: readonly [ClassArt, string, string][] = [
   ['alchemist', 'Corrosive Flask', 'corrosiveflask'],
   ['alchemist', 'Restorative Elixir', 'restorativeelixir'],
   ['alchemist', 'Grand Transmutation', 'grandtransmutation'],
+  ['juggernaut', 'Seismic Slam', 'seismicslam'],
+  ['juggernaut', 'Unstoppable Charge', 'unstoppablecharge'],
+  ['juggernaut', 'Titan’s Fury', 'titansfury'],
 ];
 export const CLASS_ART_ICONS: Readonly<Record<string,string>> = {
   raisedead: 'wisp',
@@ -197,9 +203,12 @@ export const CLASS_ART_ICONS: Readonly<Record<string,string>> = {
   runeblade: 'gust',
   arcaneedge: 'elementaltempest',
   spellburst: 'beam',
-  bloodcleave: 'ring',
-  ragecrash: 'spike',
-  bloodreap: 'cinder',
+  bloodcleave: 'bloodcleave',
+  ragecrash: 'crimsonfrenzy',
+  seismicslam: 'seismicslam',
+  unstoppablecharge: 'unstoppablecharge',
+  titansfury: 'titansfury',
+  bloodreap: 'bloodreap',
   huntersmark: 'executionshot',
   beastpounce: 'shadowstrike',
   rallybeast: 'bloom',

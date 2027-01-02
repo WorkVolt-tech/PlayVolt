@@ -10,7 +10,7 @@ export type Rule = 'guard' | 'glean' | 'flurry' | 'heavydraw' | 'lastword' | 'wi
   | 'venomedge' | 'smokestep' | 'contract' | 'pointblank' | 'cleanexit' | 'execution' | 'risen' | 'warrior' | 'hellfire' | 'soulreap' | 'abysschains' | 'tithe' | 'legion' | 'lament' | 'company' | 'sighted' | 'ricochet' | 'round' | 'powder' | 'longeye' | 'tusks' | 'chase' | 'feral' | 'molt' | 'longskin' | 'inner' | 'supple' | 'mend' | 'flowing' | 'halfstep' | 'snare' | 'turret' | 'springs' | 'pair' | 'works' | 'march' | 'lull' | 'carry' | 'chorus' | 'refill' | Feat
   | 'glass' | 'thinking' | 'blood' | 'rooted' | 'ghost' | 'sure' | 'gambler' | 'well' | 'avalanche' | 'swarm' | 'keeper' | 'shared' | 'pack';
 /** The powers at the end of the paths, in the order events count them. */
-export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale', 'hellgate', 'finalcontract', 'transmutation'] as const;
+export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale', 'hellgate', 'finalcontract', 'transmutation', 'unbreakable'] as const;
 export type Feat = typeof FEATS[number];
 /** The three ways a weapon fights, in the order links count them. */
 export const FIGHTS = ['strike', 'magic', 'shot'] as const;
@@ -18,15 +18,15 @@ export const fightOf = (weapon: number) => FIGHTS.indexOf(WEAPONS[weapon].way);
 /** A finishing blow in one way of fighting lifts the next hit in another: harder, or surely critical. */
 export interface Link { from: number; to: number; gift: 'hard' | 'sure' }
 export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key' | 'spell' | 'feat';
-export type Specialization = 'undead' | 'underworld' | 'ninja' | 'hitman' | 'artillerist' | 'alchemist';
-export const SPEC_NAMES: Record<Specialization, string> = { undead: 'Undead Commander', underworld: 'Underworld Caster', ninja: 'Ninja', hitman: 'Hitman', artillerist: 'Artillerist', alchemist: 'Alchemist' };
+export type Specialization = 'undead' | 'underworld' | 'ninja' | 'hitman' | 'artillerist' | 'alchemist' | 'bloodreaver' | 'juggernaut';
+export const SPEC_NAMES: Record<Specialization, string> = { undead: 'Undead Commander', underworld: 'Underworld Caster', ninja: 'Ninja', hitman: 'Hitman', artillerist: 'Artillerist', alchemist: 'Alchemist', bloodreaver: 'Blood Reaver', juggernaut: 'Juggernaut' };
 export interface TreeNode { id: number; /** Independent class specialization. */ spec?: Specialization; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
 export interface Region { name: string; text: string; /** Degrees, clockwise from the top. A class has a page to itself and lies along it. */ turn: number }
 /** The six branches of the attributes, then the classes. A class has a path of its own; nobody has to choose one, and nobody is held to one. */
 export const REGIONS: readonly Region[] = [
   { name: 'Magic', text: 'Spells, mana, and the weapons that carry them.', turn: 330 }, { name: 'Might', text: 'Heavy weapons, big swings, and creatures too dazed to answer.', turn: 270 }, { name: 'Agility', text: 'Speed, light weapons, and never being where the blow lands.', turn: 210 },
   { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 150 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 90 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 30 },
-  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'Ninja shadow, venom and elemental blade arts, or Hitman firearm techniques and contracts.', turn: 90 },
+  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Blood Reaver thrives on risk and life steal; Juggernaut crushes foes with heavy impacts and relentless fortitude.', turn: 90 }, { name: 'Assassin', text: 'Ninja shadow, venom and elemental blade arts, or Hitman firearm techniques and contracts.', turn: 90 },
   { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 90 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 90 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 90 },
   { name: 'Necromancer', text: 'Raise undead creatures and warriors, or unleash hellfire and the powers of the underworld without summons.', turn: 90 }, { name: 'Deadeye', text: 'Pick one, and do not miss. The shot goes on without you.', turn: 90 }, { name: 'Wildskin', text: 'Three other bodies: one that holds, one that runs, one that flies.', turn: 90 },
   { name: 'Monk', text: 'Every hit gathers something. Then you let it go.', turn: 90 }, { name: 'Artificer', text: 'Artillerist machines and heavy ordnance, or Alchemist concoctions, healing elixirs and volatile reactions.', turn: 90 }, { name: 'Chanter', text: 'Songs that strengthen whoever can hear them, you first.', turn: 90 },
@@ -34,12 +34,13 @@ export const REGIONS: readonly Region[] = [
 export const BRANCHES = 6;
 export const ASSASSIN = REGIONS.findIndex(r => r.name === 'Assassin');
 export const NECROMANCER = REGIONS.findIndex(r => r.name === 'Necromancer');
+export const BERSERKER = REGIONS.findIndex(r => r.name === 'Berserker');
 export const ARTIFICER = REGIONS.findIndex(r => r.name === 'Artificer');
 /** How far the circle in the middle reaches. */
 export const RIM = 440;
 /** How many classes there are, and where each one's page lies: far from everything else, so nothing on it is ever near something of another page. */
 export const CLASS_COUNT = REGIONS.length - BRANCHES;
-export const dualClass = (at: number) => at === NECROMANCER || at === ASSASSIN || at === ARTIFICER;
+export const dualClass = (at: number) => at === NECROMANCER || at === ASSASSIN || at === ARTIFICER || at === BERSERKER;
 const FAR = 6000;
 export const pageAt = (at: number) => at < BRANCHES ? 0 : FAR * (at - BRANCHES + 1);
 
@@ -109,7 +110,7 @@ const PATHS: readonly Path[] = [
     near: [lot({ name: 'Red Weather', rule: 'red', fx: { hp: 0.04 }, text: 'Below half health, weapons do 25% more damage' }, small('Old scars', { hp: 0.05, dmg: 0.02 }), small('No mercy', { cdm: 0.1 })), lot({ name: "Hunter's Change", rule: 'fresh', fx: { dmg: 0.04 }, text: 'After changing weapons, your next hit within 2 seconds does 40% more damage' }, small('Ready straps', { pace: 0.04 }), small('Practised hands', { dmg: 0.05 }))],
     far: [lot({ name: 'Loud Heart', rule: 'frenzy', fx: { hp: 0.03 }, text: 'Every hit adds 3% weapon damage, up to 24%. It fades when you have not hit anything for 3 seconds' }, small('No pause', { pace: 0.04 }), small('Long swing', { dmg: 0.03, area: 0.04 })), lot({ name: 'Taken Back', rule: 'gorge', fx: { hp: 0.04 }, text: 'Defeating a creature returns 5% of your health' }, small('Thick skin', { hp: 0.05 }), small('Rough joy', { dmg: 0.02, heal: 0.06 }))],
     deeds: [{ name: 'Scar Tissue', fx: { hp: 0.06, hurt: -0.03 }, text: 'It has been hit there before' }, { name: 'Never Mind the Blood', rule: 'reckless', fx: { heal: 0.06 }, text: 'Below half health, hitting with a weapon returns 2% of your health' }], tie: ['Stand Clear', 0, 2, 'hard'],
-    ends: [small('Head down', { dmg: 0.03, cdm: 0.04 }), small('Still standing', { hp: 0.05, dmg: 0.02 })], power: { name: 'Not Yet', rule: 'undying', text: 'A blow that would fell you leaves you at 1 health. For the next 6 seconds nothing can fell you, and weapons do 50% more damage. Once every 90 seconds' } },
+    ends: [small('Head down', { dmg: 0.03, cdm: 0.04 }), small('Still standing', { hp: 0.05, dmg: 0.02 })], power: { name: 'Undying Rage', rule: 'undying', text: 'A blow that would fell you leaves you at 1 health. For the next 6 seconds nothing can fell you, and weapons do 50% more damage. Once every 90 seconds' } },
   { way: [3, 3, 1, 3], heart: small('Quiet boots', { crit: 0.02, run: 0.02 }),
     near: [lot({ name: 'Hexblade', rule: 'hex', fx: { dmg: 0.03 }, text: 'Weapons do 18% more to creatures that burn, or are slowed, held or frozen' }, small('Bad omens', { spl: 0.04, dmg: 0.03 }), small('Evil eye', { crit: 0.03 })), lot({ name: 'First Word', rule: 'opening', fx: { crit: 0.02 }, text: 'Weapons do 50% more to a creature that has not been hurt yet' }, small('Held breath, held still', { crit: 0.02, dmg: 0.02 }), small('Patient hands', { cdm: 0.1 }))],
     far: [lot({ name: 'Soft Landing', fx: { dodge: -0.12, run: 0.04, crit: 0.02 }, text: 'Not a leaf moved' }, small('Ash on the soles', { dodge: -0.08, run: 0.01 }), small('Narrow shoulders', { hurt: -0.03 })), lot({ name: 'Nobody Noticed', rule: 'ledger', fx: { cdm: 0.06 }, text: 'Defeating a creature brings your spells back 2 seconds sooner and returns 20 stamina' }, small('Quick exit', { run: 0.03, pace: 0.02 }), small('Clean cut', { crit: 0.02, cdm: 0.05 }))],
@@ -367,6 +368,37 @@ function build(): TreeNode[] {
   ap(240, 0, major('Elemental Synthesis', { spl: 0.05, area: 0.05 }), af6);
   ap(420, 150, major('Philosopher’s Stone', { reg: 0.07, mp: 10 }), af4);
   for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'alchemist';
+  // Berserker: the original path and saved IDs become Blood Reaver, with a separate Juggernaut entrance.
+  at = BERSERKER; const bc = pageAt(at);
+  const bp = (x: number, y: number, n: Partial<TreeNode> & { kind: NodeKind; name: string }, from: number) => add([bc + x, y], n, from);
+  const blood = out.filter(n => n.at === at);
+  bp(-230, -110, major('Blood Rush', { heal: 0.06, dmg: 0.04 }), blood.find(n => n.name === 'Berserker II')!.id);
+  for (const n of out.filter(n => n.at === at)) { n.spec = 'bloodreaver'; if (n.kind === 'step') n.name = n.name.replace('Berserker', 'Blood Reaver'); n.x = bc + Math.round((n.x - bc) * 1.2); n.y = Math.round(n.y * 1.4) - 300; }
+  const jg = bp(-500, 300, minor('Iron Stance', { hp: 0.04, def: 0.04 }), mid);
+  const jg1 = bp(-300, 300, minor('Crushing Blows', { dmg: 0.04, poi: 0.05 }), jg);
+  const jg2 = bp(-110, 300, major('Seismic Slam', { poi: 0.03 }), jg1);
+  const jg3 = bp(60, 300, minor('Solid Footing', { def: 0.04, hurt: -0.025 }), jg2);
+  const jg4 = bp(240, 300, minor('Groundbreaker', { area: 0.06, dmg: 0.03 }), jg3);
+  bp(500, 300, { kind: 'feat', name: 'Unbreakable', rule: 'unbreakable', text: 'When struck below 60% health or by a heavy attack, take 45% less damage and resist stagger for 6 seconds. Once every 24 seconds. You can still be defeated' }, jg4);
+  const jb1 = bp(-300, 450, minor('Weight of Iron', { sta: 0.05, poi: 0.04 }), jg);
+  const jb2 = bp(-110, 450, minor('Gathering Momentum', { run: 0.025, dmg: 0.04 }), jb1);
+  const jb3 = bp(60, 450, major('Unstoppable Charge', { dmg: 0.03 }), jb2);
+  const jb4 = bp(240, 450, minor('Rolling Thunder', { cd: -0.04, poi: 0.05 }), jb3);
+  const jt1 = bp(-300, 150, minor('Tempered Will', { hp: 0.04, hurt: -0.025 }), jg);
+  const jt2 = bp(-110, 150, minor('Mountain Heart', { def: 0.04, sta: 0.05 }), jt1);
+  const jt3 = bp(60, 150, major('Titan’s Fury', { area: 0.04 }), jt2);
+  const jt4 = bp(240, 150, minor('Rumbling Earth', { poi: 0.05, cd: -0.035 }), jt3);
+  const jb5 = bp(-300, 600, minor('Heavy Footfall', { area: 0.04, sta: 0.04 }), jb1);
+  bp(-110, 600, major('Iron Momentum', { dmg: 0.05, poi: 0.05 }), jb5);
+  const jb6 = bp(60, 600, major('Siegebreaker', { poi: 0.08, dmg: 0.04 }), jb3);
+  bp(240, 600, major('Battle Hardened', { def: 0.05, hp: 0.05 }), jb6);
+  bp(420, 450, major('Relentless Advance', { cd: -0.05, run: 0.03 }), jb4);
+  const jt5 = bp(-300, 0, major('Living Rampart', { hp: 0.05, hurt: -0.04 }), jt1);
+  bp(-110, 0, major('Shockwave Mastery', { area: 0.06, poi: 0.06 }), jt5);
+  const jt6 = bp(60, 0, major('Titanic Resolve', { hp: 0.05, cd: -0.04 }), jt3);
+  bp(240, 0, major('Earthshaker', { dmg: 0.05, area: 0.05 }), jt6);
+  bp(420, 150, major('Forged in Battle', { def: 0.06, sta: 0.07 }), jt4);
+  for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'juggernaut';
   // Upgrade existing one-point nodes in place: retain passive effects, positions and save IDs.
   for (const [old, id] of [['First Word', 'shadowstrike'], ['Hexblade', 'venomshuriken'], ['Last Light', 'elementaltempest'], ['Escape Artist', 'quickdrawburst'], ['Sightline', 'piercinground'], ['Confirmed Hit', 'executionshot']]) {
     const n = out.find(n => n.at === ASSASSIN && n.name === old)!;
@@ -403,7 +435,7 @@ const BONDS: readonly [from: string, by: number, ...to: string[]][] = [
   ['Kindling', 0.04, 'Old Soldier', 'Open Season'], ['Deep Roots', 0.04, 'Winter Stores', 'Standing Stone'], ['Clear Mind', 0.04, 'Deep Study', 'Twin Flame'], ['Long Dusk', 0.04, 'Deep Cup', 'Deep Study'], ['Wildfire', 0.06, 'Kindled Blade'], ['Brittle', 0.06, 'Cold Snap'], ['Old Growth', 0.06, 'Green Blood'], ['Hungry Dark', 0.06, 'Hungry Hands'],
   ['Known to Them', 0.25, 'One of Us', 'Same Prey'], ['One of Us', 0.2, 'Known to Them'], ['The Long Way Round', 0.2, 'Nothing Wasted', 'Leaf on the Wind'],
   // The paths and magic: whatever a path does for one spell it does for every spell.
-  ['Ink on Steel', 0.05, ...SPELLS], ['Turning Weather', 0.05, ...SPELLS], ['Bright Edge', 0.04, ...SPELLS], ['Well Read', 0.15, 'Blade and Breath', 'Ink on Steel'], ['Loud Heart', 0.15, 'Old Soldier', 'Scar Tissue'], ['Taken Back', 0.15, 'Hearthblood'], ['Out of Reach', 0.12, 'Venom Shuriken', 'Lucky Streak'], ['Soft Landing', 0.2, 'Out of Reach'], ['Cold Nerve', 0.15, 'Lucky Streak', 'Shadow Strike'],
+  ['Ink on Steel', 0.05, ...SPELLS], ['Turning Weather', 0.05, ...SPELLS], ['Bright Edge', 0.04, ...SPELLS], ['Well Read', 0.15, 'Blade and Breath', 'Ink on Steel'], ['Blood Rush', 0.15, 'Loud Heart', 'Taken Back'], ['Iron Momentum', 0.15, 'Seismic Slam', 'Unstoppable Charge'], ['Shockwave Mastery', 0.15, 'Seismic Slam', 'Titan’s Fury'], ['Earthshaker', 0.15, 'Titan’s Fury'], ['Loud Heart', 0.15, 'Old Soldier', 'Scar Tissue'], ['Taken Back', 0.15, 'Hearthblood'], ['Out of Reach', 0.12, 'Venom Shuriken', 'Lucky Streak'], ['Soft Landing', 0.2, 'Out of Reach'], ['Cold Nerve', 0.15, 'Lucky Streak', 'Shadow Strike'],
   ['Old Friends', 0.15, 'Deathbound Commander', 'Death Burst'], ['No Wasted Lead', 0.15, 'Lucky Streak', 'Same Hole Twice'], ['Good Nose', 0.15, 'Warm Blood', 'Hearthblood'], ['Empty Cup', 0.15, 'Everything Moves', 'Out of Reach'], ['Measured Twice', 0.15, 'Wind It Up', 'Lucky Streak'], ['Heavy Ordnance', 0.15, 'Wind It Up', 'Behind the Works'], ['Potent Solvent', 0.15, 'Corrosive Flask'], ['Master Distiller', 0.15, 'Restorative Elixir'], ['Chain Reaction', 0.15, 'Grand Transmutation'], ['Elemental Synthesis', 0.15, 'Grand Transmutation'], ['Full Lungs', 0.15, 'Marching Song', 'Quiet Song'],
   ['Shared Kill', 0.2, 'One of Us'], ['Good Company', 0.15, 'Same Prey', 'Both Ends of the Path'], ['Still Water', 0.2, 'Deep Cup', 'Fed by Rain'], ['Deep Shade', 0.15, 'Winter Stores'], ['Answering Shell', 0.2, 'Unbroken', 'Stand Behind Me'], ['Kept Promise', 0.15, 'Answering Shell'],
 ];

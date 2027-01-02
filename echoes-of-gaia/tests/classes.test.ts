@@ -1,5 +1,5 @@
 // The six later classes: spirits that rise, marks and stray shots, other bodies, energy, machines and songs. Each does what its node says, and nothing without it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, canCast, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, SKILL_NODES, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, canTake, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf, setSlot, prune } from '../src/sim/progress.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { ELEMENTS, POISON, SKILLS, CLASS_ART_NAMES, skillAt } from '../src/sim/skills.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts'; import { HANDS, make, baseOfWeapon } from '../src/sim/items.ts';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, canCast, moveOf, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, SKILL_NODES, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, canTake, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf, setSlot, prune } from '../src/sim/progress.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { ELEMENTS, POISON, SKILLS, CLASS_ART_NAMES, skillAt } from '../src/sim/skills.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts'; import { HANDS, make, baseOfWeapon } from '../src/sim/items.ts';
 type Stage = ReturnType<typeof stage>; const of = (q: Stage, kind: BoltKind) => [...q.s.bolts.values()].filter(b => b.kind === kind), with1 = (...r: Rule[]) => stage(r.map(ruled)), big = (q: Stage) => { q.go(90, BTN.attack); q.go(60); }, fells = (q: Stage, e = q.es[0]) => { e.hp = 1; q.hit(e); };
 const gun = (q: Stage, id: WeaponId = 'pistol') => { const w = weaponAt(id); become(q.p, { ...q.p.b, w: [w, 1, 2] }); return { weapon: w }; }, friend = (q: Stage, x = 62) => { const f = Object.assign(newPlayer(1, 'B'), { x, y: 120 }); become(f, having([])); f.hp = f.maxHp; q.s.players.set(1, f); return f; };
 test('Necromancer: what falls rises, fights, and fades', () => {
@@ -224,8 +224,8 @@ const fullArtBuild = (id: string) => {
   return {i,b:{...setSlot(b,0,i)!,s:[i,-1,-1] as [number,number,number]}};
 };
 test('three active skills in each class or specialization, preserving prior node and skill indices', () => {
-  assert.equal(SKILLS.filter(s=>s.art).length,45);
-  assert.equal(TREE.length,664);
+  assert.equal(SKILLS.filter(s=>s.art).length,48);
+  assert.equal(TREE.length,689);
   for(const [key,name] of Object.entries(CLASS_ART_NAMES)){
     const arts=SKILLS.filter(s=>s.art===key); assert.equal(arts.length,3,name);
     for(const sk of arts){
@@ -258,6 +258,7 @@ test('every new skill is manually cast and produces its advertised combat, summo
     else if(sk.id==='holyward')assert.ok(ally.ward>0&&q.p.ward>0,sk.name);
     else if(['wildrenewal','mercywave','healingchorus','centerbreath','restorativeelixir'].includes(sk.id)) assert.ok(q.p.hp>self,sk.name);
     else if(sk.id==='rallybeast')assert.ok(q.p.vigor>vigor&&q.p.hp>self,sk.name);
+    else if(sk.id==='ragecrash')assert.ok(q.p.rageT>0,sk.name);
     else if(sk.id==='battleanthem')assert.ok(q.s.events.some(e=>e.k==='feat'&&e.n===11),sk.name);
     else if(sk.id==='deploytrap')assert.ok(of(q,'trap').length>0||q.es.reduce((n,e)=>n+e.hp,0)<hp,sk.name);
     else if(sk.id==='deployturret')assert.ok(of(q,'turret').length===1&&q.es.reduce((n,e)=>n+e.hp,0)<hp,sk.name);
@@ -318,4 +319,53 @@ test('Artillerist quick-slot trap and turret suppress duplicate automatic trigge
   assert.ok(t.p.cds[turret.i]>0&&t.p.cds[turret.i]<=360);
   t.go(t.p.cds[turret.i]+1);t.p.mp=t.p.maxMp;t.go(1,BTN.s1);t.go(12);
   assert.equal(of(t,'turret').length,2);
+});
+
+test('Berserker dual-specialization expansion preserves every old Blood Reaver node and quick slot', () => {
+  const old = Array.from({length:23}, (_,i)=>223+i);
+  assert.ok(old.every(id=>TREE[id].spec==='bloodreaver'));
+  for (const spec of ['bloodreaver','juggernaut'] as const) {
+    const lane=TREE.filter(n=>n.spec===spec), end=lane.find(n=>n.kind==='feat')!;
+    assert.equal(lane.length,24);assert.equal(lane.reduce((sum,n)=>sum+n.max,0),46);
+    assert.equal(lane.filter(n=>n.max===3).length,11);
+    assert.equal(lane.filter(n=>n.skill!==undefined).length,3);
+    assert.equal(lane.filter(n=>n.links.includes(MOVE_NODES[0])).length,1);
+    assert.ok(lane.every(n=>n.links.every(k=>TREE[k].spec===spec||k===MOVE_NODES[0])));
+    let b={...newBuild(),k:0,lv:50}; const opposite=TREE.filter(n=>n.spec===(spec==='bloodreaver'?'juggernaut':'bloodreaver')).filter(n=>n.kind!=='feat').flatMap(n=>Array(n.max).fill(n.id));
+    assert.equal(lacking(openOf(b),opposite,end.id),FEAT_NEEDS);
+    for(const n of lane.filter(n=>n.kind!=='feat')) { if(!b.n.includes(n.id)) b=grow(b,pathTo(openOf(b),b.n,n.id))!; while(b.n.filter(i=>i===n.id).length<n.max)b=grow(b,[n.id])!; }
+    b=grow(b,[end.id])!; assert.ok(b);assert.equal(b.n.length,46);assert.ok(b.n.every(i=>TREE[i].spec===spec));
+    assert.deepEqual(readBuild(JSON.parse(JSON.stringify(b))).n,b.n);
+  }
+  const {i,b}=fullArtBuild('ragecrash'), loaded=readBuild({...b,t:b.t.slice(0,90)});
+  assert.equal(SKILLS[i].name,'Crimson Frenzy');assert.ok(loaded.n.every(id=>old.includes(id)));assert.deepEqual(loaded.n,b.n);assert.equal(loaded.s[0],i);assert.equal(loaded.t[i],1);
+});
+test('Crimson Frenzy increases melee damage, heals and accelerates recovery only while active', () => {
+  const {b}=fullArtBuild('ragecrash'), q=stage([],[1.3]);become(q.p,b);q.p.hp=q.p.maxHp*.7;q.p.mp=q.p.maxMp;
+  const recovery=moveOf(q.p).end, before=q.hit();
+  q.go(1,BTN.s1);q.go(22);assert.ok(q.p.rageT>0);
+  q.p.hp=q.p.maxHp*.7;const hp=q.p.hp, during=q.hit();
+  assert.ok(during>=before*1.2, String([before,during]));assert.ok(q.p.hp>hp);assert.ok(moveOf(q.p).end<recovery);
+  const ranged=weaponAt('pistol'), withRage=q.hit(q.es[0],{weapon:ranged}), boosted=q.p.rageT;
+  q.p.rageT=0;assert.equal(q.hit(q.es[0],{weapon:ranged}),withRage);
+  q.p.rageT=boosted;q.go(q.p.rageT+1);assert.equal(q.p.rageT,0);assert.equal(moveOf(q.p).end,recovery);
+  q.p.hp=q.p.maxHp*.7;assert.equal(q.hit(),before);assert.equal(q.p.hp,q.p.maxHp*.7);
+});
+test('Unstoppable Charge moves along the shared collision path and hits each enemy once; Titan’s Fury has three pulses', () => {
+  const {b}=fullArtBuild('unstoppablecharge'), q=stage([],[1,3,5],false);become(q.p,b);q.p.mp=q.p.maxMp;
+  const was=q.p.x, open=q.s.world.open.bind(q.s.world);q.s.world.open=(x,y,r,from,pass,swim)=>x<was+2&&open(x,y,r,from,pass,swim);
+  q.go(1,BTN.s1);q.go(22);
+  assert.ok(q.p.x>was+1&&q.p.x<was+2);
+  assert.ok(q.es[0].hp<q.es[0].maxHp);assert.equal(q.es[2].hp,q.es[2].maxHp);
+  const hits=q.s.events.filter(e=>e.k==='hit');
+  assert.ok(hits.length>=1&&hits.length<=2);assert.equal(q.s.events.filter(e=>e.k==='cast').length,1);
+  const fury=fullArtBuild('titansfury'), t=stage([],[1.5]);become(t.p,fury.b);t.p.mp=t.p.maxMp;t.go(1,BTN.s1);t.go(80);
+  assert.equal(t.s.events.filter(e=>e.k==='hit').length,3);
+});
+test('Unbreakable reduces incoming damage and prevents stagger, expires and has a cooldown; it is not immortality', () => {
+  const normal=stage([]), q=stage([ruled('unbreakable')]);normal.p.hp=normal.p.maxHp*.5;q.p.hp=q.p.maxHp*.5;
+  const a=normal.hurt(60), b=q.hurt(60);assert.ok(b<a*.65,String([a,b]));assert.equal(q.said('unbreakable'),1);assert.notEqual(q.p.act,'hurt');
+  q.go(370);q.p.hp=q.p.maxHp*.5;assert.ok(q.hurt(60)>=b*1.5);assert.equal(q.said('unbreakable'),1);assert.equal(q.p.act,'hurt');
+  q.go(1450);q.p.hp=q.p.maxHp*.5;q.p.act='idle';q.hurt(60);assert.equal(q.said('unbreakable'),2);
+  q.p.hp=1;q.hurt(4000);assert.equal(q.p.act,'down');
 });

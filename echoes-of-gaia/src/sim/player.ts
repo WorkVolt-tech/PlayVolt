@@ -1,6 +1,6 @@
 // Player rules: movement, stamina and action timing. stepPlayer() is pure apart from mutating p,
 // so solo play, the co-op server and client prediction all call exactly this function.
-import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS, artWeapon } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, WEIGHTS, weightOf, type Move, type Weapon } from './weapons.ts';
+import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, fedOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS, artWeapon } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, WEIGHTS, weightOf, type Move, type Weapon } from './weapons.ts';
 import { PASS, arrivalAt } from './world.ts'; import { under, wakeAt } from './ringworks.ts'; import { COMBOS, rolls, specialOf } from './styles.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { newStory, type Story } from './story.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
 export const HZ = 60, DT = 1 / HZ;
 /** s1, s2 and s3 cast the spell in that quick slot. */
@@ -20,6 +20,7 @@ export interface Player {
   b: Build; /** Which of the three carried weapons is in hand. */ arm: 0 | 1 | 2; mp: number; maxMp: number;
   /** Ticks until each skill can be cast again. Replaced, never changed in place, because a prediction may share it. */ cds: number[];
   spell: number; casts: number; /** A spell pressed a moment too early, and for how long it still counts. */ want: number; wantT: number;
+  rageT: number; /** Crimson Frenzy duration in ticks. */
   ult: number; spring: number; heat: number; ward: number; wardT: number; answer: number;   // ticks left, except ward: damage it can still take
   /** Element of the last spell, or -1. */ last: number; /** Ticks left of a fresh weapon swap, and of a spell's lift to weapons. */ fresh: number; lift: number;
   /** Ticks left in the air, and the last spot where it could land with the level it left from. Replaced, never changed in place. */ air: number; land: [x: number, y: number, level: number] | null;
@@ -67,16 +68,17 @@ export const MOVE = { walk: 5.2, sprint: 8.2, drain: 14, regen: 22, recover: 30,
 
 export function newPlayer(id: number, name: string): Player {
   const a = arrivalAt(0, id);
-  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, shape: 0, shapeT: 0, loads: COUNTER.loads, reload: 0, primed: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, past: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
+  return { id, name, x: a.x, y: a.y, fx: 0, fy: 1, gait: 0, act: 'idle', t: 0, combo: 0, queued: false, held: 0, prev: 0, lean: 0, hop: null, winded: false, hp: 100, maxHp: 100, sta: 100, atk: 12, def: 10, b: newBuild(), arm: 0, mp: 100, maxMp: 100, cds: SKILLS.map(() => 0), spell: -1, casts: 0, want: -1, wantT: 0, rageT: 0, ult: 0, spring: 0, heat: 0, ward: 0, wardT: 0, answer: 0, last: -1, fresh: 0, lift: 0, air: 0, land: null, way: [0, 0], mirror: 0, after: 0, flow: 0, flowT: 0, next: 0, nextT: 0, foot: 0, relay: -1, relayT: 0, shape: 0, shapeT: 0, loads: COUNTER.loads, reload: 0, primed: 0, safe: 0, calm: 0, wake: WAKE.alone, aid: 0, past: 0, found: 1, ways: 1, coffers: 0, home: 0, bag: [], box: [], mats: noStuff().map((n, i) => i === CHARM0 ? 1 : n), nid: 1, pets: [], side: 0, vigor: 0, fall: 0, steeds: [], mount: 0, ride: 0, dry: null, story: newStory(), seq: -1 };
 }
 export const weaponOf = (p: Player): Weapon => WEAPONS[p.b.w[p.arm]], rankOf = (p: Player) => p.b.m[p.b.w[p.arm]];
 /** Can we raise a guard now? Striking weapons need stamina, shooting ones a loaded shot. A force field always comes up. */
 export const canBlock = (p: Player, least = 0) => { const way = weaponOf(p).way; return way === 'magic' || (way === 'shot' ? p.loads > 0 : p.sta > least); };
 /** Has the weapon in hand been learned this far? */
 export const knows = (p: Player, id: Weapon['id'], r: number) => weaponOf(p).id === id && rankOf(p) >= r;
-export function moveOf(p: Player): Move { const m = weaponOf(p).steps[p.combo] ?? weaponOf(p).steps[0], k = statsOf(p.b).pace[p.b.w[p.arm]]; return k === 1 ? m : { ...m, end: Math.round(m.end * k) }; }
+export const rageWeapon = (w: Weapon) => w.way === 'strike' || w.id === 'gauntlets';
+export function moveOf(p: Player): Move { const m = weaponOf(p).steps[p.combo] ?? weaponOf(p).steps[0], rage = p.rageT > 0 && rageWeapon(weaponOf(p)), k = statsOf(p.b).pace[p.b.w[p.arm]] * (rage ? 0.8 : 1); return k === 1 ? m : { ...m, end: rage ? Math.min(Math.round(m.end * k / 0.8), Math.max(m.b + 1, Math.round(m.end * k))) : Math.round(m.end * k) }; }
 /** Takes on a new build. Health keeps its value, so changing skills never heals. */
-export function become(p: Player, b: Build) { const s = statsOf(b); p.b = b; p.maxHp = s.hp; p.maxMp = s.mp; p.atk = s.atk; p.def = s.def; p.hp = Math.min(p.hp, s.hp); p.mp = Math.min(p.mp, s.mp); }
+export function become(p: Player, b: Build) { const s = statsOf(b); p.b = b; if (!rank(b, 'ragecrash')) p.rageT = 0; p.maxHp = s.hp; p.maxMp = s.mp; p.atk = s.atk; p.def = s.def; p.hp = Math.min(p.hp, s.hp); p.mp = Math.min(p.mp, s.mp); }
 /** The echo crown makes every fourth spell free. */
 export const echoes = (p: Player) => rank(p.b, 'echo') > 0 && p.casts % 4 === 3;
 export const costOf = (p: Player, i: number) => SKILLS[i].art ? Math.round(SKILLS[i].spell!.mp * statsOf(p.b).cost) : echoes(p) ? 0 : Math.round(SKILLS[i].spell!.mp * statsOf(p.b).cost * (rules(p.b).has('twin') && p.last >= 0 && p.last !== SKILLS[i].el ? 0.5 : 1) * (p.b.c === 3 && p.flow >= COMBOS[3].flow[0] && rules(p.b).has('deep') ? 0.5 : 1));
@@ -98,7 +100,7 @@ export function face(p: Player, x: number, y: number) { const l = Math.hypot(x, 
 /** Puts a player at a waystone in a clean state. */
 export const place = (p: Player, way: number) => moveTo(p, arrivalAt(way, p.id));
 /** Sets a player down somewhere in a clean state. */
-export function moveTo(p: Player, at: { x: number; y: number }) { Object.assign(p, at, { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null, ride: 0, dry: null, shape: 0, shapeT: 0 }); }
+export function moveTo(p: Player, at: { x: number; y: number }) { Object.assign(p, at, { act: 'idle', t: 0, queued: false, held: 0, lean: 0, hop: null, gait: 0, fx: 0, fy: 1, aid: 0, safe: 60, air: 0, land: null, ride: 0, dry: null, shape: 0, shapeT: 0, rageT: 0 }); }
 
 export function stepPlayer(w: World, p: Player, i: Input) {
   let btn = i.btn, press = i.btn & ~p.prev; const on = (b: number) => (btn & b) !== 0;
@@ -108,7 +110,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
   if (p.safe > 0) p.safe--; if (p.calm < 6000) p.calm++;
   const st = statsOf(p.b); if (p.act !== 'block' || weaponOf(p).way !== 'magic') p.mp = Math.min(p.maxMp, p.mp + st.regen * DT);   // a force field keeps mana from returning
   if (p.primed) p.primed--; if (p.loads < COUNTER.loads && p.act !== 'block' && ++p.reload >= COUNTER.reload * st.block) { p.loads++; p.reload = 0; } if (p.cds.some(Boolean)) p.cds = p.cds.map(n => n && n - 1);
-  if (p.ult) p.ult--; if (p.spring) p.spring--; if (p.heat) p.heat--; if (p.answer) p.answer--; if (p.fresh) p.fresh--; if (p.lift) p.lift--; if (p.wardT && !--p.wardT) p.ward = 0; if (p.wantT) p.wantT--;
+  if (p.rageT > 0) p.rageT--; if (p.act === 'down' || p.ride) p.rageT = 0; if (p.ult) p.ult--; if (p.spring) p.spring--; if (p.heat) p.heat--; if (p.answer) p.answer--; if (p.fresh) p.fresh--; if (p.lift) p.lift--; if (p.wardT && !--p.wardT) p.ward = 0; if (p.wantT) p.wantT--;
   if (p.mirror) p.mirror--; if (p.after) p.after--; if (p.nextT) p.nextT--; if (p.flowT && !--p.flowT) { p.flow = 0; p.foot = 0; } if (p.relayT && !--p.relayT) p.relay = -1; if (p.shapeT && !--p.shapeT || p.act === 'down' || p.ride) p.shape = p.shapeT = 0;
   // Alone you wake soon. With friends near you can wait for help, or hold attack to give up.
   if (p.act === 'down') { if (p.t >= p.wake || (p.t > 60 && p.held > WAKE.giveUp)) { if (under(p.x)) moveTo(p, wakeAt(w.gates, p.id)); else place(p, p.home); p.hp = p.maxHp; p.mp = p.maxMp; p.sta = 100; p.loads = COUNTER.loads; p.winded = false; } return; }
@@ -188,7 +190,8 @@ export function stepPlayer(w: World, p: Player, i: Input) {
     case 'cast':
       if (p.t === CAST.at) { const i = p.spell; if (!canCast(p, i)) { go('idle'); break; } const c = costOf(p, i); if (st.rules.has('blood')) p.hp = Math.max(1, p.hp - Math.round(c * BLOOD * p.maxHp)); else p.mp -= c; p.cds = p.cds.map((n, k) => k === i ? Math.round(SKILLS[i].spell!.cd * st.cd * (SKILLS[i].id === 'deployturret' && st.rules.has('pair') ? 0.5 : 1)) : n);
         if (SKILLS[i].art) {
-          if (SKILLS[i].id === 'shadowstrike') for (let d = 0; d < 12; d++) {
+          if (SKILLS[i].id === 'ragecrash') p.rageT = Math.round(360 * fedOf(p.b, 'ragecrash'));
+          if (SKILLS[i].id === 'shadowstrike' || SKILLS[i].id === 'unstoppablecharge') for (let d = 0; d < (SKILLS[i].id === 'unstoppablecharge' ? 16 : 12); d++) {
             const x = p.x + p.fx * 0.25, y = p.y + p.fy * 0.25;
             if (!w.open(x, y, MOVE.radius, w.level(p.x, p.y))) break;
             p.x = x; p.y = y;

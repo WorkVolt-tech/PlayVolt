@@ -33,6 +33,7 @@ export class MagicView {
   blast(look: BlastLook, x: number, z: number, r: number, el = -1) {
     const { fx } = this;
     switch (look) {
+      case 'crimson': this.ring(x, z, r, '#e63f62', 0.48); this.glowDisc(x, z, r*.8, '#991d44', 0.5, 0.42); fx.burst(x,z,'#ff7590',7,2.5); break;
       case 'slam': this.ring(x, z, r, '#ffe0a0'); this.ring(x, z, r * 0.6, '#ffffff', 0.22); fx.dust(x, z, '#e8d4b0', 22, 4.5, 0.36); this.spikes(x, z, r * 0.8, '#8a7a70', 9, 0.45, 0.55); break;
       case 'shock': this.ring(x, z, r, '#ffd080', 0.4); fx.dust(x, z, '#e8d4b0', 14, 5.5, 0.3); break;
       case 'fire': this.ring(x, z, r, '#ff9040', 0.28); fx.burst(x, z, '#ffb050', 16, 5); fx.burst(x, z, '#ff6030', 10, 3); fx.dust(x, z, '#584048', 6, 1.5, 0.34); this.glowDisc(x, z, r, '#ff7a30', 0.35, 0.6); break;

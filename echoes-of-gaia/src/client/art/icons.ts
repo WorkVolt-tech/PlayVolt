@@ -26,6 +26,12 @@ const DRAW: Record<string, (g: Sculpt) => void> = {
   corrosiveflask: g => { const acid=M('#30532a #6c9f2c #b6e657 #eaffac'); g.next().ball([0,0,-1],6,acid).limb([0,0,3],[0,0,8],3,2,ICE).limb([0,0,8],[0,0,10],2.1,2.1,GOLD); g.next().ball([-2,4,-1],1.3,M('#ffffff')).ball([7,0,-5],2,acid).ball([-8,0,-5],1.5,acid); },
   restorativeelixir: g => { g.next().ball([0,0,-1],6,PINK).limb([0,0,3],[0,0,8],3,2,ICE).limb([0,0,8],[0,0,10],2.1,2.1,GOLD); g.next().limb([-3,6,0],[3,6,0],.9,.9,M('#ffffff')).limb([0,6,-3],[0,6,3],.9,.9,M('#ffffff')); },
   grandtransmutation: g => { ring(g,9,12,(p,a,i)=>g.next().ball(p,1.8,[GREEN,ICE,FIRE][i%3])); for (let j=0;j<3;j++) {const a=j*2.094;g.next().ball([Math.sin(a)*4,0,Math.cos(a)*4],3.8,[GREEN,ICE,FIRE][j]);} g.next().ball([0,5,0],2.2,GOLD); },
+  bloodcleave: g => { const b=M('#651731 #c32b53 #ff708e #ffd6dd'); for(let j=0;j<13;j++){const a=-1.45+j*.24;g.next().limb([Math.sin(a)*7,0,Math.cos(a)*7-3],[Math.sin(a+.18)*11,0,Math.cos(a+.18)*11-3],1.5,1,b);} g.next().limb([-5,2,-8],[6,2,7],1.2,2,M('#8d899b #d8dbe8 #ffffff')); },
+  crimsonfrenzy: g => {const b=M('#74162e #cb2852 #ff6a91 #ffe0e8'); ring(g,8,10,(p,a)=>g.next().limb(p,[Math.sin(a+.4)*11,0,Math.cos(a+.4)*11],2.1,.5,b)); g.next().ball([-2.8,3,3],3.4,b).ball([2.8,3,3],3.4,b).limb([0,3,3],[0,3,-6],4.5,.8,b);},
+  bloodreap: g => {const b=M('#711c39 #df3a65 #ffacc2');for(const [x,z] of [[-5,0],[5,2],[0,-5]])g.next().limb([x,0,z+5],[x,0,z],.6,3,b).limb([x,0,z],[x,0,z-3],3,.8,b);g.next().limb([-3,4,6],[3,4,6],1,1,ICE).limb([0,4,3],[0,4,9],1,1,ICE);},
+  seismicslam: g => {const rock=M('#705447 #bc9a72 #f4d4a6'); g.next().limb([-6,2,8],[2,2,-1],1.3,1.3,GOLD);g.next().limb([-3,2,-4],[7,2,4],3.3,3.3,rock);ring(g,8,9,(p,a)=>g.next().limb(p,[Math.sin(a)*12,0,Math.cos(a)*12],1.5,.4,rock));},
+  unstoppablecharge: g => { const bronze=M('#795b45 #caa26f #fff2c9'); for(let j=0;j<3;j++){const z=-5+j*5;g.next().limb([-11,0,z],[4,0,z],.8,1.7,bronze);}g.next().limb([0,2,-7],[9,2,0],2.2,2.2,bronze).limb([9,2,0],[0,2,7],2.2,2.2,bronze);},
+  titansfury: g => {const bronze=M('#795b45 #caa26f #fff2c9');for(const size of [3.5,7,10])ring(g,size,12,(p,a)=>g.next().limb(p,[Math.sin(a+.5)*size,0,Math.cos(a+.5)*size],.95,.95,bronze));g.next().ball([0,3,0],2.6,GOLD);},
   sanctuary: g => {ring(g,8,10,p=>g.next().ball(p,1.7,GOLD));g.next().limb([0,0,-6],[0,0,6],1.5,1.5,GOLD).limb([-6,0,0],[6,0,0],1.5,1.5,GOLD);},
 };
 const pics = new Map<string, HTMLCanvasElement>(), memo = new Map<string, string>();

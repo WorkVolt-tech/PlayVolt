@@ -36,7 +36,7 @@ The owner approved Necromancer as the completed reference on 1 January 2027. App
 
 - [x] Necromancer — Undead Commander / Underworld Caster (three assignable abilities each).
 - [ ] Spellblade
-- [ ] Berserker
+- [x] Berserker — Blood Reaver / Juggernaut (0.33.9 preview; production approval pending)
 - [x] Assassin — Ninja / Hitman (three assignable abilities each).
 - [ ] Beast Hunter
 - [ ] Druid
@@ -66,6 +66,12 @@ The owner approved Necromancer as the completed reference on 1 January 2027. App
 - Alchemist adds three active arts: Corrosive Flask (thrown blight flask, area poison), Restorative Elixir (self/nearby living ally healing and stamina), Grand Transmutation (30-point signature, three timed blight/rime/ember eruptions, poison/chill/burn; manual only). Dedicated potion icons and a flask projectile are new. Passive nodes strengthen damage/control, support, mana and class arts.
 - Each path has precisely 24 nodes / 46 points, starts independently from Adventurer, has three assignable arts, and keeps the 30-point signature requirement. Separate color-coded lanes in portrait and landscape. New nodes appended only (664 total); 45 class arts / 90 total skills. Save 24 protects new nodes from older clients. Protocol 32; preview tests solo, matching room Worker stays on protocol 31 until owner approves production. No database changes.
 - Focused tests passed, including layout geometry/keyboard navigation, both exact point budgets, no cross-path requirements, original Artificer investments and slots, actual poison, chill/burn, healing/stamina, no machines from Alchemist, manual trap/turret, double turret cooldown and two local authoritative clients. Real-device presentation and live multiplayer remain untested.
+
+### 0.33.9 — Berserker dual-specialization expansion (preview)
+- Owner approved Blood Reaver (risk, melee fury and life steal) and Juggernaut (heavy impacts, charging and personal durability). Both begin independently at Adventurer and have 24 nodes / 46 points, eleven rank-three nodes, thirteen single-rank nodes, three assignable arts, and an independent 30-point signature. Red and bronze lanes; separate portrait/landscape coordinates.
+- Legacy Blood Reaver keeps all 23 historic Berserker node IDs, ranks, connections and passive rules. Blood Rush is the extra notable and feeds Crimson Frenzy and Blood Reap. Blood Cleave retains its low-health double-power effect. Blood Reap heals 15% of damage. The existing internal skill ID `ragecrash` and slot index now mean Crimson Frenzy: 6-second base timed melee/gauntlet buff, 25% damage, 12% life steal and 20% shorter recovery (limited by the hit window); investing in Blood Rush extends its duration. Not Yet is renamed Undying Rage, preserving its fatal-hit survival rule.
+- Juggernaut arts: Seismic Slam (area damage and stagger), Unstoppable Charge (collidable four-tile dash, one hit per foe along its path), Titan’s Fury (three shockwaves at the cast position). Unbreakable automatically triggers when struck below 60% health or by a heavy attack; 45% damage reduction and stagger resistance for 6 seconds, 24-second cooldown, still mortal. Support nodes improve impact, area, stamina, armour and recovery; signature is not a party ward. Six distinct art icons and a crimson aura. All skills use shared solo/co-op simulation, mana and cooldowns.
+- Save 25, protocol 33, 689 nodes / 93 skills / 48 class arts. Appended IDs only; no database changes. Preview is solo until production room Worker is upgraded with owner approval. Headless tests exercise the new path budgets, legacy allocations, manual effects and two-client cast events; real-device visual feel and live co-op still require verification.
 
 ## The PlayVolt login and the Admin page (0.15.0, asked for by the owner before part 2)
 
