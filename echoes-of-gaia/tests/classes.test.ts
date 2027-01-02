@@ -1,5 +1,5 @@
 // The six later classes: spirits that rise, marks and stray shots, other bodies, energy, machines and songs. Each does what its node says, and nothing without it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, canCast, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, SKILL_NODES, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf, setSlot, prune } from '../src/sim/progress.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { ELEMENTS, POISON, SKILLS, skillAt } from '../src/sim/skills.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts'; import { HANDS, make, baseOfWeapon } from '../src/sim/items.ts';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, canCast, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, SKILL_NODES, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, canTake, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf, setSlot, prune } from '../src/sim/progress.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { ELEMENTS, POISON, SKILLS, CLASS_ART_NAMES, skillAt } from '../src/sim/skills.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts'; import { HANDS, make, baseOfWeapon } from '../src/sim/items.ts';
 type Stage = ReturnType<typeof stage>; const of = (q: Stage, kind: BoltKind) => [...q.s.bolts.values()].filter(b => b.kind === kind), with1 = (...r: Rule[]) => stage(r.map(ruled)), big = (q: Stage) => { q.go(90, BTN.attack); q.go(60); }, fells = (q: Stage, e = q.es[0]) => { e.hp = 1; q.hit(e); };
 const gun = (q: Stage, id: WeaponId = 'pistol') => { const w = weaponAt(id); become(q.p, { ...q.p.b, w: [w, 1, 2] }); return { weapon: w }; }, friend = (q: Stage, x = 62) => { const f = Object.assign(newPlayer(1, 'B'), { x, y: 120 }); become(f, having([])); f.hp = f.maxHp; q.s.players.set(1, f); return f; };
 test('Necromancer: what falls rises, fights, and fades', () => {
@@ -164,7 +164,7 @@ const artBuild = (id: string, weapon: WeaponId) => {
   return { i, b: setSlot(b, 0, i)! };
 };
 test('each Assassin path unlocks exactly three active skills, saves them, and keeps the original point budget', () => {
-  for (const sk of SKILLS.filter(s => s.art)) {
+  for (const sk of SKILLS.filter(s => s.art === 'ninja' || s.art === 'hitman')) {
     const { i, b } = artBuild(sk.id, sk.art === 'ninja' ? 'knives' : 'pistol');
     assert.equal(TREE[SKILL_NODES[i]].spec, sk.art);
     assert.deepEqual(readBuild(JSON.parse(JSON.stringify(b))), b);
@@ -175,7 +175,7 @@ test('each Assassin path unlocks exactly three active skills, saves them, and ke
   for (const spec of ['ninja', 'hitman']) assert.equal(SKILLS.filter(s => s.art === spec).length, 3);
 });
 test('all six Assassin skills cause damage, require their weapon, spend mana, and respect cooldowns', () => {
-  for (const sk of SKILLS.filter(s => s.art)) {
+  for (const sk of SKILLS.filter(s => s.art === 'ninja' || s.art === 'hitman')) {
     const { i, b } = artBuild(sk.id, sk.art === 'ninja' ? 'knives' : 'pistol'), q = stage([], sk.id === 'shadowstrike' ? [1.1, 2.4] : [2, 3, 4], false);
     become(q.p, b); q.p.mp = q.p.maxMp; const start = q.p.mp, hp = q.es.reduce((n,e) => n+e.hp,0);
     assert.equal(canCast(q.p, i), true);
@@ -204,4 +204,74 @@ test('the authoritative room sends a class cast and projectile to both players, 
   for(let t=0;t<35;t++){ r.input(0,[[t,0,0,t===0?BTN.s1:0]]); r.input(1,[[t,0,0,0]]); r.step(); }
   for(const snaps of got){ assert.ok(snaps.some(m=>m.ev.some(e=>e.k==='cast'&&e.n===i&&e.by===a.id))); assert.ok(snaps.some(m=>m.bs.some(b=>b[1]===BOLTS.indexOf('bullet')))); }
   assert.ok(a.cds[i]>0);
+});
+
+// All manual arts are earned through the same real class tree. Each existing signature
+// still requires 30 points, and saved legacy builds gain exactly their purchased arts.
+const fullArtBuild = (id: string) => {
+  const i=skillAt(id), sk=SKILLS[i], n=TREE[SKILL_NODES[i]], w=weaponAt(sk.art==='hitman'||sk.art==='deadeye'?'pistol':'sword');
+  let b={...newBuild(), k:0, lv:40, w:[w,...[0,16,4].filter(x=>x!==w).slice(0,2)] as [number,number,number]};
+  b.g[HANDS]=make(baseOfWeapon(w),0,40,()=>.5);
+  if (n.kind==='feat') {
+    while (pointsInPath(b.n,n)<FEAT_NEEDS) {
+      const more=TREE.find(x=>x.at===n.at && x.spec===n.spec && x.kind!=='feat' && canTake(openOf(b),b.n,x.id));
+      assert.ok(more,sk.name); b=grow(b,[more.id])!;
+    }
+  }
+  const route=pathTo(openOf(b),b.n,n.id);
+  b=grow(b,route)!; assert.ok(b,sk.name); assert.equal(b.t[i],1);
+  assert.ok(b.n.every(j=>TREE[j].at===n.at && TREE[j].spec===n.spec),sk.name+' independent path');
+  return {i,b:{...setSlot(b,0,i)!,s:[i,-1,-1] as [number,number,number]}};
+};
+test('three active skills in each class or specialization, no new nodes or lost ranks', () => {
+  assert.equal(SKILLS.filter(s=>s.art).length,42);
+  assert.equal(TREE.length,639);
+  for(const [key,name] of Object.entries(CLASS_ART_NAMES)){
+    const arts=SKILLS.filter(s=>s.art===key); assert.equal(arts.length,3,name);
+    for(const sk of arts){
+      const {i,b}=fullArtBuild(sk.id);
+      assert.equal(TREE[SKILL_NODES[i]].skill,i);
+      assert.equal(readBuild(JSON.parse(JSON.stringify(b))).t[i],1);
+      const old=readBuild({...b,t:b.t.slice(0,51),s:[-1,-1,-1]});
+      assert.equal(old.t[i],1,sk.name);
+      assert.equal(prune(b,SKILL_NODES[i])!.t[i],0,sk.name);
+    }
+  }
+});
+test('every new skill is manually cast and produces its advertised combat, summon, protection or recovery effect', () => {
+  for(const sk of SKILLS.filter(s=>s.art && !['ninja','hitman'].includes(s.art))){
+    const {i,b}=fullArtBuild(sk.id), q=stage([],sk.id==='raisedead'?[1,2.2,3]:[1.3,2.1,3],true);
+    become(q.p,b); q.p.hp=Math.round(q.p.maxHp*.4); q.p.mp=q.p.maxMp;
+    if(sk.art==='hunter') {q.pet(); q.p.vigor=20;}
+    if(sk.id==='raisedead'){fells(q);q.go(1);assert.equal(of(q,'shade').length,0,'slotted resurrection waits for cast');}
+    const hp=q.es.reduce((n,e)=>n+e.hp,0), self=q.p.hp, vigor=q.p.vigor, mp=q.p.mp;
+    const ally=friend(q); ally.hp=Math.round(ally.maxHp*.4);
+    assert.equal(canCast(q.p,i),true,sk.name);q.go(1,BTN.s1);q.go(10);
+    assert.ok(q.p.cds[i]>0,sk.name+' cooldown');assert.ok(q.p.mp<mp,sk.name+' mana');
+    assert.equal(canCast(q.p,i),false,sk.name);q.go(100);
+    assert.equal(q.s.events.filter(e=>e.k==='cast'&&e.n===i).length,1,sk.name);
+    if(sk.id==='raisedead'||sk.id==='raisewarrior'||sk.id==='armydead'){
+      assert.equal(of(q,'shade').length,sk.id==='armydead'?3:1,sk.name);
+      assert.ok(q.es.reduce((n,e)=>n+e.hp,0)<hp || of(q,'shade').length>0,sk.name);
+      if(sk.id!=='raisedead')assert.ok(of(q,'shade').every(x=>x.how.el===UNDEAD_WARRIOR));
+    }else if(sk.id==='beastform'||sk.id==='hunterform') assert.equal(q.p.shape,sk.id==='beastform'?BEAST:HUNTER,sk.name);
+    else if(sk.id==='holyward')assert.ok(ally.ward>0&&q.p.ward>0,sk.name);
+    else if(['wildrenewal','mercywave','healingchorus','centerbreath'].includes(sk.id)) assert.ok(q.p.hp>self,sk.name);
+    else if(sk.id==='rallybeast')assert.ok(q.p.vigor>vigor&&q.p.hp>self,sk.name);
+    else if(sk.id==='battleanthem')assert.ok(q.s.events.some(e=>e.k==='feat'&&e.n===11),sk.name);
+    else if(sk.id==='deploytrap')assert.ok(of(q,'trap').length>0||q.es.reduce((n,e)=>n+e.hp,0)<hp,sk.name);
+    else if(sk.id==='deployturret')assert.ok(of(q,'turret').length===1&&q.es.reduce((n,e)=>n+e.hp,0)<hp,sk.name);
+    else assert.ok(q.es.reduce((n,e)=>n+e.hp,0)<hp,sk.name);
+    if(sk.art==='underworld')assert.equal(of(q,'shade').length,0,sk.name);
+  }
+});
+test('every class cast is serialized by the authoritative room to two independent clients', () => {
+  for (const sk of SKILLS.filter(s=>s.art)){
+    const {i,b}=fullArtBuild(sk.id),r=new Room(7,()=> 't'),got=[[],[]] as import('../src/net/protocol.ts').Snap[][];
+    [0,1].forEach(k=>r.join('P'+k,m=>got[k].push(JSON.parse(JSON.stringify(m)))));
+    const [a,c]=[...r.sim.players.values()];c.x=a.x;c.y=a.y;become(a,b);a.mp=a.maxMp;
+    for(let t=0;t<35;t++){r.input(0,[[t,0,0,t===0?BTN.s1:0]]);r.input(1,[[t,0,0,0]]);r.step();}
+    for(const snaps of got)assert.ok(snaps.some(m=>m.ev.some(e=>e.k==='cast'&&e.n===i&&e.by===a.id)),sk.name);
+    assert.ok(a.cds[i]>0,sk.name);
+  }
 });

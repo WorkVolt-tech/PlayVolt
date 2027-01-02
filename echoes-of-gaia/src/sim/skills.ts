@@ -25,7 +25,8 @@ export const elementTurn = (el: number) => 22.5 + (el < 4 ? el * 2 : el < 8 ? (e
 export const HIDE = 0.5;
 export type SkillKind = 'spell' | 'lasting' | 'deepens' | 'crown';
 export interface Spell { mp: number; /** Ticks before it can be cast again. */ cd: number; /** Strength at a rank, as a multiple of attack, or a share of full health for healing and wards. */ power: (r: number) => number }
-export type ClassArt = 'ninja' | 'hitman';
+export const CLASS_ART_NAMES = { ninja: 'Ninja', hitman: 'Hitman', undead: 'Undead Commander', underworld: 'Underworld Caster', spellblade: 'Spellblade', berserker: 'Berserker', hunter: 'Beast Hunter', druid: 'Druid', paladin: 'Paladin', deadeye: 'Deadeye', wildskin: 'Wildskin', monk: 'Monk', artificer: 'Artificer', chanter: 'Chanter' } as const;
+export type ClassArt = keyof typeof CLASS_ART_NAMES;
 export interface Skill { /** Class abilities share the quick slots, but are not elemental magic. */ art?: ClassArt; tint?: number; id: string; el: number; name: string; kind: SkillKind; max: number; /** Points that must lie in this element first. */ need: number; /** At a rank. k: how much other nodes strengthen it, 1 for not at all. */ text: (r: number, k?: number) => string; spell?: Spell }
 const pct = (n: number) => Math.round(n * 100) + '%', few = (n: number) => +n.toFixed(1), hits = (n: number) => `${pct(n)} of your attack`;
 const S = (el: number, id: string, name: string, mp: number, cd: number, power: (r: number) => number, text: (r: number, k: number) => string): Skill => ({ id, el, name, kind: 'spell', max: 5, need: 0, text: (r, k = 1) => text(r, k), spell: { mp, cd, power } });
@@ -42,8 +43,16 @@ export const venomBolt = lin(1.1, 0.17), miasma = lin(0.35, 0.07);
 const art = (path: ClassArt, id: string, name: string, tint: number, mp: number, cd: number, power: number, text: (p: number) => string): Skill => ({
   ...S(-1, id, name, mp, cd, () => power, (_, k) => text(power * k)), art: path, tint, max: 1,
 });
-export const artWeapon = (s: Skill | undefined, w: Weapon) => !s?.art || (s.art === 'ninja' ? w.id === 'sword' || w.id === 'knives' : w.family === 'Firearms');
-export const artRequirement = (s: Skill) => s.art === 'ninja' ? 'Requires a sword or dual knives' : 'Requires a firearm';
+export const artWeapon = (s: Skill | undefined, w: Weapon) => {
+  switch (s?.art) {
+    case 'ninja': return w.id === 'sword' || w.id === 'knives';
+    case 'hitman': return w.family === 'Firearms';
+    case 'deadeye': return w.way === 'shot';
+    case 'berserker': return w.way === 'strike' || w.id === 'gauntlets';
+    default: return true;
+  }
+};
+export const artRequirement = (s: Skill) => s.art === 'ninja' ? 'Requires a sword or dual knives' : s.art === 'hitman' ? 'Requires a firearm' : s.art === 'deadeye' ? 'Requires a ranged weapon' : s.art === 'berserker' ? 'Requires a melee weapon or gauntlet' : 'Any weapon';
 export const SKILLS: readonly Skill[] = [
   S(0, 'briar', 'Briar Line', 20, 240, briar, (r, k) => `Roots burst out in a line ahead for ${hits(briar(r) * k)} and hold creatures for ${(HOLD(r) / 60).toFixed(1)} seconds.`),
   L(0, 'roots', 'Deep Roots', (r, k) => `+${few(4 * r * k)}% health.`),
@@ -96,6 +105,119 @@ export const SKILLS: readonly Skill[] = [
   art('hitman', 'quickdrawburst', 'Quickdraw Burst', 7, 18, 360, 0.72, p => `Fire three rapid shots straight ahead, each for ${hits(p)}. The shots use the equipped firearm’s damage.`),
   art('hitman', 'piercinground', 'Piercing Round', 7, 22, 480, 1.65, p => `Fire a piercing energy round that can strike up to four enemies in a line for ${hits(p)} each.`),
   art('hitman', 'executionshot', 'Execution Shot', 7, 26, 660, 2.25, p => `Fire a precision shot for ${hits(p)}, doubled against enemies below half health. A surviving target can trigger your contract and Final Contract powers.`),
+  art('undead', 'raisedead', 'Raise the Dead', 3, 20, 480, 1, p => `Raise up to two nearby foes you defeated within the last 20 seconds as fighting spirits for ${few(12*p)} seconds. Undead Legion increases the cap to three and extends their life.`),
+  art('undead', 'raisewarrior', 'Raise Undead Warrior', 3, 24, 600, 1, p => `Summon an undead sword warrior for ${few(12*p)} seconds without a corpse. Undead Legion extends its life.`),
+  art('undead', 'armydead', 'Army of the Dead', 3, 36, 1200, 1, p => `Call three undead sword warriors for ${few(12*p)} seconds, no corpses required. Undead Legion extends their life.`),
+  art('underworld', 'helleruption', 'Hellfire Eruption', 1, 20, 420, 1.65, p => `Erupt hellfire beneath a nearby foe or ahead for ${hits(p)} as Ember damage and burn. No summons.`),
+  art('underworld', 'abyssbind', 'Abyssal Chains', 3, 22, 480, 1.05, p => `Bind nearby foes for 2 seconds and deal ${hits(p)} as Gloam damage. No summons.`),
+  art('underworld', 'hellportal', 'Hellgate', 3, 36, 1080, 1.35, p => `Open a portal under a nearby foe or ahead: three eruptions each deal ${hits(p)} as Gloam damage. No summons.`),
+  art('spellblade', 'runeblade', 'Runic Blade', 4, 18, 360, 1.6, p => `Send a blade wave of your weapon’s element (Gale if uninfused) through up to three enemies for ${hits(p)}.`),
+  art('spellblade', 'arcaneedge', 'Arcane Edge', 3, 22, 480, 1.9, p => `Unleash an elemental blade ring for ${hits(p)} and briefly empower weapon attacks.`),
+  art('spellblade', 'spellburst', 'Spellblade Cascade', 7, 28, 660, 0.9, p => `Release three arcs of your weapon element (Gale if uninfused), each for ${hits(p)}.`),
+  art('berserker', 'bloodcleave', 'Blood Cleave', 1, 18, 360, 1.8, p => `Cleave nearby enemies for ${hits(p)}, doubled below half your health.`),
+  art('berserker', 'ragecrash', 'Rage Crash', 5, 22, 480, 2.1, p => `Smash ahead for ${hits(p)} with powerful stagger and knockback.`),
+  art('berserker', 'bloodreap', 'Blood Reap', 1, 26, 660, 1.65, p => `Sweep around you for ${hits(p)} and recover 15% of the damage dealt.`),
+  art('hunter', 'huntersmark', 'Hunter’s Mark', 7, 16, 360, 0.9, p => `Shoot or strike a nearby foe for ${hits(p)} and mark it for bonus damage.`),
+  art('hunter', 'beastpounce', 'Beast Pounce', 0, 22, 480, 2.5, p => `Command your living companion to leap at a nearby enemy for ${pct(p)} of its bite damage. Without one, throw a hunting strike for ${hits(p / 2)}.`),
+  art('hunter', 'rallybeast', 'Rally Companion', 0, 24, 660, 0.2, p => `Restore ${pct(p)} of your living companion’s full health and half that share to you.`),
+  art('druid', 'thornburst', 'Thorn Burst', 0, 18, 360, 1.45, p => `Raise thorns around a point ahead for ${hits(p)} and root enemies.`),
+  art('druid', 'wildrenewal', 'Wild Renewal', 0, 24, 600, 0.18, p => `Restore ${pct(p)} of nearby living allies’ full health.`),
+  art('druid', 'forestwrath', 'Forest Wrath', 0, 32, 720, 0.75, p => `Summon no creatures: three waves of roots each deal ${hits(p)} and slow enemies.`),
+  art('paladin', 'holyward', 'Holy Ward', 7, 20, 480, 0.2, p => `Protect nearby allies for 8 seconds with a ward worth ${pct(p)} of their full health.`),
+  art('paladin', 'radiantsmite', 'Radiant Smite', 7, 22, 420, 2.05, p => `Strike ahead for ${hits(p)} as Radiance damage and stagger nearby foes.`),
+  art('paladin', 'mercywave', 'Wave of Mercy', 7, 30, 720, 0.15, p => `Heal nearby living allies for ${pct(p)} of their full health and repel foes with a radiant shockwave.`),
+  art('deadeye', 'focusshot', 'Focus Shot', 7, 18, 360, 1.65, p => `Fire a precise critical projectile for ${hits(p)}.`),
+  art('deadeye', 'ricochetshot', 'Ricochet Shot', 4, 22, 480, 1.3, p => `Fire a shot that jumps to a second nearby enemy for ${hits(p * .65)} after its first hit for ${hits(p)}.`),
+  art('deadeye', 'explosiveround', 'Explosive Shot', 1, 28, 660, 1.8, p => `Fire an explosive projectile that bursts for ${hits(p)} around the first target.`),
+  art('wildskin', 'beastform', 'Ironhide Form', 5, 18, 720, 1, p => `Transform into a heavy beast for ${few(6*p)} seconds: tougher and stronger at staggering.`),
+  art('wildskin', 'hunterform', 'Wild Hunter Form', 0, 20, 600, 1, p => `Transform into a swift hunter for ${few(6*p)} seconds: faster running and stronger weapon hits.`),
+  art('wildskin', 'talonsweep', 'Talons of the Wild', 0, 22, 420, 1.8, p => `Slash nearby foes for ${hits(p)} and recover 10% of damage dealt.`),
+  art('monk', 'palmstrike', 'Spirit Palm', 7, 16, 300, 1.65, p => `Release a focused palm shockwave for ${hits(p)} and gather three energy.`),
+  art('monk', 'centerbreath', 'Centering Breath', 4, 22, 480, 0.1, p => `Restore ${pct(p)} health, 20 stamina and gather three energy.`),
+  art('monk', 'chiburst', 'Chi Burst', 7, 26, 660, 1.6, p => `Release an energy burst for ${hits(p)}, plus 10% per energy spent.`),
+  art('artificer', 'deploytrap', 'Deploy Trap', 5, 16, 360, 1, p => `Set a trap ahead that roots foes and deals ${hits(1.2*p)}; Bigger Springs widens it.`),
+  art('artificer', 'deployturret', 'Deploy Turret', 7, 24, 720, 1, p => `Place a turret for 10 seconds, each shot dealing ${hits(.35*p)}; A Pair of Them allows two.`),
+  art('artificer', 'overload', 'Machine Overload', 1, 28, 660, 1.9, p => `Discharge an electric blast around your nearest machine within 8 tiles, or around yourself if none are deployed, for ${hits(p)}.`),
+  art('chanter', 'battleanthem', 'Battle Anthem', 7, 18, 480, 1, p => `Sing for ${few(6*p)} seconds; nearby allies deal 10% more damage. Carries Far increases range and duration.`),
+  art('chanter', 'healingchorus', 'Healing Chorus', 0, 24, 600, 1, p => `Sing for ${few(6*p)} seconds, restoring 1% health per second to nearby allies. Carries Far increases range and duration.`),
+  art('chanter', 'resonantnote', 'Resonant Note', 4, 30, 720, 1.8, p => `Release a shockwave for ${hits(p)} and ward nearby living allies for 10% of their full health.`),
 ];
+/** Existing node anchors; never append or renumber tree nodes for class skills. */
+export const CLASS_ART_ANCHORS: readonly [ClassArt, string, string][] = [
+  ['undead', 'Raise the Dead', 'raisedead'],
+  ['undead', 'Raise Undead Warrior', 'raisewarrior'],
+  ['undead', 'Army of the Dead', 'armydead'],
+  ['underworld', 'Hellfire Eruption', 'helleruption'],
+  ['underworld', 'Abyssal Chains', 'abyssbind'],
+  ['underworld', 'Hellgate', 'hellportal'],
+  ['spellblade', 'Blade and Breath', 'runeblade'],
+  ['spellblade', 'Ink on Steel', 'arcaneedge'],
+  ['spellblade', 'Thinking Blade', 'spellburst'],
+  ['berserker', 'Red Weather', 'bloodcleave'],
+  ['berserker', 'Loud Heart', 'ragecrash'],
+  ['berserker', 'Taken Back', 'bloodreap'],
+  ['hunter', 'Same Prey', 'huntersmark'],
+  ['hunter', 'Both Ends of the Path', 'beastpounce'],
+  ['hunter', 'Shared Kill', 'rallybeast'],
+  ['druid', 'Turning Weather', 'thornburst'],
+  ['druid', 'Rising Sap', 'wildrenewal'],
+  ['druid', 'Deep Shade', 'forestwrath'],
+  ['paladin', 'Answering Shell', 'holyward'],
+  ['paladin', 'Bright Edge', 'radiantsmite'],
+  ['paladin', 'Stand Behind Me', 'mercywave'],
+  ['deadeye', 'Same Hole Twice', 'focusshot'],
+  ['deadeye', 'Off the Wall', 'ricochetshot'],
+  ['deadeye', 'Too Much Powder', 'explosiveround'],
+  ['wildskin', 'Tusks', 'beastform'],
+  ['wildskin', 'Four Good Legs', 'hunterform'],
+  ['wildskin', 'Warm Blood', 'talonsweep'],
+  ['monk', 'Open Hand', 'palmstrike'],
+  ['monk', 'Breathe Out', 'centerbreath'],
+  ['monk', 'Everything Moves', 'chiburst'],
+  ['artificer', 'Mind the Step', 'deploytrap'],
+  ['artificer', 'Wind It Up', 'deployturret'],
+  ['artificer', 'Behind the Works', 'overload'],
+  ['chanter', 'Marching Song', 'battleanthem'],
+  ['chanter', 'Quiet Song', 'healingchorus'],
+  ['chanter', 'Arm in Arm', 'resonantnote'],
+];
+export const CLASS_ART_ICONS: Readonly<Record<string,string>> = {
+  raisedead: 'wisp',
+  raisewarrior: 'shadowstrike',
+  armydead: 'tow',
+  helleruption: 'cinder',
+  abyssbind: 'briar',
+  hellportal: 'tow',
+  runeblade: 'gust',
+  arcaneedge: 'elementaltempest',
+  spellburst: 'beam',
+  bloodcleave: 'ring',
+  ragecrash: 'spike',
+  bloodreap: 'cinder',
+  huntersmark: 'executionshot',
+  beastpounce: 'shadowstrike',
+  rallybeast: 'bloom',
+  thornburst: 'briar',
+  wildrenewal: 'bloom',
+  forestwrath: 'cyclone',
+  holyward: 'ward',
+  radiantsmite: 'beam',
+  mercywave: 'sanctuary',
+  focusshot: 'executionshot',
+  ricochetshot: 'piercinground',
+  explosiveround: 'cinder',
+  beastform: 'bulwark',
+  hunterform: 'gust',
+  talonsweep: 'shadowstrike',
+  palmstrike: 'beam',
+  centerbreath: 'bloom',
+  chiburst: 'sanctuary',
+  deploytrap: 'spike',
+  deployturret: 'quickdrawburst',
+  overload: 'cyclone',
+  battleanthem: 'beam',
+  healingchorus: 'bloom',
+  resonantnote: 'sanctuary',
+};
 export const skillAt = (id: string) => SKILLS.findIndex(s => s.id === id);
 export const CAST = { at: 8, end: 21 };

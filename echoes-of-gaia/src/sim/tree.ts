@@ -1,7 +1,7 @@
 // What points can be spent on, in pages that are laid out and shown apart: the six attributes around the adventurer, the magic of the nine elements,
 // and twelve classes, each a tree of its own. Every class begins with the adventurer and is as near as any other; no attribute and no magic leads into
 // one, and none leads anywhere else. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
-import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS, elementTurn, skillAt } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
+import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS, CLASS_ART_ANCHORS, CLASS_ART_NAMES, elementTurn, skillAt } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
 /** Numbers a node adds. Shares are written as fractions: 0.08 is 8%. w, p, c and x with a weapon's index: damage, speed and critical chance with it, and damage after the defensive move. e with an element's index: its damage. */
 export type Fx = Record<string, number>;
 /** Effects that change a rule instead of a number. deft and deep improve one move or one combo, each in its own way. */
@@ -337,6 +337,13 @@ function build(): TreeNode[] {
     const n = out.find(n => n.at === ASSASSIN && n.name === old)!;
     const i = skillAt(id), skill = SKILLS[i]; n.name = skill.name; n.skill = i; n.kind = 'spell';
   }
+  for (const [path, name, id] of CLASS_ART_ANCHORS) {
+    const n = out.find(n => n.name === name && (n.spec === path || !n.spec && REGIONS[n.at]?.name === CLASS_ART_NAMES[path]));
+    if (!n || n.max !== 1) throw new Error('Invalid class skill anchor: ' + id);
+    n.skill = skillAt(id);
+    // A signature remains a feat (including its 30-point prerequisite).
+    if (n.name === 'Raise the Dead' || path === 'undead' || path === 'underworld') n.text = 'When this active skill is not assigned to a quick slot: ' + n.text;
+  }
   return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
@@ -369,7 +376,7 @@ export const FEEDS: readonly Feed[] = (() => {
   const out: Feed[] = [], put = (from: number, to: number, by: number) => { const was = out.find(f => f.from === from && f.to === to); if (was) was.by = Math.max(was.by, by); else if (from !== to) out.push({ from, to, by }); }, named = (name: string) => { const n = TREE.filter(q => q.name === name); if (n.length !== 1) throw new Error('bond: ' + name); return n[0].id; }, gives = (n: TreeNode) => Object.keys(n.fx).length > 0;
   for (const n of TREE) {
     // A drill strengthens what it leads to, a tempo what follows the defensive move, and the two small nodes of any other corner its peak.
-    if (n.kind === 'small') for (const l of n.links) for (const m of [l, ...(TREE[l].kind === 'small' ? TREE[l].links : [])]) { const q = TREE[m]; if ((q.kind === 'notable' || q.kind === 'spell' && q.spec) && q.at === n.at && (q.skill === undefined || SKILLS[q.skill].art) && !q.link && gives(q) && n.w === q.w) put(n.id, m, FOOT); }
+    if (n.kind === 'small') for (const l of n.links) for (const m of [l, ...(TREE[l].kind === 'small' ? TREE[l].links : [])]) { const q = TREE[m]; if ((q.kind === 'notable' || q.kind === 'spell' && q.spec || q.skill !== undefined && SKILLS[q.skill].art) && q.at === n.at && (q.skill === undefined || SKILLS[q.skill].art) && !q.link && gives(q) && n.w === q.w) put(n.id, m, FOOT); }
     // A weapon that carries an element and that element's first spell make each other stronger.
     const el = n.imbue?.[1] ?? n.wake?.[1]; if (el !== undefined) { const s = SKILL_NODES[SKILLS.findIndex(q => q.el === el)]; put(s, n.id, EDGE); put(n.id, s, BLADE); }
     if (n.kind === 'small' && Object.keys(n.fx).some(k => /^e\d$/.test(k))) for (const [i, s] of SKILLS.entries()) if (s.spell && s.el === n.el) put(n.id, SKILL_NODES[i], STUDY);

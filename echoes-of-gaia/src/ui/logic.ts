@@ -45,7 +45,7 @@ export const usable = (o: Offer) => o.state === 'taken' || o.state === 'free';
 /** Nodes that do something for one weapon: its own corner, links to its way of fighting, its elements, and what helps every weapon of its kind. */
 export const helps = (n: TreeNode, w: number) => n.w === w || n.link?.from === fightOf(w) || n.link?.to === fightOf(w) || ['w' + w, 'p' + w, 'x' + w].some(k => k in n.fx) || (Boolean(WEAPONS[w].shot) && n.fx.shot !== undefined);
 /** Nodes whose name, words or weapon contain what was typed. */
-export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? n.el === undefined ? '' : ELEMENTS[n.el].name + ' magic' : REGIONS[n.at].name, ...(n.skill !== undefined ? [SKILLS[n.skill].spell ? 'spell' : ''] : []), ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
+export function findNodes(text: string): Set<number> { const q = text.trim().toLowerCase(); return new Set(q.length < 2 ? [] : TREE.filter(n => [n.name, n.at < 0 ? n.el === undefined ? '' : ELEMENTS[n.el].name + ' magic' : REGIONS[n.at].name, ...(n.skill !== undefined ? [SKILLS[n.skill].name, SKILLS[n.skill].art ? 'active skill' : SKILLS[n.skill].spell ? 'spell' : ''] : []), ...nodeText(n)].some(t => t.toLowerCase().includes(q))).map(n => n.id)); }
 // The tree is shown in pages, and nothing is on a page that does not belong there: the attributes, the magic, and every class alone.
 export const CARDS = -1, ATTRIBUTES = 0, MAGICS = 1;
 /** The page a node is on. From BRANCHES up it is the number of the class. The adventurer stands in the middle of two. */

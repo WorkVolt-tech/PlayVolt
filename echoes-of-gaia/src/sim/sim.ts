@@ -4,14 +4,14 @@ import { hash } from './noise.ts'; import { Works } from './works.ts'; import { 
 import { CLAD, CLAD_BOSS, DAZE, FLINCH, isBoss, ORB, STEADY, TRAIL, committed, daze, elderId, kindOf, newElder, packOf, specOf, widthOf, levelAt, natureOf, newEnemy, notice, packAt, recover, remember, rouse, setMood, stepEnemy, type Enemy, type Mind } from './creatures.ts';
 import { BEAST, BIRD, GLIDE, HUNTER, COUNTER, FIELD, AFTER, AID, BACK, BASH, BTN, DT, HZ, PARRY, RELAY, SLIDE, WAKE, become, echoes, invulnerable, knows, moveOf, moveTo, place, rankOf, stepPlayer, stir, weaponOf, type Input, type Player } from './player.ts';
 import { UNDO_MOST, edit, keep, type AdminChange, type Edit, type Kept } from './admin.ts'; import { MASTERY, addEcho, addMastery, addXp, awake, PER_MINUTE, practice, born, dress, equip, grow, growth, killXp, practiceBuild, prune, pruneCost, resetCost, rank, fedOf, setSlot, statsOf, spend, strip, uproot, wear, xpFrom, type Build, useCombo, useMove } from './progress.ts';
-import { POISON, VENOM, venomBolt, miasma, BLOOM, CAST, HEAT, HIDE, HOLD, KINDS, SKILLS, SPRING, WARD_TIME, affinity, bloom, briar, cinder, natural, ring, shard, tow, ward, wisp, wisps, echoesFor, gust, cyclone, spike, bulwark, surge, rain, beam, sanctuary } from './skills.ts';
+import { POISON, VENOM, venomBolt, miasma, BLOOM, CAST, HEAT, HIDE, HOLD, KINDS, SKILLS, SPRING, WARD_TIME, affinity, bloom, briar, cinder, natural, ring, shard, tow, ward, wisp, wisps, echoesFor, gust, cyclone, spike, bulwark, surge, rain, beam, sanctuary, skillAt } from './skills.ts';
 import { BLEED, LANTERN, ULT, WEAPONS, WEIGHTS, weaponAt, weightOf, type Charged, type Move, type Weapon } from './weapons.ts'; import { FEATS, everyArt, fightOf, type Feat, type Rule } from './tree.ts';
 import { COMBOS, STYLES, STARTERS, ownerOf } from './styles.ts'; import { ARMOUR, BAG, BETTER, CHARM0, CHEST, HANDS, weaponElement, DRILL, DROP, FORGE, GEM0, GEMS, MOST, SADDLE, STUFF, affords, baseOfWeapon, canForge, find, forge, improveCost, make, pay, renewCost, reroll, rerollCost, salvaged, socketsMost, stuffFrom, type Cost, type Item } from './items.ts'; import { newBeast, stepBeast, type Beast, type Pack } from './beasts.ts'; import { CHARMS, COATS, FALL, FLEE, KEEP, KNEEL, STABLE, TAME_RANGE, charmUsed, isKin, isRare, learned, newPet, petAtk, petBond, petDef, petHp, petName, raise, tameChance, type Pet } from './kin.ts'; import { BOAR, HERD, MOUNTS, SADDLE_COST, charmOn, luckOf, newSteed } from './mounts.ts'; import { GRID, bolt, herdAt, newWild, stepWild, type Spot, type Wild } from './herds.ts'; import { CHUNK, inTown, waystoneAt, type World } from './world.ts'; import { FOLK, TALK, folkAt, waresOf } from './folk.ts'; import { DAY, START_CLOCK, dayAt, hourAt } from './time.ts'; import { schooled, lessons, begin, boardNear, bought, canTake, counted, dropped, echoNear, liveOf, offered, isNight, onward, soldOut, stepOf, worthOf } from './story.ts'; import { FOES, JOBS, QUESTS, needOf, questOf, type Deed, type Gain, type Step } from './quests.ts';
 export type EvKind = /** Somebody taught us a move. */ 'lesson' | /** Underground. */ 'locked' | 'below' | 'lever' | 'lamp' | 'coffer' | 'open' | 'quench' | 'reheat' | 'mark' | 'spill' | 'spit' | 'climbs' | 'hit' | 'hurt' | 'block' | 'parry' | 'break' | /** A force field held, ran out of mana; a counter shot, at what it hit. */ 'field' | 'drained' | 'counter' | 'kill' | 'mastery' | 'level' | 'echo' | 'awake' | 'down' | 'up' | 'found' | 'way' | 'alert' | 'daze' | 'freeze' | 'crash' | 'land' | 'pop' | 'cast' | 'blast' | 'heal' | 'ward' | 'spring' | /** A power from the end of a path answered: n is its place in FEATS. */ 'feat' | 'loot' | 'stuff' | 'full' | 'made' | 'kneel' | 'tamed' | 'shy' | 'felled' | 'lost' | 'grown' | 'steed' | 'startle' | 'shove' | 'begun' | /** The story gave a tree point. */ 'point' | 'step' | 'quest' | 'aided' | 'rises' | 'calls' | 'elder';
 /** n is an amount or an index, by the player who caused it, r a radius, el an element, weak: 1 when a creature minds that more, -1 when it minds it less, -2 when it does not mind at all. */
 /** In ticks: what was cast last, how far Loud Heart has built, when each power can answer again, and until when it lasts. */
 interface Feats { spell: number; el: number; heat: number; beat: number; drink: number; ready: number[]; until: number[]; grove: { x: number; y: number };
-  /** When the next turret, beast and hunter can come. */ gear: number; tusk: number; chase: number; warrior: number; hellfire: number; chains: number; /** Energy, and when the last of it came. */ chi: number; chiT: number; /** Who was hit last, and how many times in a row. */ aim: string; row: number; rowT: number; /** Shots that hit. */ shots: number; /** Whom Nothing Personal is about. */ mark: string; smokeUntil: number; smokeReady: number; contractTarget: string; contractUntil: number; contractReady: number; /** Until when the marching and the quiet song sound. */ song: [number, number] }
+  /** When the next turret, beast and hunter can come. */ gear: number; tusk: number; chase: number; warrior: number; hellfire: number; chains: number; /** Energy, and when the last of it came. */ chi: number; chiT: number; /** Who was hit last, and how many times in a row. */ aim: string; row: number; rowT: number; /** Shots that hit. */ shots: number; /** Whom Nothing Personal is about. */ mark: string; smokeUntil: number; smokeReady: number; contractTarget: string; contractUntil: number; contractReady: number; /** Until when the marching and the quiet song sound. */ song: [number, number]; corpses: { x: number; y: number; kind: number; until: number }[] }
 /** How the powers at the end of the paths work. In ticks, as shares, and in the order of FEATS. */
 export const FEAT = { wait: [360, 5400, 600, 180, 900, 300, 1200, 900, 1200, 1200, 1440, 1800, 1080, 1080], last: [0, 360, 180, 0, 540, 0, 0, 360, 240, 300, 720, 0, 0, 0], grove: { r: 3.4, heal: 0.01, every: 30, more: 0.15 }, dawn: { r: 3.2, power: 2.5, heal: 0.08 }, hunt: 3, fury: 0.5, echo: 0.5, land: 2.5, note: { r: 3.6, power: 2, heal: 0.1, up: 0.3 } } as const;
 /** What walks or stands beside a player for a while. In ticks, tiles and shares of their attack. */
@@ -32,7 +32,7 @@ export interface Drop { id: number; own: number; item: Item; x: number; y: numbe
 /** Something a player sent flying. */
 export interface Bolt { id: number; kind: BoltKind; own: number; x: number; y: number; vx: number; vy: number; life: number; r: number; power: number; /** Creatures it still passes through. */ pierce: number; done: Set<string>; how: How }
 /** Everything about a hit besides its strength. weapon: index of the weapon that learns from it, or -1 for magic. */
-export interface How { weapon?: number; el?: number; knock?: number; poise?: number; crit?: boolean; burn?: number; venom?: number; slow?: number; root?: number; chill?: boolean; leech?: number; /** Charged attack or ultimate. */ big?: boolean; /** A shell: how wide it bursts, and into how many more. */ burst?: number; split?: number; /** Damage beyond five tiles. */ far?: number; /** Doubled against the badly hurt. */ fell?: boolean; /** Radius of the bursts it leaves as it flies. */ wake?: number; /** A third blow or a charged attack. */ fin?: boolean; /** Set off by another hit, so it sets nothing off itself. */ extra?: boolean; /** Share it does on top, from the style's combo. */ more?: number }
+export interface How { weapon?: number; el?: number; knock?: number; poise?: number; crit?: boolean; burn?: number; venom?: number; slow?: number; root?: number; chill?: boolean; leech?: number; /** Charged attack or ultimate. */ big?: boolean; /** A shell: how wide it bursts, and into how many more. */ burst?: number; split?: number; /** Damage beyond five tiles. */ far?: number; /** Doubled against the badly hurt. */ fell?: boolean; /** Radius of the bursts it leaves as it flies. */ wake?: number; /** A class projectile jumps to one more target at this share. */ chain?: number; /** A third blow or a charged attack. */ fin?: boolean; /** Set off by another hit, so it sets nothing off itself. */ extra?: boolean; /** Share it does on top, from the style's combo. */ more?: number }
 /** Somewhere that hurts, during one tick. Kept for a while so that each player is judged by what they saw. */
 interface Harm { tick: number; x: number; y: number; r: number; atk: number; heavy: boolean; /** Passes beneath someone in the air. */ low: boolean; from: string; key: string; orb: number }
 export const LAG_MAX = 24;                 // ticks of delay we will compensate for, about 0.4 s
@@ -91,7 +91,7 @@ export class Sim implements Mind, Pack {
     if (p.act === 'cast' && p.t === CAST.at) this.cast(p, { x, y }); this.strike(p);
   }
   // ---- the powers at the end of the paths
-  private feat(p: Player): Feats { let f = this.feats.get(p.id); if (!f) this.feats.set(p.id, f = { spell: -1, el: -1, heat: 0, beat: -999, drink: -99, ready: FEATS.map(() => 0), until: FEATS.map(() => 0), grove: { x: 0, y: 0 }, gear: 0, tusk: 0, chase: 0, warrior: 0, hellfire: 0, chains: 0, chi: 0, chiT: -999, aim: '', row: 0, rowT: -99, shots: 0, mark: '', smokeUntil: 0, smokeReady: 0, contractTarget: '', contractUntil: 0, contractReady: 0, song: [0, 0] }); return f; }
+  private feat(p: Player): Feats { let f = this.feats.get(p.id); if (!f) this.feats.set(p.id, f = { spell: -1, el: -1, heat: 0, beat: -999, drink: -99, ready: FEATS.map(() => 0), until: FEATS.map(() => 0), grove: { x: 0, y: 0 }, gear: 0, tusk: 0, chase: 0, warrior: 0, hellfire: 0, chains: 0, chi: 0, chiT: -999, aim: '', row: 0, rowT: -99, shots: 0, mark: '', smokeUntil: 0, smokeReady: 0, contractTarget: '', contractUntil: 0, contractReady: 0, song: [0, 0], corpses: [] }); return f; }
   /** Does this power last right now? */
   private lasts(p: Player, k: Feat) { const f = this.feats.get(p.id); return f !== undefined && this.tick < f.until[FEATS.indexOf(k)]; }
   /** Calls a power, if this player has it and it is ready again. */
@@ -107,22 +107,24 @@ export class Sim implements Mind, Pack {
   /** The companion leaps at what we have just hit. */
   private pounce(p: Player, e: Enemy) { const b = this.beasts.get(p.id); if (!b || b.mood === 'down' || !this.pet(p) || Math.hypot(b.x - p.x, b.y - p.y) > 12 || !this.call(p, 'onehunt')) return; this.after(8, () => { const q = this.pet(p); if (!q || !this.enemies.has(e.id) || b.mood === 'down') return; const at = { x: e.x - p.fx * 0.8, y: e.y - p.fy * 0.8 }; if (this.world.open(at.x, at.y, 0.28, this.world.level(e.x, e.y))) { this.say('blast', b, -2, p.id, { r: 0.5 }); b.x = at.x; b.y = at.y; } this.say('blast', e, BLASTS.indexOf('cut'), p.id, { r: 1 }); this.bite(b, q, p, e, FEAT.hunt); }); }
   // ---- what the classes do at a finishing blow, and at a defensive move
+  // An assigned version of a Necromancer ability is controlled exclusively by its slot.
+  private manual(p: Player, id: string) { const i = skillAt(id); return i >= 0 && p.b.t[i] > 0 && p.b.s.includes(i); }
   private finisher(p: Player) {
     const { rules } = statsOf(p.b), f = this.feat(p); if (!this.fighting(p)) return;
     if (rules.has('inner') && this.energy(p) >= ENERGY.most) { f.chi = 0; this.after(2, () => { if (p.act === 'down') return; this.blast(p, p, ENERGY.r, ENERGY.power, { weapon: p.b.w[p.arm], knock: 9, poise: 4, extra: true }, 'shock'); if (rules.has('mend')) { this.heal(p, p.maxHp * 0.06); p.sta = Math.min(100, p.sta + 20); } }); }
     if (rules.has('turret') && this.tick >= f.gear) { const two = rules.has('pair'); f.gear = this.tick + SERVE.turret.wait / (two ? 2 : 1); this.serve(p, 'turret', { x: p.x - p.fy * 0.9, y: p.y + p.fx * 0.9 }, SERVE.turret.time, two ? 2 : 1); }
     if (rules.has('tusks') && this.tick >= f.tusk && p.shape !== BIRD) { f.tusk = this.tick + SHAPE.tusk; this.shift(p, BEAST, SHAPE.time); }
     if (rules.has('march')) this.sing(p, 0);
-    if (rules.has('warrior') && this.tick >= f.warrior) { f.warrior = this.tick + 480; this.rise(p, { x: p.x - p.fy, y: p.y + p.fx }, UNDEAD_WARRIOR); }
-    if (this.call(p, 'gravecall')) { for (const k of [0, 1, 2]) this.after(1 + k * 6, () => { if (p.act === 'down' || !statsOf(p.b).rules.has('gravecall') || this.players.get(p.id) !== p) return; const a = Math.atan2(p.fy, p.fx) + (k - 1) * 1.1; this.rise(p, { x: p.x + Math.cos(a) * 1.3, y: p.y + Math.sin(a) * 1.3 }, UNDEAD_WARRIOR, 5); }); }
+    if (rules.has('warrior') && !this.manual(p, 'raisewarrior') && this.tick >= f.warrior) { f.warrior = this.tick + 480; this.rise(p, { x: p.x - p.fy, y: p.y + p.fx }, UNDEAD_WARRIOR); }
+    if (!this.manual(p, 'armydead') && this.call(p, 'gravecall')) { for (const k of [0, 1, 2]) this.after(1 + k * 6, () => { if (p.act === 'down' || !statsOf(p.b).rules.has('gravecall') || this.players.get(p.id) !== p) return; const a = Math.atan2(p.fy, p.fx) + (k - 1) * 1.1; this.rise(p, { x: p.x + Math.cos(a) * 1.3, y: p.y + Math.sin(a) * 1.3 }, UNDEAD_WARRIOR, 5); }); }
     const target = this.near(p, p, 10).find(e => e.mood !== 'idle');
-    if (target && rules.has('hellfire') && this.tick >= f.hellfire) { f.hellfire = this.tick + 360; this.blast(p, target, 2.3, 1.55, { el: 1, poise: 3, extra: true }, 'hellfire'); }
-    if (target && this.call(p, 'hellgate')) { const at = { x: target.x, y: target.y }; for (const t of [1, 30, 60]) this.after(t, () => { if (p.act !== 'down' && this.players.get(p.id) === p && statsOf(p.b).rules.has('hellgate')) this.blast(p, at, 3.5, 1.35, { el: 3, poise: 2, extra: true }, 'hellgate'); }); }
+    if (target && rules.has('hellfire') && !this.manual(p, 'helleruption') && this.tick >= f.hellfire) { f.hellfire = this.tick + 360; this.blast(p, target, 2.3, 1.55, { el: 1, poise: 3, extra: true }, 'hellfire'); }
+    if (target && !this.manual(p, 'hellportal') && this.call(p, 'hellgate')) { const at = { x: target.x, y: target.y }; for (const t of [1, 30, 60]) this.after(t, () => { if (p.act !== 'down' && this.players.get(p.id) === p && statsOf(p.b).rules.has('hellgate')) this.blast(p, at, 3.5, 1.35, { el: 3, poise: 2, extra: true }, 'hellgate'); }); }
     this.call(p, 'hundred'); if (this.call(p, 'clockwork')) this.serve(p, 'helper', { x: p.x - p.fx, y: p.y - p.fy }, FEAT.last[10], 1);
     if (this.call(p, 'finale')) { const { r, power, heal, up } = FEAT.note; this.after(4, () => { if (p.act === 'down') return; this.blast(p, p, r, power, { weapon: p.b.w[p.arm], knock: 10, poise: 5, extra: true }, 'toll'); for (const q of this.players.values()) if (Math.hypot(q.x - p.x, q.y - p.y) < SONG.r) { if (q.act === 'down') { Object.assign(q, { act: 'idle', t: 0, aid: 0, hp: Math.round(q.maxHp * up), safe: 90 }); this.say('up', q, q.id, p.id); } else this.heal(q, q.maxHp * heal, true); } }); }
   }
   private evaded(p: Player, x: number, y: number) {
-    const { rules } = statsOf(p.b); const f = this.feat(p); if (rules.has('smokestep') && this.tick >= f.smokeReady) { f.smokeReady = this.tick + 480; f.smokeUntil = this.tick + 90; this.vanish(p); this.say('blast', { x, y }, BLASTS.indexOf('smoke'), p.id, { r: 2 }); } if (rules.has('abysschains') && this.tick >= this.feat(p).chains) { this.feat(p).chains = this.tick + 480; this.blast(p, { x, y }, 2.8, 0.9, { el: 3, root: 120, poise: 2, extra: true }, 'abysschains'); } if (rules.has('halfstep')) this.gather1(p, 3); if (rules.has('snare')) this.serve(p, 'trap', { x, y }, SERVE.trap.time, SERVE.trap.most);
+    const { rules } = statsOf(p.b); const f = this.feat(p); if (rules.has('smokestep') && this.tick >= f.smokeReady) { f.smokeReady = this.tick + 480; f.smokeUntil = this.tick + 90; this.vanish(p); this.say('blast', { x, y }, BLASTS.indexOf('smoke'), p.id, { r: 2 }); } if (rules.has('abysschains') && !this.manual(p, 'abyssbind') && this.tick >= this.feat(p).chains) { this.feat(p).chains = this.tick + 480; this.blast(p, { x, y }, 2.8, 0.9, { el: 3, root: 120, poise: 2, extra: true }, 'abysschains'); } if (rules.has('halfstep')) this.gather1(p, 3); if (rules.has('snare')) this.serve(p, 'trap', { x, y }, SERVE.trap.time, SERVE.trap.most);
     if (p.act !== 'bash' && this.call(p, 'skyborn')) { this.shift(p, BIRD, FEAT.last[8]); p.air = p.shapeT; p.act = 'glide'; p.t = GLIDE.rise + 1; p.land = [x, y, this.world.level(x, y)]; }
   }
   /** Energy fades when nothing has been hit for a while. */
@@ -131,7 +133,7 @@ export class Sim implements Mind, Pack {
   /** Wears another body for a while. */
   private shift(p: Player, shape: number, time: number) { const { rules } = statsOf(p.b); p.shape = shape; p.shapeT = Math.round(time * (rules.has('longskin') ? 1.5 : 1)); this.say('blast', p, BLASTS.indexOf('spirit'), p.id, { r: 1.3, el: 0 }); if (rules.has('molt')) { this.hasten(p, 120); p.sta = Math.min(100, p.sta + 20); } }
   /** Starts a song, or keeps it going. */
-  private sing(p: Player, which: 0 | 1) { const f = this.feat(p), was = f.song[which] > this.tick; f.song[which] = this.tick + (statsOf(p.b).rules.has('carry') ? SONG.long : SONG.time); if (!was) this.say('feat', p, FEATS.indexOf('finale'), p.id, { r: 1 }); }
+  private sing(p: Player, which: 0 | 1, scale = 1) { const f = this.feat(p), was = f.song[which] > this.tick; f.song[which] = Math.max(f.song[which], this.tick + Math.round((statsOf(p.b).rules.has('carry') ? SONG.long : SONG.time) * scale)); if (!was) this.say('feat', p, FEATS.indexOf('finale'), p.id, { r: 1 }); }
   /** Whoever sings near enough for this player to hear. */
   private heard(p: Player, which?: 0 | 1) { return [...this.players.values()].filter(q => { const f = this.feats.get(q.id); return f && q.act !== 'down' && (which === undefined ? f.song.some(t => t > this.tick) : f.song[which] > this.tick) && Math.hypot(q.x - p.x, q.y - p.y) < (statsOf(q.b).rules.has('carry') ? SONG.far : SONG.r); }); }
   private songs() {
@@ -145,7 +147,7 @@ export class Sim implements Mind, Pack {
     if (!this.world.open(at.x, at.y, 0.25, this.world.level(p.x, p.y))) at = { x: p.x, y: p.y }; const id = this.nextOrb++, b: Bolt = { id, kind, own: p.id, x: at.x, y: at.y, vx: p.fx, vy: p.fy, life, r: 0, power: 0, pierce: 0, done: new Set(), how: el === undefined ? {} : { el } };
     this.bolts.set(id, b); this.say('blast', b, -2, p.id, { r: 0.5 }); return b;
   }
-  private rise(p: Player, at: { x: number; y: number }, kind: number, most?: number) { const big = statsOf(p.b).rules.has('legion'), T = SERVE.shade; this.serve(p, 'shade', at, T.time + (big ? T.more : 0), most ?? T.most + (big ? 1 : 0), Math.max(0, kind)); this.say('blast', at, BLASTS.indexOf('spirit'), p.id, { r: 1 }); }
+  private rise(p: Player, at: { x: number; y: number }, kind: number, most?: number, scale = 1) { const big = statsOf(p.b).rules.has('legion'), T = SERVE.shade; this.serve(p, 'shade', at, Math.round(T.time * scale) + (big ? T.more : 0), most ?? T.most + (big ? 1 : 0), Math.max(0, kind)); this.say('blast', at, BLASTS.indexOf('spirit'), p.id, { r: 1 }); }
   /** One tick of a spirit or a machine. */
   private servant(b: Bolt, p: Player) {
     const { rules } = statsOf(p.b), weapon = p.b.w[p.arm], gone = () => { this.bolts.delete(b.id); this.say('blast', b, -2, p.id, { r: 0.4 }); }, at = (r: number) => { let t: Enemy | null = null; for (const e of this.enemies.values()) { const d = Math.hypot(e.x - b.x, e.y - b.y); if (d < r && this.level(e, b) <= 2 && (e.mood !== 'idle' || b.kind !== 'shade')) { r = d; t = e; } } return t as Enemy | null; };
@@ -153,7 +155,7 @@ export class Sim implements Mind, Pack {
     if (--b.life <= 0 || p.act === 'down') { gone(); if (b.kind === 'shade' && rules.has('lament') && p.act !== 'down') this.blast(p, b, 1.9, 1.2, { weapon, knock: 5, poise: 2, extra: true }, 'spirit'); return; }
     if (b.kind === 'trap') {
       const T = SERVE.trap, wide = rules.has('springs'); if (T.time - b.life < T.arm || ![...this.enemies.values()].some(e => e.mood !== 'idle' && Math.hypot(e.x - b.x, e.y - b.y) < 0.55 + widthOf(e) && this.level(e, b) <= 2)) return;
-      this.bolts.delete(b.id); this.blast(p, b, wide ? T.wide : T.r, T.power, { weapon, knock: 0, poise: 3, root: 60, extra: true, ...(wide ? { slow: 180 } : {}) }, 'crack'); return;
+      this.bolts.delete(b.id); this.blast(p, b, wide ? T.wide : T.r, T.power * (b.power || 1), { weapon, knock: 0, poise: 3, root: 60, extra: true, ...(wide ? { slow: 180 } : {}) }, 'crack'); return;
     }
     const far = Math.hypot(p.x - b.x, p.y - b.y), go = (x: number, y: number, v: number) => { const dx = x - b.x, dy = y - b.y, d = Math.hypot(dx, dy) || 1, k = Math.min(v * DT, d) / d; this.world.move(b, dx * k, dy * k, 0.25); };
     if (b.kind !== 'turret' && (far > 11 || this.level(p, b) > 2)) { b.x = p.x; b.y = p.y; }   // never left behind on a ledge
@@ -163,7 +165,7 @@ export class Sim implements Mind, Pack {
       if (b.pierce) return; b.pierce = T.every; this.wound(e, p, T.power, dx / d, dy / d, { weapon, knock: 1, poise: 0.8, extra: true }); this.say('blast', e, BLASTS.indexOf(b.how.el === UNDEAD_WARRIOR ? 'cut' : 'fist'), p.id, { r: 0.5 }); if (rules.has('tithe')) this.heal(p, p.maxHp * 0.01); return;
     }
     const T = b.kind === 'helper' ? SERVE.helper : SERVE.turret; if (b.kind === 'helper') go(p.x + 1, p.y - 0.5, 3 + far * 2.6); /* beside the head, never in front of the face */ if (b.life % T.every) return; const e = at(T.reach); if (!e) return;
-    const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy) || 1; b.vx = dx / d; b.vy = dy / d; Object.assign(this.bolt(p, 'bullet', b.vx, b.vy, 15, 40, T.power, { weapon, knock: 1, poise: 0.6, extra: true }, 0, 0.45), { x: b.x + b.vx * 0.3, y: b.y + b.vy * 0.3 });
+    const dx = e.x - b.x, dy = e.y - b.y, d = Math.hypot(dx, dy) || 1; b.vx = dx / d; b.vy = dy / d; Object.assign(this.bolt(p, 'bullet', b.vx, b.vy, 15, 40, T.power * (b.power || 1), { weapon, knock: 1, poise: 0.6, extra: true }, 0, 0.45), { x: b.x + b.vx * 0.3, y: b.y + b.vy * 0.3 });
   }
   // ---- the defensive moves
   private image(p: Player, x: number, y: number) { const id = this.nextOrb++, b: Bolt = { id, kind: 'image', own: p.id, x, y, vx: p.fx, vy: p.fy, life: 96, r: 0, power: 0, pierce: 0, done: new Set(), how: { el: p.id } }; this.bolts.set(id, b); this.images.set(p.id, b); }
@@ -437,6 +439,77 @@ export class Sim implements Mind, Pack {
     } else if (s.id === 'executionshot') {
       this.say('blast', p, BLASTS.indexOf('contract'), p.id, { r: 0.75 });
       this.bolt(p, 'bullet', fx, fy, 35, 42, power, { ...how, crit: true, fell: true, fin: true, poise: 2.5 }, 0, 0.45);
+    } else {
+      const st = statsOf(p.b), f = this.feat(p), up = () => this.players.get(p.id) === p && p.act !== 'down' && p.b.t[i] > 0;
+      const ahead = { x: p.x + fx * 2.3, y: p.y + fy * 2.3 }, aimed = this.near(p, ahead, 3.1, 1)[0] ?? ahead;
+      const magic = (element: number): How => ({ el: element, extra: true });
+      const weapon = { ...how, extra: true };
+      const pulse = (at: { x: number; y: number }, r: number, amount: number, h: How, look: BlastLook) => this.blast(p, at, r, amount, h, look, true);
+      const allies = (r: number) => [...this.players.values()].filter(q => q.act !== 'down' && Math.hypot(q.x - p.x, q.y - p.y) <= r && this.level(q, p) <= 2);
+      const protect = (q: Player, share: number) => { q.ward = Math.max(q.ward, Math.round(q.maxHp * share)); q.wardT = WARD_TIME; this.say('ward', q, 1, p.id); };
+      const infused = { ...weapon, el, poise: 2, ...(el === 0 ? { root: 60 } : el === 1 ? { burn: this.fire(p) } : el === 2 ? { slow: 150, chill: true } : el === POISON ? { venom: this.venomPower(p) } : {}) };
+      switch (s.id) {
+        case 'raisedead': {
+          const most = st.rules.has('legion') ? 3 : 2;
+          const corpses = f.corpses.filter(c => c.until > this.tick && Math.hypot(c.x - p.x, c.y - p.y) <= 8 && this.level(c, p) <= 2).slice(-most);
+          for (const c of corpses) this.rise(p, c, c.kind, undefined, power);
+          f.corpses = f.corpses.filter(c => c.until > this.tick && !corpses.includes(c));
+          break;
+        }
+        case 'raisewarrior': f.warrior = this.tick + 600; this.rise(p, ahead, UNDEAD_WARRIOR, undefined, power); break;
+        case 'armydead': {
+          f.ready[FEATS.indexOf('gravecall')] = this.tick + 1200;
+          for (let j = 0; j < 3; j++) this.after(1 + j * 6, () => { if (!up()) return; const a = Math.atan2(fy, fx) + (j - 1) * 1.1; this.rise(p, { x: p.x + Math.cos(a) * 1.3, y: p.y + Math.sin(a) * 1.3 }, UNDEAD_WARRIOR, 5, power); }); break;
+        }
+        case 'helleruption': f.hellfire = this.tick + 420; pulse(aimed, 2.3, power, { ...magic(1), burn: this.fire(p), poise: 3 }, 'hellfire'); break;
+        case 'abyssbind': f.chains = this.tick + 480; pulse(p, 2.8, power, { ...magic(3), root: 120, poise: 2 }, 'abysschains'); break;
+        case 'hellportal': {
+          f.ready[FEATS.indexOf('hellgate')] = this.tick + 1080; const at = { x: aimed.x, y: aimed.y };
+          for (const t of [1, 30, 60]) this.after(t, () => { if (up()) pulse(at, 3.5, power, { ...magic(3), poise: 2 }, 'hellgate'); }); break;
+        }
+        case 'runeblade': this.bolt(p, 'wave', fx, fy, 15, 34, power, infused, 2, 0.65); break;
+        case 'arcaneedge': p.lift = Math.max(p.lift, 240); pulse(p, 2.6, power, infused, 'cut'); break;
+        case 'spellburst': for (let j = 0; j < 3; j++) this.after(j*12+1, () => { if (up()) pulse(p, 2.8, power, infused, 'spark'); }); break;
+        case 'bloodcleave': pulse(p, 2.8, power * (p.hp < p.maxHp / 2 ? 2 : 1), { ...weapon, knock: 5, poise: 3 }, 'cut'); break;
+        case 'ragecrash': pulse(ahead, 2.25, power, { ...weapon, knock: 13, poise: 6, big: true }, 'slam'); break;
+        case 'bloodreap': pulse(p, 2.8, power, { ...weapon, leech: 0.15, poise: 2 }, 'cut'); break;
+        case 'huntersmark': {
+          const e = this.near(p, ahead, 6, 1)[0]; if (e) { e.mark = Math.max(e.mark, 240); this.say('blast', e, BLASTS.indexOf('contract'), p.id, { r: 1 }); this.wound(e, p, power, fx, fy, weapon); } break;
+        }
+        case 'beastpounce': {
+          const e = this.near(p, ahead, 6, 1)[0], b = this.beasts.get(p.id), pet = this.pet(p);
+          if (e && b && pet && b.mood !== 'down' && p.vigor > 0 && Math.hypot(b.x - p.x, b.y - p.y) <= 12) {
+            const at = { x: e.x - fx*.8, y: e.y - fy*.8 };
+            if (this.world.open(at.x, at.y, .28, this.world.level(e.x,e.y))) { b.x=at.x; b.y=at.y; }
+            this.say('blast', e, BLASTS.indexOf('cut'), p.id, { r: 1 }); this.bite(b, pet, p, e, power);
+          } else pulse(aimed, 1.5, power / 2, { ...weapon, poise: 2 }, 'cut'); break;
+        }
+        case 'rallybeast': {
+          const b=this.beasts.get(p.id), pet=this.pet(p); if (b && pet && b.mood !== 'down' && p.vigor > 0) { p.vigor = Math.min(petHp(pet), p.vigor + Math.round(petHp(pet) * power)); this.say('blast', b, -1, p.id, { r: 1.3, el: 0 }); }
+          this.heal(p, p.maxHp*power*.5); break;
+        }
+        case 'thornburst': pulse(aimed, 2.4, power, { ...magic(0), root: 100, poise: 2 }, 'briar'); break;
+        case 'wildrenewal': this.say('blast', p, -1, p.id, { r: 4, el: 0 }); for (const q of allies(4)) this.heal(q, q.maxHp*power*st.spell); break;
+        case 'forestwrath': { const at={x:aimed.x,y:aimed.y}; for (let j=0;j<3;j++) this.after(1+j*24,()=>{ if(up())pulse(at,3,power,{...magic(0),slow:120,poise:1},'briar'); }); break; }
+        case 'holyward': for (const q of allies(4)) protect(q, power*st.spell); break;
+        case 'radiantsmite': pulse(ahead, 2.1, power, { ...magic(7), poise: 5, knock: 6 }, 'sun'); break;
+        case 'mercywave': for (const q of allies(5)) this.heal(q,q.maxHp*power*st.spell); pulse(p, 3.2, .85, { ...magic(7), knock: 10, poise: 2 }, 'sun'); break;
+        case 'focusshot': this.bolt(p, WEAPONS[w].shot!.kind as BoltKind, fx, fy, 30, 39, power, { ...weapon, crit: true, poise: 2 }, 0, .45); break;
+        case 'ricochetshot': this.bolt(p, WEAPONS[w].shot!.kind as BoltKind, fx, fy, 26, 37, power, { ...weapon, chain: .65 }, 0, .45); break;
+        case 'explosiveround': this.bolt(p, 'shell', fx, fy, 19, 40, power, { ...weapon, burst: 2.3, poise: 3, knock: 5 }, 0, .5); break;
+        case 'beastform': f.tusk = this.tick + SHAPE.tusk; this.shift(p, BEAST, SHAPE.time*power); break;
+        case 'hunterform': f.chase = this.tick + SHAPE.chase; this.shift(p, HUNTER, SHAPE.time*power); break;
+        case 'talonsweep': pulse(p, 2.6, power, { ...weapon, leech: .1, poise: 3 }, 'cut'); break;
+        case 'palmstrike': this.bolt(p, 'wave', fx, fy, 13, 32, power, {...weapon, poise: 3, knock: 6}, 2, .7); this.gather1(p,3); break;
+        case 'centerbreath': this.heal(p,p.maxHp*power); p.sta=Math.min(100,p.sta+20); this.gather1(p,3); this.say('blast',p,-1,p.id,{r:1.8,el:4}); break;
+        case 'chiburst': { const chi=this.energy(p); f.chi=0; pulse(p,2.8,power*(1+.1*chi),{...weapon,poise:4,knock:8},'shock'); break; }
+        case 'deploytrap': this.serve(p,'trap',ahead,SERVE.trap.time,SERVE.trap.most).power=power; break;
+        case 'deployturret': { const two=st.rules.has('pair'); f.gear=this.tick+SERVE.turret.wait/(two?2:1); this.serve(p,'turret',ahead,SERVE.turret.time,two?2:1).power=power; break; }
+        case 'overload': { const machines=this.mine(p,'trap','turret','helper').filter(b=>Math.hypot(b.x-p.x,b.y-p.y)<=8); const at=machines.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]??p; pulse(at,3,power,{...weapon,poise:4},'spark'); break; }
+        case 'battleanthem': this.sing(p,0,power); break;
+        case 'healingchorus': this.sing(p,1,power); break;
+        case 'resonantnote': pulse(p,3.4,power,{...weapon,knock:7,poise:3},'toll'); for (const q of allies(6)) protect(q,.1); break;
+      }
     }
   }
   private work(p: Player, id: string, r: number, el: number) {
@@ -538,7 +611,10 @@ export class Sim implements Mind, Pack {
     const poisoner = this.players.get(e.poisonBy); if (e.poison && poisoner && rank(poisoner.b, 'contagion')) for (const o of this.near(poisoner, e, 3, 2)) { this.envenom(o, poisoner, e.poisonDmg, e.poison); this.say('blast', o, BLASTS.indexOf('miasma'), poisoner.id, { r: 0.8, el: POISON }); }
     if (w === weaponAt('scythe')) { if (by.b.m[w] >= 20) this.heal(by, by.maxHp * 0.04); if (statsOf(by.b).rules.has('glean')) by.mp = Math.min(by.maxMp, by.mp + 12); }
     const tree = statsOf(by.b).rules; if (tree.has('gorge')) this.heal(by, by.maxHp * 0.05); if (tree.has('ledger')) { this.hasten(by, 120); by.sta = Math.min(100, by.sta + 20); } if (tree.has('feast')) { const q = this.pet(by); this.heal(by, by.maxHp * 0.03); if (q && !by.fall) by.vigor = Math.min(petHp(q), by.vigor + Math.ceil(petHp(q) * 0.15)); } if (this.call(by, 'unseen')) this.vanish(by);
-    const f = this.feat(by); if (w >= 0 && WEAPONS[w].way === 'shot' && tree.has('cleanexit')) { by.sta = Math.min(100, by.sta + 25); f.contractReady = this.tick; } if (f.contractTarget === e.id) { f.contractTarget = ''; f.contractUntil = 0; } if (f.mark === e.id) { f.mark = ''; f.ready[7] = f.until[7] = this.tick; } if (!e.kin && tree.has('risen')) this.rise(by, e, KINDS.indexOf(e.kind)); if (!e.kin && tree.has('soulreap')) { this.heal(by, by.maxHp * 0.04); by.mp = Math.min(by.maxMp, by.mp + 8); this.say('blast', e, BLASTS.indexOf('spirit'), by.id, { r: 0.9, el: 3 }); } if (tree.has('round')) { by.loads = Math.min(COUNTER.loads, by.loads + 1); by.primed = COUNTER.primed; } if (tree.has('chase') && this.tick >= f.chase && !by.shape && by.act !== 'down') { f.chase = this.tick + SHAPE.chase; this.shift(by, HUNTER, SHAPE.time); }
+    const f = this.feat(by); if (w >= 0 && WEAPONS[w].way === 'shot' && tree.has('cleanexit')) { by.sta = Math.min(100, by.sta + 25); f.contractReady = this.tick; } if (f.contractTarget === e.id) { f.contractTarget = ''; f.contractUntil = 0; } if (f.mark === e.id) { f.mark = ''; f.ready[7] = f.until[7] = this.tick; } if (!e.kin && tree.has('risen')) {
+      if (this.manual(by, 'raisedead')) f.corpses = [...f.corpses.filter(c => c.until > this.tick), { x: e.x, y: e.y, kind: KINDS.indexOf(e.kind), until: this.tick + 1200 }].slice(-12);
+      else this.rise(by, e, KINDS.indexOf(e.kind));
+    } if (!e.kin && tree.has('soulreap')) { this.heal(by, by.maxHp * 0.04); by.mp = Math.min(by.maxMp, by.mp + 8); this.say('blast', e, BLASTS.indexOf('spirit'), by.id, { r: 0.9, el: 3 }); } if (tree.has('round')) { by.loads = Math.min(COUNTER.loads, by.loads + 1); by.primed = COUNTER.primed; } if (tree.has('chase') && this.tick >= f.chase && !by.shape && by.act !== 'down') { f.chase = this.tick + SHAPE.chase; this.shift(by, HUNTER, SHAPE.time); }
     this.works.fallen(e); if (this.practice) return; if (e.foe0 >= 0) this.fell(e);
     for (const q of this.players.values()) if (Math.hypot(q.x - e.x, q.y - e.y) < SHARE) {     // nearby friends learn from it too
       if (q !== by || w >= 0) this.master(q, q === by ? w : q.b.w[q.arm], MASTERY.kill); this.learnFrom(q, xpFrom(e.lv, q.b.lv)); this.spoils(q, e); this.teach(q, e.lv); this.slain(q, e);
@@ -733,6 +809,7 @@ export class Sim implements Mind, Pack {
       if (b.kind === 'spit') { const e = [...this.enemies.values()].find(e => Math.hypot(e.x - b.x, e.y - b.y) < b.r + widthOf(e) - 0.05), m = this.beasts.get(b.own), q = this.pet(p); if (e) { end(); if (m && q) this.bite(m, q, p, e); } continue; }
       for (const e of [...this.enemies.values()]) if (!b.done.has(e.id) && Math.hypot(e.x - b.x, e.y - b.y) < b.r + widthOf(e) - 0.05) {
         b.done.add(e.id); if (b.kind === 'cinder' || b.how.burst) { end(); break; } this.wound(e, p, b.power, b.vx / v, b.vy / v, b.how); const w = b.how.weapon ?? -1, trait = w >= 0 && p.b.m[w] >= 20;
+        if (b.how.chain) { const o = this.near(p, e, 5, 3).find(q => q !== e && !b.done.has(q.id)); if (o) { b.done.add(o.id); this.say('blast', o, BLASTS.indexOf('spark'), p.id, { r: .8 }); this.wound(o, p, b.power*b.how.chain, 0, 0, { ...b.how, chain: 0, extra: true }); } }
         if (b.kind === 'quarrel' && trait && !b.how.wake) this.blast(p, e, 1.4, b.power * 0.35, { weapon: w, knock: 3, poise: 1 }, 'spark', false, e);
         if (b.kind === 'spark' && trait) { const o = this.near(p, e, 3.6, 3).find(q => !b.done.has(q.id)); if (o) { this.say('blast', o, BLASTS.indexOf('spark'), p.id, { r: 0.6, ...(b.how.el === undefined ? {} : { el: b.how.el }) }); this.wound(o, p, b.power * 0.6, 0, 0, b.how); } }
         if (b.pierce-- <= 0) { end(); break; }

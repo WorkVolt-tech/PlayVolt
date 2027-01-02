@@ -85,7 +85,7 @@ const BLOOD = 0.0035;
 const pays = (p: Player, i: number) => rules(p.b).has('blood') ? p.hp > costOf(p, i) * BLOOD * p.maxHp + 1 : p.mp >= costOf(p, i);
 /** Ticks an attack is held before it is charged, and before it can be the ultimate. */
 export const chargeOf = (p: Player): [charged: number, ultimate: number] => { const k = statsOf(p.b).charge, a = weaponOf(p).auto; return [Math.round((a ? AUTO.charge : CHARGE) * k), Math.round((a ? AUTO.ult : ULT_HOLD) * k)]; };
-export const canCast = (p: Player, i: number) => i >= 0 && Boolean(SKILLS[i]?.spell) && p.b.t[i] > 0 && artWeapon(SKILLS[i], weaponOf(p)) && (!SKILLS[i].art || !p.shape) && !p.cds[i] && pays(p, i);
+export const canCast = (p: Player, i: number) => i >= 0 && Boolean(SKILLS[i]?.spell) && p.b.t[i] > 0 && artWeapon(SKILLS[i], weaponOf(p)) && (!SKILLS[i].art || !p.shape || SKILLS[i].art === 'wildskin' && p.shape !== BIRD) && !p.cds[i] && pays(p, i);
 const EVADE: Partial<Record<Act, [number, number]>> = { dodge: [DODGE.i0, DODGE.i1], tumble: [DODGE.i0, LONG.i1], slide: [1, SLIDE.i1], step: [1, BACK.i1], glide: [1, GLIDE.rise] };
 export const evading = (p: Player) => p.act in EVADE;
 /** Builds the combo by one. */
