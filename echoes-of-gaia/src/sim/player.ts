@@ -186,7 +186,7 @@ export function stepPlayer(w: World, p: Player, i: Input) {
       if (p.t < c.b && (p.t >= c.a || c.speed < 5)) { const v = c.speed * (knows(p, 'spear', 15) ? 1.4 : 1); vx = p.fx * v; vy = p.fy * v; } if (p.t >= c.end) go('idle');
       break; }
     case 'cast':
-      if (p.t === CAST.at) { const i = p.spell; if (!canCast(p, i)) { go('idle'); break; } const c = costOf(p, i); if (st.rules.has('blood')) p.hp = Math.max(1, p.hp - Math.round(c * BLOOD * p.maxHp)); else p.mp -= c; p.cds = p.cds.map((n, k) => k === i ? Math.round(SKILLS[i].spell!.cd * st.cd) : n);
+      if (p.t === CAST.at) { const i = p.spell; if (!canCast(p, i)) { go('idle'); break; } const c = costOf(p, i); if (st.rules.has('blood')) p.hp = Math.max(1, p.hp - Math.round(c * BLOOD * p.maxHp)); else p.mp -= c; p.cds = p.cds.map((n, k) => k === i ? Math.round(SKILLS[i].spell!.cd * st.cd * (SKILLS[i].id === 'deployturret' && st.rules.has('pair') ? 0.5 : 1)) : n);
         if (SKILLS[i].art) {
           if (SKILLS[i].id === 'shadowstrike') for (let d = 0; d < 12; d++) {
             const x = p.x + p.fx * 0.25, y = p.y + p.fy * 0.25;

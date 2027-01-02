@@ -10,7 +10,7 @@ export type Rule = 'guard' | 'glean' | 'flurry' | 'heavydraw' | 'lastword' | 'wi
   | 'venomedge' | 'smokestep' | 'contract' | 'pointblank' | 'cleanexit' | 'execution' | 'risen' | 'warrior' | 'hellfire' | 'soulreap' | 'abysschains' | 'tithe' | 'legion' | 'lament' | 'company' | 'sighted' | 'ricochet' | 'round' | 'powder' | 'longeye' | 'tusks' | 'chase' | 'feral' | 'molt' | 'longskin' | 'inner' | 'supple' | 'mend' | 'flowing' | 'halfstep' | 'snare' | 'turret' | 'springs' | 'pair' | 'works' | 'march' | 'lull' | 'carry' | 'chorus' | 'refill' | Feat
   | 'glass' | 'thinking' | 'blood' | 'rooted' | 'ghost' | 'sure' | 'gambler' | 'well' | 'avalanche' | 'swarm' | 'keeper' | 'shared' | 'pack';
 /** The powers at the end of the paths, in the order events count them. */
-export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale', 'hellgate', 'finalcontract'] as const;
+export const FEATS = ['refrain', 'undying', 'unseen', 'onehunt', 'grove', 'dawn', 'gravecall', 'quarry', 'skyborn', 'hundred', 'clockwork', 'finale', 'hellgate', 'finalcontract', 'transmutation'] as const;
 export type Feat = typeof FEATS[number];
 /** The three ways a weapon fights, in the order links count them. */
 export const FIGHTS = ['strike', 'magic', 'shot'] as const;
@@ -18,8 +18,8 @@ export const fightOf = (weapon: number) => FIGHTS.indexOf(WEAPONS[weapon].way);
 /** A finishing blow in one way of fighting lifts the next hit in another: harder, or surely critical. */
 export interface Link { from: number; to: number; gift: 'hard' | 'sure' }
 export type NodeKind = 'gate' | 'step' | 'small' | 'notable' | 'key' | 'spell' | 'feat';
-export type Specialization = 'undead' | 'underworld' | 'ninja' | 'hitman';
-export const SPEC_NAMES: Record<Specialization, string> = { undead: 'Undead Commander', underworld: 'Underworld Caster', ninja: 'Ninja', hitman: 'Hitman' };
+export type Specialization = 'undead' | 'underworld' | 'ninja' | 'hitman' | 'artillerist' | 'alchemist';
+export const SPEC_NAMES: Record<Specialization, string> = { undead: 'Undead Commander', underworld: 'Underworld Caster', ninja: 'Ninja', hitman: 'Hitman', artillerist: 'Artillerist', alchemist: 'Alchemist' };
 export interface TreeNode { id: number; /** Independent class specialization. */ spec?: Specialization; /** Where in REGIONS it lies, or -1 for the circle in the middle: the start and all magic. */ at: number; /** What a gate teaches: a defensive move, a combo, or in the middle both. */ move?: number; combo?: number; /** The move (deft) or combo (deep) this improves. */ of?: number; /** A gift, by the school it came from. */ gift?: number; x: number; y: number; kind: NodeKind; name: string; fx: Fx; /** Said in words, for rules. */ text?: string; rule?: Rule; /** The finishing blow of this weapon carries this element. */ imbue?: [weapon: number, el: number]; /** After the defensive move, hits with this weapon carry this element. */ wake?: [weapon: number, el: number]; link?: Link; links: number[]; /** Weapon or element it is about. */ w?: number; el?: number; /** The spell or lasting skill learned here, in the order of SKILLS. */ skill?: number; /** How many points it takes. */ max: number }
 export interface Region { name: string; text: string; /** Degrees, clockwise from the top. A class has a page to itself and lies along it. */ turn: number }
 /** The six branches of the attributes, then the classes. A class has a path of its own; nobody has to choose one, and nobody is held to one. */
@@ -29,16 +29,17 @@ export const REGIONS: readonly Region[] = [
   { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'Ninja shadow, venom and elemental blade arts, or Hitman firearm techniques and contracts.', turn: 90 },
   { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 90 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 90 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 90 },
   { name: 'Necromancer', text: 'Raise undead creatures and warriors, or unleash hellfire and the powers of the underworld without summons.', turn: 90 }, { name: 'Deadeye', text: 'Pick one, and do not miss. The shot goes on without you.', turn: 90 }, { name: 'Wildskin', text: 'Three other bodies: one that holds, one that runs, one that flies.', turn: 90 },
-  { name: 'Monk', text: 'Every hit gathers something. Then you let it go.', turn: 90 }, { name: 'Artificer', text: 'Traps, turrets, and a small machine that follows you around.', turn: 90 }, { name: 'Chanter', text: 'Songs that strengthen whoever can hear them, you first.', turn: 90 },
+  { name: 'Monk', text: 'Every hit gathers something. Then you let it go.', turn: 90 }, { name: 'Artificer', text: 'Artillerist machines and heavy ordnance, or Alchemist concoctions, healing elixirs and volatile reactions.', turn: 90 }, { name: 'Chanter', text: 'Songs that strengthen whoever can hear them, you first.', turn: 90 },
 ];
 export const BRANCHES = 6;
 export const ASSASSIN = REGIONS.findIndex(r => r.name === 'Assassin');
 export const NECROMANCER = REGIONS.findIndex(r => r.name === 'Necromancer');
+export const ARTIFICER = REGIONS.findIndex(r => r.name === 'Artificer');
 /** How far the circle in the middle reaches. */
 export const RIM = 440;
 /** How many classes there are, and where each one's page lies: far from everything else, so nothing on it is ever near something of another page. */
 export const CLASS_COUNT = REGIONS.length - BRANCHES;
-export const dualClass = (at: number) => at === NECROMANCER || at === ASSASSIN;
+export const dualClass = (at: number) => at === NECROMANCER || at === ASSASSIN || at === ARTIFICER;
 const FAR = 6000;
 export const pageAt = (at: number) => at < BRANCHES ? 0 : FAR * (at - BRANCHES + 1);
 
@@ -332,6 +333,40 @@ function build(): TreeNode[] {
   aplace(420, 150, major('Professional', { shot: 0.06, hp: 0.03 }), k4);
   for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'hitman';
   magic(8);
+  // Dual-specialization expansion: all legacy Artificer IDs remain the Artillerist.
+  // Append only, so neither other classes nor old equipment and quick slots move.
+  at = ARTIFICER; const ac = pageAt(at);
+  const ap = (x: number, y: number, n: Partial<TreeNode> & { kind: NodeKind; name: string }, from: number) => add([ac + x, y], n, from);
+  const artillerist = out.filter(n => n.at === at);
+  ap(-230, -110, major('Heavy Ordnance', { shot: 0.06, area: 0.05 }), artillerist.find(n => n.name === 'Artificer II')!.id);
+  for (const n of out.filter(n => n.at === at)) { n.spec = 'artillerist'; if (n.kind === 'step') n.name = n.name.replace('Artificer', 'Artillerist'); n.x = ac + Math.round((n.x - ac) * 1.2); n.y = Math.round(n.y * 1.4) - 300; }
+  // Same 24-node / 46-point template as the other dual lanes:
+  // eleven rank-three nodes, thirteen single-rank nodes, a 30-point signature.
+  const al = ap(-500, 300, minor('Apprentice Alchemist', { spl: 0.04, mp: 10 }), mid);
+  const al1 = ap(-300, 300, minor('Reactive Reagents', { spl: 0.05, area: 0.03 }), al);
+  const al2 = ap(-110, 300, { kind: 'notable', name: 'Corrosive Flask', fx: { spl: 0.03 } }, al1);
+  const al3 = ap(60, 300, minor('Catalyst Powder', { spl: 0.04, cd: -0.035 }), al2);
+  const al4 = ap(240, 300, minor('Volatile Compound', { area: 0.05, spl: 0.04 }), al3);
+  ap(500, 300, { kind: 'feat', name: 'Grand Transmutation', rule: 'transmutation', text: 'Assign this signature to a quick slot to unleash three successive elemental reactions. No machines or summons.' }, al4);
+  const ab1 = ap(-300, 450, minor('Herbal Remedies', { heal: 0.05, mp: 8 }), al);
+  const ab2 = ap(-110, 450, minor('Pure Extract', { reg: 0.05, cost: -0.03 }), ab1);
+  const ab3 = ap(60, 450, { kind: 'notable', name: 'Restorative Elixir', fx: { heal: 0.04 } }, ab2);
+  const ab4 = ap(240, 450, minor('Concentrated Tonic', { hp: 0.04, heal: 0.05 }), ab3);
+  const af1 = ap(-300, 150, minor('Careful Mixing', { cost: -0.035, spl: 0.03 }), al);
+  const af2 = ap(-110, 150, minor('Glass Vials', { mp: 8, cd: -0.035 }), af1);
+  const af3 = ap(60, 150, major('Potent Solvent', { area: 0.06, spl: 0.04 }), af2);
+  const af4 = ap(240, 150, minor('Refined Formula', { spl: 0.05, cost: -0.03 }), af3);
+  const ab5 = ap(-300, 600, minor('Field Supplies', { hp: 0.03, reg: 0.04 }), ab1);
+  ap(-110, 600, major('Antidote Practice', { heal: 0.08, def: 0.04 }), ab5);
+  const ab6 = ap(60, 600, major('Master Distiller', { heal: 0.05, reg: 0.05 }), ab3);
+  ap(240, 600, major('Vital Essence', { hp: 0.05, mp: 8 }), ab6);
+  ap(420, 450, major('Panacea', { heal: 0.08, cost: -0.04 }), ab4);
+  const af5 = ap(-300, 0, major('Reinforced Flasks', { def: 0.05, hp: 0.03 }), af1);
+  ap(-110, 0, major('Precision Mixture', { spl: 0.06, area: 0.03 }), af5);
+  const af6 = ap(60, 0, major('Chain Reaction', { cd: -0.04, spl: 0.03 }), af3);
+  ap(240, 0, major('Elemental Synthesis', { spl: 0.05, area: 0.05 }), af6);
+  ap(420, 150, major('Philosopher’s Stone', { reg: 0.07, mp: 10 }), af4);
+  for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'alchemist';
   // Upgrade existing one-point nodes in place: retain passive effects, positions and save IDs.
   for (const [old, id] of [['First Word', 'shadowstrike'], ['Hexblade', 'venomshuriken'], ['Last Light', 'elementaltempest'], ['Escape Artist', 'quickdrawburst'], ['Sightline', 'piercinground'], ['Confirmed Hit', 'executionshot']]) {
     const n = out.find(n => n.at === ASSASSIN && n.name === old)!;
@@ -342,7 +377,7 @@ function build(): TreeNode[] {
     if (!n || n.max !== 1) throw new Error('Invalid class skill anchor: ' + id);
     n.skill = skillAt(id);
     // A signature remains a feat (including its 30-point prerequisite).
-    if (n.name === 'Raise the Dead' || path === 'undead' || path === 'underworld') n.text = 'When this active skill is not assigned to a quick slot: ' + n.text;
+    if (path === 'undead' || path === 'underworld' || path === 'artillerist' && (id === 'deploytrap' || id === 'deployturret')) n.text = 'When this active skill is not assigned to a quick slot: ' + n.text;
   }
   return out;
 }
@@ -369,7 +404,7 @@ const BONDS: readonly [from: string, by: number, ...to: string[]][] = [
   ['Known to Them', 0.25, 'One of Us', 'Same Prey'], ['One of Us', 0.2, 'Known to Them'], ['The Long Way Round', 0.2, 'Nothing Wasted', 'Leaf on the Wind'],
   // The paths and magic: whatever a path does for one spell it does for every spell.
   ['Ink on Steel', 0.05, ...SPELLS], ['Turning Weather', 0.05, ...SPELLS], ['Bright Edge', 0.04, ...SPELLS], ['Well Read', 0.15, 'Blade and Breath', 'Ink on Steel'], ['Loud Heart', 0.15, 'Old Soldier', 'Scar Tissue'], ['Taken Back', 0.15, 'Hearthblood'], ['Out of Reach', 0.12, 'Venom Shuriken', 'Lucky Streak'], ['Soft Landing', 0.2, 'Out of Reach'], ['Cold Nerve', 0.15, 'Lucky Streak', 'Shadow Strike'],
-  ['Old Friends', 0.15, 'Deathbound Commander', 'Death Burst'], ['No Wasted Lead', 0.15, 'Lucky Streak', 'Same Hole Twice'], ['Good Nose', 0.15, 'Warm Blood', 'Hearthblood'], ['Empty Cup', 0.15, 'Everything Moves', 'Out of Reach'], ['Measured Twice', 0.15, 'Wind It Up', 'Lucky Streak'], ['Full Lungs', 0.15, 'Marching Song', 'Quiet Song'],
+  ['Old Friends', 0.15, 'Deathbound Commander', 'Death Burst'], ['No Wasted Lead', 0.15, 'Lucky Streak', 'Same Hole Twice'], ['Good Nose', 0.15, 'Warm Blood', 'Hearthblood'], ['Empty Cup', 0.15, 'Everything Moves', 'Out of Reach'], ['Measured Twice', 0.15, 'Wind It Up', 'Lucky Streak'], ['Heavy Ordnance', 0.15, 'Wind It Up', 'Behind the Works'], ['Potent Solvent', 0.15, 'Corrosive Flask'], ['Master Distiller', 0.15, 'Restorative Elixir'], ['Chain Reaction', 0.15, 'Grand Transmutation'], ['Elemental Synthesis', 0.15, 'Grand Transmutation'], ['Full Lungs', 0.15, 'Marching Song', 'Quiet Song'],
   ['Shared Kill', 0.2, 'One of Us'], ['Good Company', 0.15, 'Same Prey', 'Both Ends of the Path'], ['Still Water', 0.2, 'Deep Cup', 'Fed by Rain'], ['Deep Shade', 0.15, 'Winter Stores'], ['Answering Shell', 0.2, 'Unbroken', 'Stand Behind Me'], ['Kept Promise', 0.15, 'Answering Shell'],
 ];
 export const FEEDS: readonly Feed[] = (() => {

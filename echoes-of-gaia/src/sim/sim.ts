@@ -13,7 +13,7 @@ export type EvKind = /** Somebody taught us a move. */ 'lesson' | /** Undergroun
 interface Feats { spell: number; el: number; heat: number; beat: number; drink: number; ready: number[]; until: number[]; grove: { x: number; y: number };
   /** When the next turret, beast and hunter can come. */ gear: number; tusk: number; chase: number; warrior: number; hellfire: number; chains: number; /** Energy, and when the last of it came. */ chi: number; chiT: number; /** Who was hit last, and how many times in a row. */ aim: string; row: number; rowT: number; /** Shots that hit. */ shots: number; /** Whom Nothing Personal is about. */ mark: string; smokeUntil: number; smokeReady: number; contractTarget: string; contractUntil: number; contractReady: number; /** Until when the marching and the quiet song sound. */ song: [number, number]; corpses: { x: number; y: number; kind: number; until: number }[] }
 /** How the powers at the end of the paths work. In ticks, as shares, and in the order of FEATS. */
-export const FEAT = { wait: [360, 5400, 600, 180, 900, 300, 1200, 900, 1200, 1200, 1440, 1800, 1080, 1080], last: [0, 360, 180, 0, 540, 0, 0, 360, 240, 300, 720, 0, 0, 0], grove: { r: 3.4, heal: 0.01, every: 30, more: 0.15 }, dawn: { r: 3.2, power: 2.5, heal: 0.08 }, hunt: 3, fury: 0.5, echo: 0.5, land: 2.5, note: { r: 3.6, power: 2, heal: 0.1, up: 0.3 } } as const;
+export const FEAT = { wait: [360, 5400, 600, 180, 900, 300, 1200, 900, 1200, 1200, 1440, 1800, 1080, 1080, 1080], last: [0, 360, 180, 0, 540, 0, 0, 360, 240, 300, 720, 0, 0, 0, 0], grove: { r: 3.4, heal: 0.01, every: 30, more: 0.15 }, dawn: { r: 3.2, power: 2.5, heal: 0.08 }, hunt: 3, fury: 0.5, echo: 0.5, land: 2.5, note: { r: 3.6, power: 2, heal: 0.1, up: 0.3 } } as const;
 /** What walks or stands beside a player for a while. In ticks, tiles and shares of their attack. */
 export const SERVE = { shade: { time: 720, more: 360, most: 2, every: 50, power: 0.35, reach: 8, speed: 7.2 }, trap: { time: 900, most: 3, arm: 20, power: 1.2, r: 1.3, wide: 2.3 }, turret: { time: 600, wait: 720, every: 36, power: 0.35, reach: 7 }, helper: { every: 32, power: 0.45, reach: 7.5 } } as const;
 export const UNDEAD_WARRIOR = KINDS.length;
@@ -21,8 +21,8 @@ export const SHAPE = { time: 360, tusk: 720, chase: 600, hide: 0.8, bite: 0.15 }
 export interface Ev { k: EvKind; x: number; y: number; n: number; by: number; crit?: boolean; r?: number; el?: number; weak?: 1 | -1 | -2 }
 /** A thrown orb. own is the player who sent it back, or -1. */
 export interface Orb { id: number; x: number; y: number; vx: number; vy: number; t: number; atk: number; from: string; own: number }
-export type BoltKind = 'arrow' | 'wave' | 'cinder' | 'shard' | 'wisp' | 'quarrel' | 'bullet' | 'shell' | 'mote' | 'spark' | 'lantern' | 'card' | 'image' | 'spit' | 'shade' | 'trap' | 'turret' | 'helper' | 'shuriken';
-export const BOLTS: readonly BoltKind[] = ['arrow', 'wave', 'cinder', 'shard', 'wisp', 'quarrel', 'bullet', 'shell', 'mote', 'spark', 'lantern', 'card', 'image', 'spit', 'shade', 'trap', 'turret', 'helper', 'shuriken'];
+export type BoltKind = 'arrow' | 'wave' | 'cinder' | 'shard' | 'wisp' | 'quarrel' | 'bullet' | 'shell' | 'mote' | 'spark' | 'lantern' | 'card' | 'image' | 'spit' | 'shade' | 'trap' | 'turret' | 'helper' | 'shuriken' | 'flask';
+export const BOLTS: readonly BoltKind[] = ['arrow', 'wave', 'cinder', 'shard', 'wisp', 'quarrel', 'bullet', 'shell', 'mote', 'spark', 'lantern', 'card', 'image', 'spit', 'shade', 'trap', 'turret', 'helper', 'shuriken', 'flask'];
 /** How sharply each kind that seeks can turn in a tick. */
 const SEEK: Partial<Record<BoltKind, number>> = { wisp: 0.13, mote: 0.1, spark: 0.08, card: 0.03, spit: 0.05 };
 /** A beaten kindred, waiting to see whether anyone wants it. off: it is running away. */
@@ -112,7 +112,7 @@ export class Sim implements Mind, Pack {
   private finisher(p: Player) {
     const { rules } = statsOf(p.b), f = this.feat(p); if (!this.fighting(p)) return;
     if (rules.has('inner') && this.energy(p) >= ENERGY.most) { f.chi = 0; this.after(2, () => { if (p.act === 'down') return; this.blast(p, p, ENERGY.r, ENERGY.power, { weapon: p.b.w[p.arm], knock: 9, poise: 4, extra: true }, 'shock'); if (rules.has('mend')) { this.heal(p, p.maxHp * 0.06); p.sta = Math.min(100, p.sta + 20); } }); }
-    if (rules.has('turret') && this.tick >= f.gear) { const two = rules.has('pair'); f.gear = this.tick + SERVE.turret.wait / (two ? 2 : 1); this.serve(p, 'turret', { x: p.x - p.fy * 0.9, y: p.y + p.fx * 0.9 }, SERVE.turret.time, two ? 2 : 1); }
+    if (rules.has('turret') && !this.manual(p, 'deployturret') && this.tick >= f.gear) { const two = rules.has('pair'); f.gear = this.tick + SERVE.turret.wait / (two ? 2 : 1); this.serve(p, 'turret', { x: p.x - p.fy * 0.9, y: p.y + p.fx * 0.9 }, SERVE.turret.time, two ? 2 : 1); }
     if (rules.has('tusks') && this.tick >= f.tusk && p.shape !== BIRD) { f.tusk = this.tick + SHAPE.tusk; this.shift(p, BEAST, SHAPE.time); }
     if (rules.has('march')) this.sing(p, 0);
     if (rules.has('warrior') && !this.manual(p, 'raisewarrior') && this.tick >= f.warrior) { f.warrior = this.tick + 480; this.rise(p, { x: p.x - p.fy, y: p.y + p.fx }, UNDEAD_WARRIOR); }
@@ -124,7 +124,7 @@ export class Sim implements Mind, Pack {
     if (this.call(p, 'finale')) { const { r, power, heal, up } = FEAT.note; this.after(4, () => { if (p.act === 'down') return; this.blast(p, p, r, power, { weapon: p.b.w[p.arm], knock: 10, poise: 5, extra: true }, 'toll'); for (const q of this.players.values()) if (Math.hypot(q.x - p.x, q.y - p.y) < SONG.r) { if (q.act === 'down') { Object.assign(q, { act: 'idle', t: 0, aid: 0, hp: Math.round(q.maxHp * up), safe: 90 }); this.say('up', q, q.id, p.id); } else this.heal(q, q.maxHp * heal, true); } }); }
   }
   private evaded(p: Player, x: number, y: number) {
-    const { rules } = statsOf(p.b); const f = this.feat(p); if (rules.has('smokestep') && this.tick >= f.smokeReady) { f.smokeReady = this.tick + 480; f.smokeUntil = this.tick + 90; this.vanish(p); this.say('blast', { x, y }, BLASTS.indexOf('smoke'), p.id, { r: 2 }); } if (rules.has('abysschains') && !this.manual(p, 'abyssbind') && this.tick >= this.feat(p).chains) { this.feat(p).chains = this.tick + 480; this.blast(p, { x, y }, 2.8, 0.9, { el: 3, root: 120, poise: 2, extra: true }, 'abysschains'); } if (rules.has('halfstep')) this.gather1(p, 3); if (rules.has('snare')) this.serve(p, 'trap', { x, y }, SERVE.trap.time, SERVE.trap.most);
+    const { rules } = statsOf(p.b); const f = this.feat(p); if (rules.has('smokestep') && this.tick >= f.smokeReady) { f.smokeReady = this.tick + 480; f.smokeUntil = this.tick + 90; this.vanish(p); this.say('blast', { x, y }, BLASTS.indexOf('smoke'), p.id, { r: 2 }); } if (rules.has('abysschains') && !this.manual(p, 'abyssbind') && this.tick >= this.feat(p).chains) { this.feat(p).chains = this.tick + 480; this.blast(p, { x, y }, 2.8, 0.9, { el: 3, root: 120, poise: 2, extra: true }, 'abysschains'); } if (rules.has('halfstep')) this.gather1(p, 3); if (rules.has('snare') && !this.manual(p, 'deploytrap')) this.serve(p, 'trap', { x, y }, SERVE.trap.time, SERVE.trap.most);
     if (p.act !== 'bash' && this.call(p, 'skyborn')) { this.shift(p, BIRD, FEAT.last[8]); p.air = p.shapeT; p.act = 'glide'; p.t = GLIDE.rise + 1; p.land = [x, y, this.world.level(x, y)]; }
   }
   /** Energy fades when nothing has been hit for a while. */
@@ -506,6 +506,14 @@ export class Sim implements Mind, Pack {
         case 'deploytrap': this.serve(p,'trap',ahead,SERVE.trap.time,SERVE.trap.most).power=power; break;
         case 'deployturret': { const two=st.rules.has('pair'); f.gear=this.tick+SERVE.turret.wait/(two?2:1); this.serve(p,'turret',ahead,SERVE.turret.time,two?2:1).power=power; break; }
         case 'overload': { const machines=this.mine(p,'trap','turret','helper').filter(b=>Math.hypot(b.x-p.x,b.y-p.y)<=8); const at=machines.sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0]??p; pulse(at,3,power,{...weapon,poise:4},'spark'); break; }
+        case 'corrosiveflask': { const dx=aimed.x-p.x, dy=aimed.y-p.y, d=Math.hypot(dx,dy)||1; this.bolt(p,'flask',dx/d,dy/d,12,Math.max(8,Math.ceil(d/12*60)),power,{...magic(POISON),venom:this.venomPower(p),poise:1,burst:2.5},0,.45); break; }
+        case 'restorativeelixir': for (const q of allies(5)) { this.heal(q,q.maxHp*power); q.sta=Math.min(100,q.sta+15); } this.say('blast',p,-1,p.id,{r:5,el:6}); break;
+        case 'grandtransmutation': {
+          this.say('feat',p,FEATS.indexOf('transmutation'),p.id);
+          const at={x:aimed.x,y:aimed.y};
+          const stages: [number,How,BlastLook][] = [[1,{...magic(POISON),venom:this.venomPower(p)},'miasma'],[30,{...magic(2),slow:150,chill:true},'ice'],[60,{...magic(1),burn:this.fire(p),poise:3},'fire']];
+          for (const [t,h,look] of stages) this.after(t,()=>{if(up()) pulse(at,3.1,power,h,look);}); break;
+        }
         case 'battleanthem': this.sing(p,0,power); break;
         case 'healingchorus': this.sing(p,1,power); break;
         case 'resonantnote': pulse(p,3.4,power,{...weapon,knock:7,poise:3},'toll'); for (const q of allies(6)) protect(q,.1); break;
@@ -799,7 +807,7 @@ export class Sim implements Mind, Pack {
       const end = () => {
         this.bolts.delete(b.id); const { burst, split, ...rest } = b.how;
         if (b.kind === 'cinder') this.blast(p, b, 1.5, b.power, b.how, 'fire');
-        else if (burst) { this.blast(p, b, burst * (statsOf(p.b).rules.has('wideshell') ? 1.25 : 1), b.power, rest, 'fire'); if (split) for (let k = 0; k < split; k++) { const a = Math.atan2(b.vy, b.vx) + k / split * 6.283; this.after(9 + k * 2, () => this.blast(p, { x: b.x + Math.cos(a) * 1.5, y: b.y + Math.sin(a) * 1.5 }, burst * 0.8, b.power * 0.45, { ...rest, knock: 4, poise: 1.5 }, 'fire')); } }
+        else if (burst) { this.blast(p, b, burst * (b.kind !== 'flask' && statsOf(p.b).rules.has('wideshell') ? 1.25 : 1), b.power, rest, b.kind === 'flask' ? 'miasma' : 'fire'); if (split) for (let k = 0; k < split; k++) { const a = Math.atan2(b.vy, b.vx) + k / split * 6.283; this.after(9 + k * 2, () => this.blast(p, { x: b.x + Math.cos(a) * 1.5, y: b.y + Math.sin(a) * 1.5 }, burst * 0.8, b.power * 0.45, { ...rest, knock: 4, poise: 1.5 }, 'fire')); } }
         else this.say('blast', b, b.kind === 'shard' ? BLASTS.indexOf('ice') : -2, b.own, { r: 0.4 });
       };
       const turn = SEEK[b.kind]; if (turn) { let t: Enemy | null = null, bd = 7; for (const e of this.enemies.values()) { const d = Math.hypot(e.x - b.x, e.y - b.y); if (d < bd && !b.done.has(e.id)) { bd = d; t = e; } } if (t) { const a = Math.atan2(b.vy, b.vx); let d = Math.atan2(t.y - b.y, t.x - b.x) - a; d -= Math.round(d / 6.2832) * 6.2832; const n = a + Math.max(-turn, Math.min(turn, d)); b.vx = Math.cos(n) * v; b.vy = Math.sin(n) * v; } }

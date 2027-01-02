@@ -25,7 +25,7 @@ export const elementTurn = (el: number) => 22.5 + (el < 4 ? el * 2 : el < 8 ? (e
 export const HIDE = 0.5;
 export type SkillKind = 'spell' | 'lasting' | 'deepens' | 'crown';
 export interface Spell { mp: number; /** Ticks before it can be cast again. */ cd: number; /** Strength at a rank, as a multiple of attack, or a share of full health for healing and wards. */ power: (r: number) => number }
-export const CLASS_ART_NAMES = { ninja: 'Ninja', hitman: 'Hitman', undead: 'Undead Commander', underworld: 'Underworld Caster', spellblade: 'Spellblade', berserker: 'Berserker', hunter: 'Beast Hunter', druid: 'Druid', paladin: 'Paladin', deadeye: 'Deadeye', wildskin: 'Wildskin', monk: 'Monk', artificer: 'Artificer', chanter: 'Chanter' } as const;
+export const CLASS_ART_NAMES = { ninja: 'Ninja', hitman: 'Hitman', undead: 'Undead Commander', underworld: 'Underworld Caster', spellblade: 'Spellblade', berserker: 'Berserker', hunter: 'Beast Hunter', druid: 'Druid', paladin: 'Paladin', deadeye: 'Deadeye', wildskin: 'Wildskin', monk: 'Monk', artillerist: 'Artillerist', chanter: 'Chanter', alchemist: 'Alchemist' } as const;
 export type ClassArt = keyof typeof CLASS_ART_NAMES;
 export interface Skill { /** Class abilities share the quick slots, but are not elemental magic. */ art?: ClassArt; tint?: number; id: string; el: number; name: string; kind: SkillKind; max: number; /** Points that must lie in this element first. */ need: number; /** At a rank. k: how much other nodes strengthen it, 1 for not at all. */ text: (r: number, k?: number) => string; spell?: Spell }
 const pct = (n: number) => Math.round(n * 100) + '%', few = (n: number) => +n.toFixed(1), hits = (n: number) => `${pct(n)} of your attack`;
@@ -135,12 +135,15 @@ export const SKILLS: readonly Skill[] = [
   art('monk', 'palmstrike', 'Spirit Palm', 7, 16, 300, 1.65, p => `Release a focused palm shockwave for ${hits(p)} and gather three energy.`),
   art('monk', 'centerbreath', 'Centering Breath', 4, 22, 480, 0.1, p => `Restore ${pct(p)} health, 20 stamina and gather three energy.`),
   art('monk', 'chiburst', 'Chi Burst', 7, 26, 660, 1.6, p => `Release an energy burst for ${hits(p)}, plus 10% per energy spent.`),
-  art('artificer', 'deploytrap', 'Deploy Trap', 5, 16, 360, 1, p => `Set a trap ahead that roots foes and deals ${hits(1.2*p)}; Bigger Springs widens it.`),
-  art('artificer', 'deployturret', 'Deploy Turret', 7, 24, 720, 1, p => `Place a turret for 10 seconds, each shot dealing ${hits(.35*p)}; A Pair of Them allows two.`),
-  art('artificer', 'overload', 'Machine Overload', 1, 28, 660, 1.9, p => `Discharge an electric blast around your nearest machine within 8 tiles, or around yourself if none are deployed, for ${hits(p)}.`),
+  art('artillerist', 'deploytrap', 'Deploy Trap', 5, 16, 360, 1, p => `Set a trap ahead that roots foes and deals ${hits(1.2*p)}; Bigger Springs widens it.`),
+  art('artillerist', 'deployturret', 'Deploy Turret', 7, 24, 720, 1, p => `Place a turret for 10 seconds, each shot dealing ${hits(.35*p)}; A Pair of Them allows two and halves the base cooldown.`),
+  art('artillerist', 'overload', 'Machine Overload', 1, 28, 660, 1.9, p => `Discharge an electric blast around your nearest machine within 8 tiles, or around yourself if none are deployed, for ${hits(p)}.`),
   art('chanter', 'battleanthem', 'Battle Anthem', 7, 18, 480, 1, p => `Sing for ${few(6*p)} seconds; nearby allies deal 10% more damage. Carries Far increases range and duration.`),
   art('chanter', 'healingchorus', 'Healing Chorus', 0, 24, 600, 1, p => `Sing for ${few(6*p)} seconds, restoring 1% health per second to nearby allies. Carries Far increases range and duration.`),
   art('chanter', 'resonantnote', 'Resonant Note', 4, 30, 720, 1.8, p => `Release a shockwave for ${hits(p)} and ward nearby living allies for 10% of their full health.`),
+  art('alchemist', 'corrosiveflask', 'Corrosive Flask', 8, 20, 360, 1.45, p => `Hurl a corrosive flask at a nearby foe or ahead; its 2.5-tile splash deals ${hits(p)} as Blight damage and poisons enemies for 6 seconds.`),
+  art('alchemist', 'restorativeelixir', 'Restorative Elixir', 6, 26, 600, 0.18, p => `Break a restorative elixir to heal you and living allies within 5 tiles for ${pct(p)} of full health and restore 15 stamina each.`),
+  art('alchemist', 'grandtransmutation', 'Grand Transmutation', 1, 36, 1080, 1.1, p => `Uncork a cascade of three reactions at a nearby foe or ahead: Blight poison, Rime chill and Ember flames. Each eruption deals ${hits(p)} in a 3.1-tile radius. No machines or summons.`),
 ];
 /** Existing node anchors; never append or renumber tree nodes for class skills. */
 export const CLASS_ART_ANCHORS: readonly [ClassArt, string, string][] = [
@@ -174,12 +177,15 @@ export const CLASS_ART_ANCHORS: readonly [ClassArt, string, string][] = [
   ['monk', 'Open Hand', 'palmstrike'],
   ['monk', 'Breathe Out', 'centerbreath'],
   ['monk', 'Everything Moves', 'chiburst'],
-  ['artificer', 'Mind the Step', 'deploytrap'],
-  ['artificer', 'Wind It Up', 'deployturret'],
-  ['artificer', 'Behind the Works', 'overload'],
+  ['artillerist', 'Mind the Step', 'deploytrap'],
+  ['artillerist', 'Wind It Up', 'deployturret'],
+  ['artillerist', 'Behind the Works', 'overload'],
   ['chanter', 'Marching Song', 'battleanthem'],
   ['chanter', 'Quiet Song', 'healingchorus'],
   ['chanter', 'Arm in Arm', 'resonantnote'],
+  ['alchemist', 'Corrosive Flask', 'corrosiveflask'],
+  ['alchemist', 'Restorative Elixir', 'restorativeelixir'],
+  ['alchemist', 'Grand Transmutation', 'grandtransmutation'],
 ];
 export const CLASS_ART_ICONS: Readonly<Record<string,string>> = {
   raisedead: 'wisp',

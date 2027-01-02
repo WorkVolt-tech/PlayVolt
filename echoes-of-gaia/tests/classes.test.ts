@@ -223,9 +223,9 @@ const fullArtBuild = (id: string) => {
   assert.ok(b.n.every(j=>TREE[j].at===n.at && TREE[j].spec===n.spec),sk.name+' independent path');
   return {i,b:{...setSlot(b,0,i)!,s:[i,-1,-1] as [number,number,number]}};
 };
-test('three active skills in each class or specialization, no new nodes or lost ranks', () => {
-  assert.equal(SKILLS.filter(s=>s.art).length,42);
-  assert.equal(TREE.length,639);
+test('three active skills in each class or specialization, preserving prior node and skill indices', () => {
+  assert.equal(SKILLS.filter(s=>s.art).length,45);
+  assert.equal(TREE.length,664);
   for(const [key,name] of Object.entries(CLASS_ART_NAMES)){
     const arts=SKILLS.filter(s=>s.art===key); assert.equal(arts.length,3,name);
     for(const sk of arts){
@@ -256,7 +256,7 @@ test('every new skill is manually cast and produces its advertised combat, summo
       if(sk.id!=='raisedead')assert.ok(of(q,'shade').every(x=>x.how.el===UNDEAD_WARRIOR));
     }else if(sk.id==='beastform'||sk.id==='hunterform') assert.equal(q.p.shape,sk.id==='beastform'?BEAST:HUNTER,sk.name);
     else if(sk.id==='holyward')assert.ok(ally.ward>0&&q.p.ward>0,sk.name);
-    else if(['wildrenewal','mercywave','healingchorus','centerbreath'].includes(sk.id)) assert.ok(q.p.hp>self,sk.name);
+    else if(['wildrenewal','mercywave','healingchorus','centerbreath','restorativeelixir'].includes(sk.id)) assert.ok(q.p.hp>self,sk.name);
     else if(sk.id==='rallybeast')assert.ok(q.p.vigor>vigor&&q.p.hp>self,sk.name);
     else if(sk.id==='battleanthem')assert.ok(q.s.events.some(e=>e.k==='feat'&&e.n===11),sk.name);
     else if(sk.id==='deploytrap')assert.ok(of(q,'trap').length>0||q.es.reduce((n,e)=>n+e.hp,0)<hp,sk.name);
@@ -274,4 +274,48 @@ test('every class cast is serialized by the authoritative room to two independen
     for(const snaps of got)assert.ok(snaps.some(m=>m.ev.some(e=>e.k==='cast'&&e.n===i&&e.by===a.id)),sk.name);
     assert.ok(a.cds[i]>0,sk.name);
   }
+});
+
+test('Artificer dual-specialization expansion has two equal independent lanes, and legacy artillery investments survive', () => {
+  const old = [462,463,464,465,466,467,468,469,470,471,472,473,474,475,476,477,478,479,480,481,482,483,484];
+  assert.ok(old.every(id=>TREE[id].spec==='artillerist'));
+  for (const spec of ['artillerist','alchemist'] as const) {
+    const lane=TREE.filter(n=>n.spec===spec), end=lane.find(n=>n.kind==='feat')!;
+    assert.equal(lane.length,24);assert.equal(lane.reduce((sum,n)=>sum+n.max,0),46);
+    assert.equal(lane.filter(n=>n.max===3).length,11);
+    assert.equal(lane.filter(n=>n.skill!==undefined).length,3);
+    assert.equal(lane.filter(n=>n.links.includes(MOVE_NODES[0])).length,1);
+    assert.ok(lane.every(n=>n.links.every(k=>TREE[k].spec===spec||k===MOVE_NODES[0])));
+    let b={...newBuild(),k:0,lv:50}; const opposite=TREE.filter(n=>n.spec===(spec==='alchemist'?'artillerist':'alchemist')).filter(n=>n.kind!=='feat').flatMap(n=>Array(n.max).fill(n.id));
+    assert.equal(lacking(openOf(b),opposite,end.id),FEAT_NEEDS);
+    for(const n of lane.filter(n=>n.kind!=='feat')) { if(!b.n.includes(n.id)) b=grow(b,pathTo(openOf(b),b.n,n.id))!; while(b.n.filter(i=>i===n.id).length<n.max)b=grow(b,[n.id])!; }
+    b=grow(b,[end.id])!; assert.ok(b);assert.equal(b.n.length,46);assert.ok(b.n.every(i=>TREE[i].spec===spec));
+    assert.deepEqual(readBuild(JSON.parse(JSON.stringify(b))).n,b.n);
+  }
+  const i=skillAt('deployturret'), {b}=fullArtBuild('deployturret'), loaded=readBuild({...b,t:b.t.slice(0,87)});
+  assert.ok(loaded.n.every(id=>old.includes(id)));assert.deepEqual(loaded.n,b.n);assert.equal(loaded.s[0],i);assert.equal(loaded.t[i],1);
+});
+test('alchemist flask and transmutation apply real status effects without summoning machines', () => {
+  for(const id of ['corrosiveflask','grandtransmutation']) {
+    const {b}=fullArtBuild(id),q=stage([], [2,2.5],true);become(q.p,b);q.p.mp=q.p.maxMp;
+    q.go(1,BTN.s1);q.go(85);
+    assert.ok(q.es.every(e=>e.poison>0),id+' poisons both foes');
+    if(id==='grandtransmutation') {assert.ok(q.es.every(e=>e.slow>0&&e.burn>0));assert.ok(q.s.events.some(e=>e.k==='blast'&&e.n===BLASTS.indexOf('ice')));assert.ok(q.s.events.some(e=>e.k==='blast'&&e.n===BLASTS.indexOf('fire')));}
+    assert.equal(of(q,'turret').length+of(q,'helper').length+of(q,'trap').length,0);
+  }
+  const {b}=fullArtBuild('restorativeelixir'),q=stage([], [2]);become(q.p,b);q.p.hp=q.p.maxHp/2;q.p.mp=q.p.maxMp;q.p.sta=30;
+  const a=friend(q),far=friend(q,90);far.id=2;q.s.players.set(1,a);q.s.players.set(2,far);a.hp=a.maxHp/2;a.sta=30;far.hp=far.maxHp/2;
+  const old=a.hp,remote=far.hp;q.go(1,BTN.s1);q.go(12);assert.ok(a.hp>old&&a.sta>=45);assert.equal(far.hp,remote);
+});
+test('Artillerist quick-slot trap and turret suppress duplicate automatic triggers; upgraded turrets can coexist', () => {
+  const trap=fullArtBuild('deploytrap'), q=stage([], [3]);become(q.p,trap.b);q.p.mp=q.p.maxMp;
+  q.go(1,BTN.dodge);q.go(35);assert.equal(of(q,'trap').length,0);
+  q.go(1,BTN.s1);q.go(12);assert.equal(of(q,'trap').length,1);
+  const turret=fullArtBuild('deployturret'), t=stage([], [3]);let b=turret.b;const pair=ruled('pair');
+  b=grow(b,pathTo(openOf(b),b.n,pair))!;become(t.p,b);t.p.mp=t.p.maxMp;
+  big(t);assert.equal(of(t,'turret').length,0,'assigned turret waits for manual cast');
+  t.go(1,BTN.s1);t.go(22);assert.equal(of(t,'turret').length,1);
+  assert.ok(t.p.cds[turret.i]>0&&t.p.cds[turret.i]<=360);
+  t.go(t.p.cds[turret.i]+1);t.p.mp=t.p.maxMp;t.go(1,BTN.s1);t.go(12);
+  assert.equal(of(t,'turret').length,2);
 });
