@@ -5,9 +5,9 @@ export const KINDS: readonly Biome[] = ['meadow', 'amber', 'frost', 'fen'];
 export const ELEMENTS = [
   { name: 'Verdant', color: '#8fd66a', beats: 'Bogglows', region: 'Hearthmeadow' }, { name: 'Ember', color: '#ff9a4c', beats: 'Sproutcaps', region: 'Emberwold' },
   { name: 'Rime', color: '#8fdcff', beats: 'Cinderbacks', region: 'Palefrost' }, { name: 'Gloam', color: '#c39bff', beats: 'Rimehares', region: 'Gloamfen' },
-  { name: 'Gale', color: '#92f3df', beats: 'Sproutcaps', region: 'Hearthmeadow' }, { name: 'Stone', color: '#d9ad78', beats: 'Rimehares', region: 'Emberwold' },
+  { name: 'Gale', color: '#92f3df', beats: 'Sproutcaps', region: 'Hearthmeadow' }, { name: 'Crag', color: '#d9ad78', beats: 'Rimehares', region: 'Emberwold' },
   { name: 'Tide', color: '#579dff', beats: 'Cinderbacks', region: 'Palefrost' }, { name: 'Radiance', color: '#fff2a1', beats: 'Bogglows', region: 'Gloamfen' },
-  { name: 'Poison', color: '#b5e84e', beats: 'Sproutcaps', region: 'Hearthmeadow' },
+  { name: 'Blight', color: '#b5e84e', beats: 'Sproutcaps', region: 'Hearthmeadow' },
 ] as const;
 export const POISON = 8, VENOM = { time: 360, every: 30, tick: 0.14 };
 /** Echoes needed before an element answers. Each first weapon leans towards one from the start. */
@@ -62,11 +62,11 @@ export const SKILLS: readonly Skill[] = [
   S(4, 'cyclone', 'Cyclone', 27, 330, cyclone, (r,k) => `Three rotating pulses each deal ${hits(cyclone(r)*k)} around you.`),
   D(4, 'windforce', 'Wind Force', (r,k) => `Gale spells stagger enemies ${few(15*r*k)}% faster.`),
   C(4, 'freewind', 'Free Wind', 'Gale spells restore 20 stamina when cast.'),
-  S(5, 'spike', 'Stone Spike', 22, 120, spike, (r,k) => `A stone eruption ahead deals ${hits(spike(r)*k)} and staggers enemies.`),
+  S(5, 'spike', 'Crag Spike', 22, 120, spike, (r,k) => `A stone eruption ahead deals ${hits(spike(r)*k)} and staggers enemies.`),
   L(5, 'bedrock', 'Bedrock', (r,k) => `+${few(3*r*k)}% defense.`),
   S(5, 'bulwark', 'Earthen Guard', 28, 660, bulwark, (r,k) => `Raise a protective ward worth ${pct(bulwark(r)*k)} of full health for 8 seconds.`),
-  D(5, 'hardstone', 'Hard Stone', (r,k) => `Earthen Guard absorbs ${few(12*r*k)}% more damage.`),
-  C(5, 'earthheart', 'Earth Heart', 'Stone Spike also restores 10% of full health as a ward.'),
+  D(5, 'hardstone', 'Crag Fortitude', (r,k) => `Earthen Guard absorbs ${few(12*r*k)}% more damage.`),
+  C(5, 'earthheart', 'Earth Heart', 'Crag Spike also restores 10% of full health as a ward.'),
   S(6, 'surge', 'Tidal Surge', 19, 90, surge, (r,k) => `A wide wave deals ${hits(surge(r)*k)} and slows enemies.`),
   L(6, 'renewal', 'Renewal', (r,k) => `+${few(3*r*k)}% healing received.`),
   S(6, 'rain', 'Healing Rain', 30, 600, rain, (r,k) => `Restore ${pct(rain(r)*k)} of full health to allies in a rain circle over 3 seconds.`),
@@ -78,9 +78,9 @@ export const SKILLS: readonly Skill[] = [
   D(7, 'bright', 'Brilliance', (r,k) => `Sunbeam deals ${few(10*r*k)}% more damage.`),
   C(7, 'dawnlight', 'Dawnlight', 'Radiance spells heal you and nearby living allies for 5% of full health.'),
   S(POISON, 'venom', 'Venom Bolt', 18, 90, venomBolt, (r,k) => `A venomous projectile strikes for ${hits(venomBolt(r)*k)} and poisons its target for 6 seconds.`),
-  L(POISON, 'toxicity', 'Toxic Affinity', (r,k) => `+${few(6*r*k)}% Poison damage.`),
+  L(POISON, 'toxicity', 'Toxic Affinity', (r,k) => `+${few(6*r*k)}% Blight damage.`),
   S(POISON, 'miasma', 'Miasma', 30, 420, miasma, (r,k) => `A toxic cloud at a point ahead pulses six times for ${hits(miasma(r)*k)} each over 3 seconds and refreshes poison.`),
-  D(POISON, 'virulence', 'Virulence', (r,k) => `Poison damage over time is ${few(20*r*k)}% stronger.`),
+  D(POISON, 'virulence', 'Virulence', (r,k) => `Blight damage over time is ${few(20*r*k)}% stronger.`),
   C(POISON, 'contagion', 'Contagion', 'Defeated poisoned enemies spread their remaining venom to nearby enemies.'),
 
 ];

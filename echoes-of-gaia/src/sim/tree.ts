@@ -84,7 +84,7 @@ const PLANS: readonly Branch[] = [
     corners: [arm('bow', carry('Living Wood', 'bow', 0, HOLDS), lift('bow', 'Hawk Stoop')), arm('crossbow', { name: 'Heavy Draw', rule: 'heavydraw', text: 'Bolts daze creatures 40% faster, and do 20% more to dazed ones' }, lift('crossbow', 'Kneeling Shot')),
       arm('rifle', carry('Cold Barrel', 'rifle', 2, CHILLS), lift('rifle', 'Between Breaths')), arm('revolver', { name: 'Last Word', rule: 'lastword', text: 'Revolver shots do 30% more to creatures below 35% health' }, lift('revolver', 'Shot From the Hip'))],
     far: lot({ name: 'Lucky Streak', fx: { crit: 0.04, cdm: 0.12 }, text: 'It is not luck if it keeps happening' }, small('Keen', { crit: 0.03 }), small('Cruel', { cdm: 0.1 })),
-    keys: [{ name: 'Steady Hand', rule: 'sure', text: 'Weapons never strike critically. Every hit carries what your critical hits would have added, and 10% more' }, { name: "Gambler's Edge", rule: 'gambler', fx: { crit: 0.1, cdm: 0.2 }, text: 'Hits that are not critical do 25% less damage' }] },
+    keys: [{ name: 'Steady Hand', rule: 'sure', text: 'Weapons never strike critically. Every hit carries what your critical hits would have added, and 10% more' }, { name: "Gambler's Edge", rule: 'gambler', fx: { crit: 0.1, cdm: 0.22 }, text: 'Hits that are not critical do 25% less damage' }] },
   { way: [4, 1, 4, 2, 4], moves: [[6, { name: 'Rolling Start', fx: { dodge: -0.06 }, text: 'A blow struck out of a roll gives back the stamina the roll cost' }]], combo: [0, { name: 'Tapestry', fx: { dmg: 0.04 }, text: 'Every change of weapon in the middle of a combo returns 6 mana' }],
     near: lot({ name: 'Hearthblood', rule: 'hearth', fx: { hp: 0.08 }, text: 'Out of a fight, health returns twice as fast and starts sooner' }, small('Sturdy', { hp: 0.05 }), small('Good meals', { heal: 0.12, hp: 0.03 })),
     corners: [arm('spear', carry('Thornpoint', 'spear', 0, HOLDS), lift('spear', 'Falling Star')), arm('scythe', { name: 'Gleaner', rule: 'glean', text: 'Defeating a creature with the scythe returns 12 mana' }, lift('scythe', 'Behind the Curtain')),
@@ -164,7 +164,7 @@ const PATHS: readonly Path[] = [
 const STUDIES: readonly Peak[] = [
   { name: 'Green Blood', rule: 'green', fx: { heal: 0.25 }, text: 'Weapon hits on creatures held by roots return 1% of your health' }, { name: 'Kindled Blade', rule: 'kindled', text: 'Weapon hits on burning creatures do 15% more damage' },
   { name: 'Cold Snap', rule: 'snap', text: 'Weapon hits on frozen creatures are always critical' }, { name: 'Hungry Hands', rule: 'hungry', text: 'Critical weapon hits bring your spells back 0.4 seconds sooner' },
-  { name: 'Windswept', fx: { pace: 0.04, run: 0.03 }, text: 'Faster movement and weapon attacks' }, { name: 'Stonebound', fx: { poi: 0.12, def: 0.05 }, text: 'Stronger staggering and defense' },
+  { name: 'Windswept', fx: { pace: 0.04, run: 0.03 }, text: 'Faster movement and weapon attacks' }, { name: 'Cragbound', fx: { poi: 0.12, def: 0.05 }, text: 'Stronger staggering and defense' },
   { name: 'Flowing Water', fx: { heal: 0.12, reg: 0.08 }, text: 'Healing and mana recovery' }, { name: 'Light Within', fx: { spl: 0.06, hp: 0.04 }, text: 'Stronger spells and more health' },
   { name: 'Venom Edge', rule: 'venomedge', text: 'Weapon hits on poisoned enemies do 15% more damage' },
 ];

@@ -36,8 +36,17 @@ test('version 19 attribute investments are kept, and new nodes survive a save an
  assert.deepEqual(readSave({...moved,b:next})!.b.n,next.n);
 });
 
-test('Venomous equipment can roll naturally without duplicating affixes', () => {
+test('Blighted equipment can roll naturally without duplicating affixes', () => {
   let seed=19, found=0;
   for(let i=0;i<500;i++){ const it=make(baseOfWeapon(0),3,40,()=> (seed=seed*48271%2147483647)/2147483647); assert.equal(new Set(it.a.map(a=>a[0])).size,it.a.length); if(it.a.some(a=>BONUSES[a[0]].key==='e8')) found++; }
   assert.ok(found>0 && found<100, String(found));
+});
+
+test('Crag and Blight replace the old element labels without changing saved indices', () => {
+  assert.equal(ELEMENTS[5].name,'Crag'); assert.equal(ELEMENTS[8].name,'Blight');
+  assert.equal(BONUSES.find(b=>b.key==='e5')!.word,'Cragforged');
+  assert.equal(BONUSES.find(b=>b.key==='e8')!.word,'Blighted');
+  assert.equal(SKILLS.find(s=>s.id==='spike')!.name,'Crag Spike');
+  assert.match(SKILLS.find(s=>s.id==='toxicity')!.text(1),/Blight damage/);
+  assert.match(SKILLS.find(s=>s.id==='virulence')!.text(1),/Blight damage/);
 });

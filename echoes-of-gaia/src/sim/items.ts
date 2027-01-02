@@ -37,7 +37,7 @@ export const BONUSES: readonly Bonus[] = [
   { word: 'Ready', key: 'cd', top: -0.035, slots: 'hkw' }, { word: 'Thrifty', key: 'cost', top: -0.05, slots: 'hcf' }, { word: 'Tireless', key: 'sta', top: 0.08, slots: 'ckf' }, { word: 'Steadfast', key: 'block', top: -0.1, slots: 'cg' }, { word: 'Light', key: 'dodge', top: -0.07, slots: 'kf' }, { word: 'Fleet', key: 'run', top: 0.02, slots: 'f' },
   { word: 'Mending', key: 'heal', top: 0.12, slots: 'hck' }, { word: 'Weighty', key: 'poi', top: 0.1, slots: 'gw' }, { word: 'Sweeping', key: 'area', top: 0.06, slots: 'w' }, { word: 'Eager', key: 'chg', top: -0.07, slots: 'gw' }, { word: 'Far-eyed', key: 'shot', top: 0.08, slots: 'hg' }, { word: 'Finder\'s', key: 'luck', top: 0.12, slots: 'hkf' },
   { word: 'Honed', key: 'own', top: 0.12, slots: 'w' }, { word: 'Piercing', key: 'edge', top: 0.05, slots: 'w' }, { word: 'Swift', key: 'tempo', top: 0.04, slots: 'w' },
-  { word: 'Windswept', key: 'e4', top: 0.12, slots: 'hkgw' }, { word: 'Stoneforged', key: 'e5', top: 0.12, slots: 'hkgw' }, { word: 'Tidal', key: 'e6', top: 0.12, slots: 'hkgw' }, { word: 'Radiant', key: 'e7', top: 0.12, slots: 'hkgw' }, { word: 'Venomous', key: 'e8', top: 0.12, slots: 'hkgw' },
+  { word: 'Windswept', key: 'e4', top: 0.12, slots: 'hkgw' }, { word: 'Cragforged', key: 'e5', top: 0.12, slots: 'hkgw' }, { word: 'Tidal', key: 'e6', top: 0.12, slots: 'hkgw' }, { word: 'Radiant', key: 'e7', top: 0.12, slots: 'hkgw' }, { word: 'Blighted', key: 'e8', top: 0.12, slots: 'hkgw' },
 ];
 /** What makes a legendary piece one: a rule from the trees, open to everyone. */
 export interface Power { of: string; rule: Rule; text: string }
