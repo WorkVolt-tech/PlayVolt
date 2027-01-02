@@ -1,5 +1,6 @@
 // Magic: nine elements, eighteen spells and twenty-seven lasting skills. Each is a node in the tree (tree.ts) and is learned there.
 // Every number a player reads is produced by the same functions the rules use.
+import type { Weapon } from './weapons.ts';
 import type { Biome } from './atlas.ts';
 export const KINDS: readonly Biome[] = ['meadow', 'amber', 'frost', 'fen'];
 export const ELEMENTS = [
@@ -24,7 +25,8 @@ export const elementTurn = (el: number) => 22.5 + (el < 4 ? el * 2 : el < 8 ? (e
 export const HIDE = 0.5;
 export type SkillKind = 'spell' | 'lasting' | 'deepens' | 'crown';
 export interface Spell { mp: number; /** Ticks before it can be cast again. */ cd: number; /** Strength at a rank, as a multiple of attack, or a share of full health for healing and wards. */ power: (r: number) => number }
-export interface Skill { id: string; el: number; name: string; kind: SkillKind; max: number; /** Points that must lie in this element first. */ need: number; /** At a rank. k: how much other nodes strengthen it, 1 for not at all. */ text: (r: number, k?: number) => string; spell?: Spell }
+export type ClassArt = 'ninja' | 'hitman';
+export interface Skill { /** Class abilities share the quick slots, but are not elemental magic. */ art?: ClassArt; tint?: number; id: string; el: number; name: string; kind: SkillKind; max: number; /** Points that must lie in this element first. */ need: number; /** At a rank. k: how much other nodes strengthen it, 1 for not at all. */ text: (r: number, k?: number) => string; spell?: Spell }
 const pct = (n: number) => Math.round(n * 100) + '%', few = (n: number) => +n.toFixed(1), hits = (n: number) => `${pct(n)} of your attack`;
 const S = (el: number, id: string, name: string, mp: number, cd: number, power: (r: number) => number, text: (r: number, k: number) => string): Skill => ({ id, el, name, kind: 'spell', max: 5, need: 0, text: (r, k = 1) => text(r, k), spell: { mp, cd, power } });
 const L = (el: number, id: string, name: string, text: (r: number, k: number) => string): Skill => ({ id, el, name, kind: 'lasting', max: 5, need: 0, text: (r, k = 1) => text(r, k) });
@@ -36,6 +38,12 @@ export const briar = lin(1.4, 0.2), bloom = lin(0.18, 0.04), cinder = lin(1.6, 0
 export const wisps = (r: number) => r >= 5 ? 3 : 2;
 export const gust = lin(1.35, 0.22), cyclone = lin(0.85, 0.13), spike = lin(1.8, 0.26), bulwark = lin(0.2, 0.04), surge = lin(1.45, 0.22), rain = lin(0.16, 0.04), beam = lin(1.45, 0.23), sanctuary = lin(0.12, 0.025);
 export const venomBolt = lin(1.1, 0.17), miasma = lin(0.35, 0.07);
+// Appended after all elemental skill IDs; these unlock only from their class nodes.
+const art = (path: ClassArt, id: string, name: string, tint: number, mp: number, cd: number, power: number, text: (p: number) => string): Skill => ({
+  ...S(-1, id, name, mp, cd, () => power, (_, k) => text(power * k)), art: path, tint, max: 1,
+});
+export const artWeapon = (s: Skill | undefined, w: Weapon) => !s?.art || (s.art === 'ninja' ? w.id === 'sword' || w.id === 'knives' : w.family === 'Firearms');
+export const artRequirement = (s: Skill) => s.art === 'ninja' ? 'Requires a sword or dual knives' : 'Requires a firearm';
 export const SKILLS: readonly Skill[] = [
   S(0, 'briar', 'Briar Line', 20, 240, briar, (r, k) => `Roots burst out in a line ahead for ${hits(briar(r) * k)} and hold creatures for ${(HOLD(r) / 60).toFixed(1)} seconds.`),
   L(0, 'roots', 'Deep Roots', (r, k) => `+${few(4 * r * k)}% health.`),
@@ -82,7 +90,12 @@ export const SKILLS: readonly Skill[] = [
   S(POISON, 'miasma', 'Miasma', 30, 420, miasma, (r,k) => `A toxic cloud at a point ahead pulses six times for ${hits(miasma(r)*k)} each over 3 seconds and refreshes poison.`),
   D(POISON, 'virulence', 'Virulence', (r,k) => `Blight damage over time is ${few(20*r*k)}% stronger.`),
   C(POISON, 'contagion', 'Contagion', 'Defeated poisoned enemies spread their remaining venom to nearby enemies.'),
-
+  art('ninja', 'shadowstrike', 'Shadow Strike', 3, 18, 360, 1.75, p => `Dash up to 3 tiles through a trail of Gloam slashes, striking each enemy in your path once for ${hits(p)}. Obstacles stop the dash.`),
+  art('ninja', 'venomshuriken', 'Venom Shuriken', 8, 22, 480, 0.8, p => `Throw three spectral blades in a fan, each for ${hits(p)} as Blight damage. Each hit poisons for 6 seconds.`),
+  art('ninja', 'elementaltempest', 'Elemental Tempest', 4, 28, 660, 2.2, p => `A sweeping blade ring in your weapon’s element, or Gale if uninfused, deals ${hits(p)} to nearby enemies and applies that element’s combat effect where applicable.`),
+  art('hitman', 'quickdrawburst', 'Quickdraw Burst', 7, 18, 360, 0.72, p => `Fire three rapid shots straight ahead, each for ${hits(p)}. The shots use the equipped firearm’s damage.`),
+  art('hitman', 'piercinground', 'Piercing Round', 7, 22, 480, 1.65, p => `Fire a piercing energy round that can strike up to four enemies in a line for ${hits(p)} each.`),
+  art('hitman', 'executionshot', 'Execution Shot', 7, 26, 660, 2.25, p => `Fire a precision shot for ${hits(p)}, doubled against enemies below half health. A surviving target can trigger your contract and Final Contract powers.`),
 ];
 export const skillAt = (id: string) => SKILLS.findIndex(s => s.id === id);
 export const CAST = { at: 8, end: 21 };

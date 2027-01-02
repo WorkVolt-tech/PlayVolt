@@ -17,6 +17,12 @@ const DRAW: Record<string, (g: Sculpt) => void> = {
   beam: g => {g.next().limb([-10,0,-8],[9,0,8],1.8,3.4,GOLD).ball([7,0,6],3.7,GOLD);},
   venom: g => { const c = M('#365722 #6c9f2c #b6e657 #eaffac'); g.next().limb([-10,0,-8],[6,0,5],1,4,c).ball([6,0,5],4,c); g.next().ball([8,3,6],1.5,GOLD); },
   miasma: g => { const c = M('#344926 #729832 #b5da4a #ebffad'); ring(g,6,7,p=>g.next().ball(p,3.6,c)); g.next().ball([0,2,1],5,c); },
+  shadowstrike: g => { for (const [x,z] of [[-6,-3],[0,2],[6,7]]) g.next().limb([x-5,0,z-5],[x+5,0,z+4],0.5,2.5,DARK); g.next().ball([2,3,0],2.4,PINK); },
+  venomshuriken: g => { const c=M('#365722 #6c9f2c #b6e657 #eaffac'); for (const [x,z] of [[-6,-4],[0,4],[6,-4]]) {g.next().limb([x-3,0,z],[x+3,0,z],0.5,2,c).limb([x,0,z-3],[x,0,z+3],0.5,2,c);} },
+  elementaltempest: g => { for (let j=0;j<3;j++) ring(g,7+j,8,(p,a,i)=>g.next().limb(p,[Math.sin(a+0.35)*10,0,Math.cos(a+0.35)*10],1.35,0.4,[FIRE,ICE,GREEN][(i+j)%3])); },
+  quickdrawburst: g => { for (const x of [-6,0,6]) g.next().limb([x,0,-8],[x,0,3],1.7,1.7,GOLD).limb([x,0,3],[x,0,9],1.7,0.25,FIRE); },
+  piercinground: g => { g.next().limb([-8,0,-8],[8,0,8],2.5,0.8,GOLD); for (const x of [-6,0,6]) g.next().ball([x,0,-x],2.3,ICE); },
+  executionshot: g => { ring(g,8,12,p=>g.next().ball(p,1.25,GOLD)); g.next().limb([-10,0,0],[10,0,0],0.65,0.65,GOLD).limb([0,0,-10],[0,0,10],0.65,0.65,GOLD).ball([0,3,0],2.7,FIRE); },
   sanctuary: g => {ring(g,8,10,p=>g.next().ball(p,1.7,GOLD));g.next().limb([0,0,-6],[0,0,6],1.5,1.5,GOLD).limb([-6,0,0],[6,0,0],1.5,1.5,GOLD);},
 };
 const pics = new Map<string, HTMLCanvasElement>(), memo = new Map<string, string>();

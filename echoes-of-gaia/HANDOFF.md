@@ -37,7 +37,7 @@ The owner approved Necromancer as the completed reference on 1 January 2027. App
 - [x] Necromancer — Undead Commander / Underworld Caster.
 - [ ] Spellblade
 - [ ] Berserker
-- [x] Assassin — Ninja / Hitman (owner-approved with 0.33.5 release).
+- [ ] Assassin — Ninja / Hitman (0.33.5 approved; 0.33.6 active-art upgrade on preview awaiting owner review).
 - [ ] Beast Hunter
 - [ ] Druid
 - [ ] Paladin
@@ -48,6 +48,11 @@ The owner approved Necromancer as the completed reference on 1 January 2027. App
 - [ ] Chanter
 
 Each class should offer two meaningfully different playstyles, each with exactly 24 nodes and 46 spendable points (11 rank-three and 13 single-rank nodes). Both paths open independently from Adventurer, never via the other specialization. Each ends in a distinct signature power requiring 30 points in its own lane. Mixing is optional, not mandatory. Lay out the lanes separately, color-code and label them, verify rendered spacing and keyboard/touch navigation in both orientations. New nodes stack on the shared rules engine: actual combat mechanics, not just cosmetic names or generic passive bonuses. Preserve existing saved node IDs and equipment; test save migration/refunds, independent progression, capstone requirements, damage/effects, room snapshots and co-op compatibility. Review each class's proposed identities and powers with the owner as needed before publishing. Leave Necromancer unchanged unless a defect is identified or the owner asks.
+
+### 0.33.6 — Assassin active arts (preview)
+- The owner observed that class paths had passive nodes and automatic signature powers but no directly usable combat skills. Ninja gets Shadow Strike (collision-checked Gloam dash), Venom Shuriken (three Blight projectiles and poison), and Elemental Tempest (weapon element, Gale fallback). Hitman gets Quickdraw Burst, Piercing Round, and Execution Shot. Each has a distinct icon, weapon requirement, mana cost and cooldown and uses the same three quick slots as magic. No magic echoes or elemental tree investment are required.
+- The six existing one-point nodes keep their IDs, ranks, positions, original bonuses and rules; no extra points or cross-lane prerequisites. Both lanes still have 24 nodes and 46 points. The skill IDs are appended after the 45 original magic skills; save version stays 23. Co-op protocol 30 avoids serving unknown arts to old clients. Preview testing is solo until a matching room worker is approved and deployed; production remains 0.33.5/protocol 29.
+- Targeted rules tests passed for acquisition, old build preservation, all six attacks, costs/cooldowns, wrong-weapon refusal, dash collision, low-health hit, and two local authoritative room snapshots. Real multi-device play and animation review outstanding. Other classes, including the approved Necromancer, are unchanged.
 
 ## The PlayVolt login and the Admin page (0.15.0, asked for by the owner before part 2)
 

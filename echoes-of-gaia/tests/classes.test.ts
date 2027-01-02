@@ -1,5 +1,5 @@
 // The six later classes: spirits that rise, marks and stray shots, other bodies, energy, machines and songs. Each does what its node says, and nothing without it.
-import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf } from '../src/sim/progress.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { ELEMENTS, POISON, skillAt } from '../src/sim/skills.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { having, more, ruled, stage } from './stage.ts'; import { BLASTS, BOLTS, FEAT, SERVE, SHAPE, UNDEAD_WARRIOR, type BoltKind } from '../src/sim/sim.ts'; import { BEAST, BIRD, BTN, GLIDE, HUNTER, SHAPES, become, canCast, newPlayer, type Player } from '../src/sim/player.ts'; import { TREE, SKILL_NODES, FEAT_NEEDS, lacking, whole, MOVE_NODES, pointsInPath, pathTo, type Rule } from '../src/sim/tree.ts'; import { weaponAt, type WeaponId } from '../src/sim/weapons.ts'; import { grow, newBuild, openOf, readBuild, statsOf, setSlot, prune } from '../src/sim/progress.ts'; import { newEnemy } from '../src/sim/creatures.ts'; import { ELEMENTS, POISON, SKILLS, skillAt } from '../src/sim/skills.ts'; import { Room } from '../src/net/room.ts'; import { flat, inp } from './helpers.ts'; import { HANDS, make, baseOfWeapon } from '../src/sim/items.ts';
 type Stage = ReturnType<typeof stage>; const of = (q: Stage, kind: BoltKind) => [...q.s.bolts.values()].filter(b => b.kind === kind), with1 = (...r: Rule[]) => stage(r.map(ruled)), big = (q: Stage) => { q.go(90, BTN.attack); q.go(60); }, fells = (q: Stage, e = q.es[0]) => { e.hp = 1; q.hit(e); };
 const gun = (q: Stage, id: WeaponId = 'pistol') => { const w = weaponAt(id); become(q.p, { ...q.p.b, w: [w, 1, 2] }); return { weapon: w }; }, friend = (q: Stage, x = 62) => { const f = Object.assign(newPlayer(1, 'B'), { x, y: 120 }); become(f, having([])); f.hp = f.maxHp; q.s.players.set(1, f); return f; };
 test('Necromancer: what falls rises, fights, and fades', () => {
@@ -153,4 +153,55 @@ test('room snapshots show poison to both nearby clients', () => {
   const [a,b]=[...r.sim.players.values()]; b.x=a.x; b.y=a.y;
   const e=newEnemy('9,9,0','meadow',a.x+1,a.y,10); e.poison=360; e.poisonNext=r.sim.tick+30; e.poisonBy=a.id; e.poisonDmg=5; r.sim.enemies.set(e.id,e);
   for(let i=0;i<3;i++)r.step(); for(const snap of got)assert.ok(Number(snap.es!.find(row=>row[0]===e.id)![11]) & 8192);
+});
+
+const artBuild = (id: string, weapon: WeaponId) => {
+  const i = skillAt(id), w = weaponAt(weapon), start = { ...newBuild(), k: 0, lv: 40, w: [w, ...[0,16,4].filter(n=>n!==w).slice(0,2)] as [number, number, number] };
+  start.g[HANDS] = make(baseOfWeapon(w),0,40,()=>0.5);
+  const route = pathTo(openOf(start), [], SKILL_NODES[i]), b = grow(start, route)!;
+  assert.ok(b, id); assert.equal(b.t[i], 1); assert.ok(b.s.includes(i)); assert.deepEqual(route.map(n => TREE[n].spec), route.map(() => SKILLS[i].art));
+  assert.ok(b.e.slice(1).every(n => n === 0), 'no elemental echoes required');
+  return { i, b: setSlot(b, 0, i)! };
+};
+test('each Assassin path unlocks exactly three active skills, saves them, and keeps the original point budget', () => {
+  for (const sk of SKILLS.filter(s => s.art)) {
+    const { i, b } = artBuild(sk.id, sk.art === 'ninja' ? 'knives' : 'pistol');
+    assert.equal(TREE[SKILL_NODES[i]].spec, sk.art);
+    assert.deepEqual(readBuild(JSON.parse(JSON.stringify(b))), b);
+    const legacy = readBuild({ ...b, t: b.t.slice(0, 45), s: [-1, -1, -1] });
+    assert.deepEqual(legacy.n, b.n); assert.equal(legacy.t[i], 1, 'existing purchased node learns the new art');
+    const less = prune(b, SKILL_NODES[i])!; assert.ok(less); assert.equal(less.t[i], 0); assert.ok(!less.s.includes(i));
+  }
+  for (const spec of ['ninja', 'hitman']) assert.equal(SKILLS.filter(s => s.art === spec).length, 3);
+});
+test('all six Assassin skills cause damage, require their weapon, spend mana, and respect cooldowns', () => {
+  for (const sk of SKILLS.filter(s => s.art)) {
+    const { i, b } = artBuild(sk.id, sk.art === 'ninja' ? 'knives' : 'pistol'), q = stage([], sk.id === 'shadowstrike' ? [1.1, 2.4] : [2, 3, 4], false);
+    become(q.p, b); q.p.mp = q.p.maxMp; const start = q.p.mp, hp = q.es.reduce((n,e) => n+e.hp,0);
+    assert.equal(canCast(q.p, i), true);
+    q.go(1, BTN.s1); q.go(9); assert.ok(q.p.cds[i] > 0, sk.name); assert.ok(q.p.mp < start, sk.name); assert.equal(canCast(q.p, i), false);
+    q.go(48); assert.ok(q.es.reduce((n,e)=>n+e.hp,0)<hp, sk.name);
+    assert.equal(q.s.events.filter(e=>e.k==='cast' && e.n===i).length, 1);
+    if (sk.id === 'shadowstrike') { assert.ok(q.p.x >= 62.9); assert.equal(q.s.events.filter(e=>e.k==='hit').length,2,'each target once'); }
+    if (sk.id === 'venomshuriken') assert.ok(q.es.some(e => e.poison > 0));
+    if (sk.id === 'piercinground') assert.ok(q.es.every(e => e.hp<e.maxHp));
+    q.go(1, BTN.s1); q.go(25); assert.equal(q.s.events.filter(e=>e.k==='cast'&&e.n===i).length,1);
+    const wrong = stage([]); become(wrong.p,{...b, w: [weaponAt(sk.art === 'ninja' ? 'pistol' : 'sword'),1,2]}); wrong.p.mp = wrong.p.maxMp; assert.equal(canCast(wrong.p,i),false); wrong.go(1,BTN.s1); wrong.go(25); assert.equal(wrong.s.events.filter(e=>e.k==='cast').length,0);
+    const broke = stage([]); become(broke.p,b); broke.p.mp = 0; assert.equal(canCast(broke.p,i),false);
+  }
+});
+test('Shadow Strike stops at blocked terrain and Execution Shot rewards wounded targets', () => {
+  const { b } = artBuild('shadowstrike','sword'), q = stage([], [3], false); become(q.p,b); q.p.mp=q.p.maxMp; const open=q.s.world.open.bind(q.s.world); q.s.world.open = (x,y,...args) => x<61 && open(x,y,...args);
+  q.go(1,BTN.s1); q.go(25); assert.ok(q.p.x<61); assert.equal(q.es[0].hp,q.es[0].maxHp);
+  const shot = artBuild('executionshot','rifle');
+  const hit = (hurt: boolean) => { const q=stage([], [3]); become(q.p,shot.b); q.p.mp=q.p.maxMp; if(hurt)q.es[0].hp *= .4; const hp=q.es[0].hp; q.go(1,BTN.s1);q.go(40);return hp-q.es[0].hp; };
+  assert.ok(hit(true) > hit(false)*1.8);
+});
+test('the authoritative room sends a class cast and projectile to both players, not just the attacker', () => {
+  const {i,b}=artBuild('quickdrawburst','pistol'), r=new Room(7,()=> 't'), got=[[],[]] as import('../src/net/protocol.ts').Snap[][];
+  [0,1].forEach(k=>r.join('P'+k,m=>got[k].push(JSON.parse(JSON.stringify(m)))));
+  const [a,c]=[...r.sim.players.values()]; c.x=a.x; c.y=a.y; become(a,b); a.mp=a.maxMp;
+  for(let t=0;t<35;t++){ r.input(0,[[t,0,0,t===0?BTN.s1:0]]); r.input(1,[[t,0,0,0]]); r.step(); }
+  for(const snaps of got){ assert.ok(snaps.some(m=>m.ev.some(e=>e.k==='cast'&&e.n===i&&e.by===a.id))); assert.ok(snaps.some(m=>m.bs.some(b=>b[1]===BOLTS.indexOf('bullet')))); }
+  assert.ok(a.cds[i]>0);
 });

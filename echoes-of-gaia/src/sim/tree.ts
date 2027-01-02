@@ -1,7 +1,7 @@
 // What points can be spent on, in pages that are laid out and shown apart: the six attributes around the adventurer, the magic of the nine elements,
 // and twelve classes, each a tree of its own. Every class begins with the adventurer and is as near as any other; no attribute and no magic leads into
 // one, and none leads anywhere else. What a node does is data here; statsOf() adds it up and Sim carries out the rules.
-import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS, elementTurn } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
+import { ATTRS, COMBOS, MOVES, STYLES } from './styles.ts'; import { ELEMENTS, SKILLS, elementTurn, skillAt } from './skills.ts'; import { WEAPONS, weaponAt, type WeaponId } from './weapons.ts';
 /** Numbers a node adds. Shares are written as fractions: 0.08 is 8%. w, p, c and x with a weapon's index: damage, speed and critical chance with it, and damage after the defensive move. e with an element's index: its damage. */
 export type Fx = Record<string, number>;
 /** Effects that change a rule instead of a number. deft and deep improve one move or one combo, each in its own way. */
@@ -26,7 +26,7 @@ export interface Region { name: string; text: string; /** Degrees, clockwise fro
 export const REGIONS: readonly Region[] = [
   { name: 'Magic', text: 'Spells, mana, and the weapons that carry them.', turn: 330 }, { name: 'Might', text: 'Heavy weapons, big swings, and creatures too dazed to answer.', turn: 270 }, { name: 'Agility', text: 'Speed, light weapons, and never being where the blow lands.', turn: 210 },
   { name: 'Finesse', text: 'Everything that shoots, a sure aim and critical hits.', turn: 150 }, { name: 'Survival', text: 'Health, companions, riding, and more from every find.', turn: 90 }, { name: 'Defense', text: 'Blocking, parrying, and armour that holds.', turn: 30 },
-  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'Ninja stealth and swift blades, or Hitman contracts and precise ranged executions.', turn: 90 },
+  { name: 'Spellblade', text: 'Weapon and spell together, each setting up the other.', turn: 90 }, { name: 'Berserker', text: 'Stronger the closer death comes, and very hard to stop.', turn: 90 }, { name: 'Assassin', text: 'Ninja shadow, venom and elemental blade arts, or Hitman firearm techniques and contracts.', turn: 90 },
   { name: 'Beast Hunter', text: 'You and your companion, one hunt.', turn: 90 }, { name: 'Druid', text: 'The caster the wild answers. It heals, shelters and holds.', turn: 90 }, { name: 'Paladin', text: 'Wards, mercy, and a shield for everyone near.', turn: 90 },
   { name: 'Necromancer', text: 'Raise undead creatures and warriors, or unleash hellfire and the powers of the underworld without summons.', turn: 90 }, { name: 'Deadeye', text: 'Pick one, and do not miss. The shot goes on without you.', turn: 90 }, { name: 'Wildskin', text: 'Three other bodies: one that holds, one that runs, one that flies.', turn: 90 },
   { name: 'Monk', text: 'Every hit gathers something. Then you let it go.', turn: 90 }, { name: 'Artificer', text: 'Traps, turrets, and a small machine that follows you around.', turn: 90 }, { name: 'Chanter', text: 'Songs that strengthen whoever can hear them, you first.', turn: 90 },
@@ -332,6 +332,11 @@ function build(): TreeNode[] {
   aplace(420, 150, major('Professional', { shot: 0.06, hp: 0.03 }), k4);
   for (const n of out.filter(n => n.at === at && !n.spec)) n.spec = 'hitman';
   magic(8);
+  // Upgrade existing one-point nodes in place: retain passive effects, positions and save IDs.
+  for (const [old, id] of [['First Word', 'shadowstrike'], ['Hexblade', 'venomshuriken'], ['Last Light', 'elementaltempest'], ['Escape Artist', 'quickdrawburst'], ['Sightline', 'piercinground'], ['Confirmed Hit', 'executionshot']]) {
+    const n = out.find(n => n.at === ASSASSIN && n.name === old)!;
+    const i = skillAt(id), skill = SKILLS[i]; n.name = skill.name; n.skill = i; n.kind = 'spell';
+  }
   return out;
 }
 /** A node is saved by its place in this list, so new ones go to the end. If older ones move, the save version has to rise, and past.ts says where each went. */
@@ -348,7 +353,7 @@ export const SKILL_NODES = SKILLS.map((_, i) => TREE.findIndex(n => n.skill === 
 // strong the giver is, only on its points, so nothing can feed on itself.
 export interface Feed { from: number; to: number; by: number }
 const FOOT = 0.05, TWIN = 0.04, STUDY = 0.05, EDGE = 0.05, BLADE = 0.1;
-const SPELLS = SKILLS.filter(s => s.spell).map(s => s.name);
+const SPELLS = SKILLS.filter(s => s.spell && !s.art).map(s => s.name);
 /** Far apart in the tree, for those who mix: what a node by this name does for others, by point. */
 const BONDS: readonly [from: string, by: number, ...to: string[]][] = [
   ['Deep Study', 0.06, ...SPELLS], ['Kindled Blade', 0.1, 'Cinder Shot', 'Flame Ring', 'Kindling'], ['Cold Snap', 0.12, 'Frost Shards', 'Brittle'], ['Green Blood', 0.12, 'Briar Line', 'Bloom'], ['Hungry Hands', 0.12, 'Seeking Wisps', 'Hungry Dark'],
@@ -356,7 +361,7 @@ const BONDS: readonly [from: string, by: number, ...to: string[]][] = [
   ['Kindling', 0.04, 'Old Soldier', 'Open Season'], ['Deep Roots', 0.04, 'Winter Stores', 'Standing Stone'], ['Clear Mind', 0.04, 'Deep Study', 'Twin Flame'], ['Long Dusk', 0.04, 'Deep Cup', 'Deep Study'], ['Wildfire', 0.06, 'Kindled Blade'], ['Brittle', 0.06, 'Cold Snap'], ['Old Growth', 0.06, 'Green Blood'], ['Hungry Dark', 0.06, 'Hungry Hands'],
   ['Known to Them', 0.25, 'One of Us', 'Same Prey'], ['One of Us', 0.2, 'Known to Them'], ['The Long Way Round', 0.2, 'Nothing Wasted', 'Leaf on the Wind'],
   // The paths and magic: whatever a path does for one spell it does for every spell.
-  ['Ink on Steel', 0.05, ...SPELLS], ['Turning Weather', 0.05, ...SPELLS], ['Bright Edge', 0.04, ...SPELLS], ['Well Read', 0.15, 'Blade and Breath', 'Ink on Steel'], ['Loud Heart', 0.15, 'Old Soldier', 'Scar Tissue'], ['Taken Back', 0.15, 'Hearthblood'], ['Out of Reach', 0.12, 'Hexblade', 'Lucky Streak'], ['Soft Landing', 0.2, 'Out of Reach'], ['Cold Nerve', 0.15, 'Lucky Streak', 'First Word'],
+  ['Ink on Steel', 0.05, ...SPELLS], ['Turning Weather', 0.05, ...SPELLS], ['Bright Edge', 0.04, ...SPELLS], ['Well Read', 0.15, 'Blade and Breath', 'Ink on Steel'], ['Loud Heart', 0.15, 'Old Soldier', 'Scar Tissue'], ['Taken Back', 0.15, 'Hearthblood'], ['Out of Reach', 0.12, 'Venom Shuriken', 'Lucky Streak'], ['Soft Landing', 0.2, 'Out of Reach'], ['Cold Nerve', 0.15, 'Lucky Streak', 'Shadow Strike'],
   ['Old Friends', 0.15, 'Deathbound Commander', 'Death Burst'], ['No Wasted Lead', 0.15, 'Lucky Streak', 'Same Hole Twice'], ['Good Nose', 0.15, 'Warm Blood', 'Hearthblood'], ['Empty Cup', 0.15, 'Everything Moves', 'Out of Reach'], ['Measured Twice', 0.15, 'Wind It Up', 'Lucky Streak'], ['Full Lungs', 0.15, 'Marching Song', 'Quiet Song'],
   ['Shared Kill', 0.2, 'One of Us'], ['Good Company', 0.15, 'Same Prey', 'Both Ends of the Path'], ['Still Water', 0.2, 'Deep Cup', 'Fed by Rain'], ['Deep Shade', 0.15, 'Winter Stores'], ['Answering Shell', 0.2, 'Unbroken', 'Stand Behind Me'], ['Kept Promise', 0.15, 'Answering Shell'],
 ];
@@ -364,12 +369,12 @@ export const FEEDS: readonly Feed[] = (() => {
   const out: Feed[] = [], put = (from: number, to: number, by: number) => { const was = out.find(f => f.from === from && f.to === to); if (was) was.by = Math.max(was.by, by); else if (from !== to) out.push({ from, to, by }); }, named = (name: string) => { const n = TREE.filter(q => q.name === name); if (n.length !== 1) throw new Error('bond: ' + name); return n[0].id; }, gives = (n: TreeNode) => Object.keys(n.fx).length > 0;
   for (const n of TREE) {
     // A drill strengthens what it leads to, a tempo what follows the defensive move, and the two small nodes of any other corner its peak.
-    if (n.kind === 'small') for (const l of n.links) for (const m of [l, ...(TREE[l].kind === 'small' ? TREE[l].links : [])]) { const q = TREE[m]; if (q.kind === 'notable' && q.at === n.at && q.skill === undefined && !q.link && gives(q) && n.w === q.w) put(n.id, m, FOOT); }
+    if (n.kind === 'small') for (const l of n.links) for (const m of [l, ...(TREE[l].kind === 'small' ? TREE[l].links : [])]) { const q = TREE[m]; if ((q.kind === 'notable' || q.kind === 'spell' && q.spec) && q.at === n.at && (q.skill === undefined || SKILLS[q.skill].art) && !q.link && gives(q) && n.w === q.w) put(n.id, m, FOOT); }
     // A weapon that carries an element and that element's first spell make each other stronger.
     const el = n.imbue?.[1] ?? n.wake?.[1]; if (el !== undefined) { const s = SKILL_NODES[SKILLS.findIndex(q => q.el === el)]; put(s, n.id, EDGE); put(n.id, s, BLADE); }
     if (n.kind === 'small' && Object.keys(n.fx).some(k => /^e\d$/.test(k))) for (const [i, s] of SKILLS.entries()) if (s.spell && s.el === n.el) put(n.id, SKILL_NODES[i], STUDY);
   }
-  SKILLS.forEach((s, i) => SKILLS.forEach((q, k) => { if (i !== k && s.spell && q.spell && s.el === q.el) put(SKILL_NODES[i], SKILL_NODES[k], TWIN); }));
+  SKILLS.forEach((s, i) => SKILLS.forEach((q, k) => { if (i !== k && s.spell && q.spell && !s.art && !q.art && s.el === q.el) put(SKILL_NODES[i], SKILL_NODES[k], TWIN); }));
   for (const [from, by, ...to] of BONDS) for (const t of to) put(named(from), named(t), by); return out;
 })();
 const TO = TREE.map(n => FEEDS.filter(f => f.to === n.id)), FROM = TREE.map(n => FEEDS.filter(f => f.from === n.id));
@@ -387,7 +392,7 @@ const SAY: Record<string, (n: number) => string> = {
 /** One effect in words. Every number a player reads comes from the value the rules use. */
 export function fxText(k: string, n: number): string { const i = Number(k.slice(1)); if (SAY[k]) return SAY[k](n); if (k[0] === 'a') return `+${n} ${ATTRS[i]}`; if (k[0] === 'e') return `${pct(n)} ${ELEMENTS[i].name} damage`; const w = WEAPONS[i].name.toLowerCase(); return k[0] === 'w' ? `${pct(n)} ${w} damage` : k[0] === 'x' ? `${pct(n)} ${w} damage after your defensive move` : k[0] === 'p' ? `${pct(n)} ${w} speed` : `${pct(n)} ${w} critical chance`; }
 /** r: its rank. k: how much other nodes strengthen it, 1 for not at all. */
-export const nodeText = (n: TreeNode, r = 1, k = 1): string[] => n.skill !== undefined ? [SKILLS[n.skill].text(r, k)] : [...Object.entries(n.fx).map(([q, v]) => fxText(q, v * rankWorth(r) * k)), ...(n.text ? [n.text + '.'] : [])];
+export const nodeText = (n: TreeNode, r = 1, k = 1): string[] => [...(n.skill !== undefined ? [SKILLS[n.skill].text(r, k)] : []), ...Object.entries(n.fx).map(([q, v]) => fxText(q, v * rankWorth(r) * k)), ...(n.text ? [n.text + '.'] : [])];
 
 
 // ---- walking the web. `has` is the list of points spent: a node taken to rank 3 is in it three times. `open` are the ones that are ours without a point: the middle for everybody,
@@ -406,7 +411,7 @@ export const timesIn = (has: readonly number[], id: number) => has.reduce((n, i)
 /** Points in the magic of one element. */
 export const pointsIn = (has: readonly number[], el: number) => has.reduce((n, i) => n + (TREE[i].skill !== undefined && TREE[i].el === el ? 1 : 0), 0);
 /** Magic of an element that has not woken cannot be learned, and no way leads through it. */
-export const sleeps = (open: Open, id: number) => TREE[id]?.skill !== undefined && Boolean((open.asleep ?? 0) >> TREE[id].el! & 1);
+export const sleeps = (open: Open, id: number) => TREE[id]?.skill !== undefined && TREE[id].el! >= 0 && Boolean((open.asleep ?? 0) >> TREE[id].el! & 1);
 /** Points in one region. */
 export const pointsAt = (has: readonly number[], at: number) => has.reduce((n, i) => n + (TREE[i].at === at ? 1 : 0), 0);
 /** A specialization capstone counts only its own specialization, not the other lane. */

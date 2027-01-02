@@ -1,6 +1,6 @@
 // Player rules: movement, stamina and action timing. stepPlayer() is pure apart from mutating p,
 // so solo play, the co-op server and client prediction all call exactly this function.
-import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, WEIGHTS, weightOf, type Move, type Weapon } from './weapons.ts';
+import type { World } from './world.ts'; import { newBuild, rank, rules, statsOf, type Build } from './progress.ts'; import { CAST, HEAT, SKILLS, artWeapon } from './skills.ts'; import { AUTO, CHARGE, ULT, ULT_HOLD, ULT_REST, WEAPONS, WEIGHTS, weightOf, type Move, type Weapon } from './weapons.ts';
 import { PASS, arrivalAt } from './world.ts'; import { under, wakeAt } from './ringworks.ts'; import { COMBOS, rolls, specialOf } from './styles.ts'; import { CHARM0, noStuff, type Item } from './items.ts'; import type { Pet } from './kin.ts'; import { newStory, type Story } from './story.ts'; import { HARE, MOUNTS, TOAD, hasSaddle, type Steed } from './mounts.ts';
 export const HZ = 60, DT = 1 / HZ;
 /** s1, s2 and s3 cast the spell in that quick slot. */
@@ -79,13 +79,13 @@ export function moveOf(p: Player): Move { const m = weaponOf(p).steps[p.combo] ?
 export function become(p: Player, b: Build) { const s = statsOf(b); p.b = b; p.maxHp = s.hp; p.maxMp = s.mp; p.atk = s.atk; p.def = s.def; p.hp = Math.min(p.hp, s.hp); p.mp = Math.min(p.mp, s.mp); }
 /** The echo crown makes every fourth spell free. */
 export const echoes = (p: Player) => rank(p.b, 'echo') > 0 && p.casts % 4 === 3;
-export const costOf = (p: Player, i: number) => echoes(p) ? 0 : Math.round(SKILLS[i].spell!.mp * statsOf(p.b).cost * (rules(p.b).has('twin') && p.last >= 0 && p.last !== SKILLS[i].el ? 0.5 : 1) * (p.b.c === 3 && p.flow >= COMBOS[3].flow[0] && rules(p.b).has('deep') ? 0.5 : 1));
+export const costOf = (p: Player, i: number) => SKILLS[i].art ? Math.round(SKILLS[i].spell!.mp * statsOf(p.b).cost) : echoes(p) ? 0 : Math.round(SKILLS[i].spell!.mp * statsOf(p.b).cost * (rules(p.b).has('twin') && p.last >= 0 && p.last !== SKILLS[i].el ? 0.5 : 1) * (p.b.c === 3 && p.flow >= COMBOS[3].flow[0] && rules(p.b).has('deep') ? 0.5 : 1));
 /** With Blood Price a point of mana is worth this share of full health. */
 const BLOOD = 0.0035;
 const pays = (p: Player, i: number) => rules(p.b).has('blood') ? p.hp > costOf(p, i) * BLOOD * p.maxHp + 1 : p.mp >= costOf(p, i);
 /** Ticks an attack is held before it is charged, and before it can be the ultimate. */
 export const chargeOf = (p: Player): [charged: number, ultimate: number] => { const k = statsOf(p.b).charge, a = weaponOf(p).auto; return [Math.round((a ? AUTO.charge : CHARGE) * k), Math.round((a ? AUTO.ult : ULT_HOLD) * k)]; };
-export const canCast = (p: Player, i: number) => i >= 0 && Boolean(SKILLS[i]?.spell) && p.b.t[i] > 0 && !p.cds[i] && pays(p, i);
+export const canCast = (p: Player, i: number) => i >= 0 && Boolean(SKILLS[i]?.spell) && p.b.t[i] > 0 && artWeapon(SKILLS[i], weaponOf(p)) && (!SKILLS[i].art || !p.shape) && !p.cds[i] && pays(p, i);
 const EVADE: Partial<Record<Act, [number, number]>> = { dodge: [DODGE.i0, DODGE.i1], tumble: [DODGE.i0, LONG.i1], slide: [1, SLIDE.i1], step: [1, BACK.i1], glide: [1, GLIDE.rise] };
 export const evading = (p: Player) => p.act in EVADE;
 /** Builds the combo by one. */
@@ -186,7 +186,16 @@ export function stepPlayer(w: World, p: Player, i: Input) {
       if (p.t < c.b && (p.t >= c.a || c.speed < 5)) { const v = c.speed * (knows(p, 'spear', 15) ? 1.4 : 1); vx = p.fx * v; vy = p.fy * v; } if (p.t >= c.end) go('idle');
       break; }
     case 'cast':
-      if (p.t === CAST.at) { const i = p.spell; if (!canCast(p, i)) { go('idle'); break; } const c = costOf(p, i); if (st.rules.has('blood')) p.hp = Math.max(1, p.hp - Math.round(c * BLOOD * p.maxHp)); else p.mp -= c; p.last = SKILLS[i].el; p.cds = p.cds.map((n, k) => k === i ? Math.round(SKILLS[i].spell!.cd * st.cd) : n); if (rank(p.b, 'heat')) p.heat = HEAT.time; if (st.rules.has('breath')) p.lift = 240; if (st.rules.has('gust')) p.sta = Math.min(100, p.sta + 15); }
+      if (p.t === CAST.at) { const i = p.spell; if (!canCast(p, i)) { go('idle'); break; } const c = costOf(p, i); if (st.rules.has('blood')) p.hp = Math.max(1, p.hp - Math.round(c * BLOOD * p.maxHp)); else p.mp -= c; p.cds = p.cds.map((n, k) => k === i ? Math.round(SKILLS[i].spell!.cd * st.cd) : n);
+        if (SKILLS[i].art) {
+          if (SKILLS[i].id === 'shadowstrike') for (let d = 0; d < 12; d++) {
+            const x = p.x + p.fx * 0.25, y = p.y + p.fy * 0.25;
+            if (!w.open(x, y, MOVE.radius, w.level(p.x, p.y))) break;
+            p.x = x; p.y = y;
+          }
+          break;
+        }
+        p.last = SKILLS[i].el; if (rank(p.b, 'heat')) p.heat = HEAT.time; if (st.rules.has('breath')) p.lift = 240; if (st.rules.has('gust')) p.sta = Math.min(100, p.sta + 15); }
       if (p.t >= CAST.end) go('idle');
       break;
     case 'block':

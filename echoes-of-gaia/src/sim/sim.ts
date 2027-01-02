@@ -21,8 +21,8 @@ export const SHAPE = { time: 360, tusk: 720, chase: 600, hide: 0.8, bite: 0.15 }
 export interface Ev { k: EvKind; x: number; y: number; n: number; by: number; crit?: boolean; r?: number; el?: number; weak?: 1 | -1 | -2 }
 /** A thrown orb. own is the player who sent it back, or -1. */
 export interface Orb { id: number; x: number; y: number; vx: number; vy: number; t: number; atk: number; from: string; own: number }
-export type BoltKind = 'arrow' | 'wave' | 'cinder' | 'shard' | 'wisp' | 'quarrel' | 'bullet' | 'shell' | 'mote' | 'spark' | 'lantern' | 'card' | 'image' | 'spit' | 'shade' | 'trap' | 'turret' | 'helper';
-export const BOLTS: readonly BoltKind[] = ['arrow', 'wave', 'cinder', 'shard', 'wisp', 'quarrel', 'bullet', 'shell', 'mote', 'spark', 'lantern', 'card', 'image', 'spit', 'shade', 'trap', 'turret', 'helper'];
+export type BoltKind = 'arrow' | 'wave' | 'cinder' | 'shard' | 'wisp' | 'quarrel' | 'bullet' | 'shell' | 'mote' | 'spark' | 'lantern' | 'card' | 'image' | 'spit' | 'shade' | 'trap' | 'turret' | 'helper' | 'shuriken';
+export const BOLTS: readonly BoltKind[] = ['arrow', 'wave', 'cinder', 'shard', 'wisp', 'quarrel', 'bullet', 'shell', 'mote', 'spark', 'lantern', 'card', 'image', 'spit', 'shade', 'trap', 'turret', 'helper', 'shuriken'];
 /** How sharply each kind that seeks can turn in a tick. */
 const SEEK: Partial<Record<BoltKind, number>> = { wisp: 0.13, mote: 0.1, spark: 0.08, card: 0.03, spit: 0.05 };
 /** A beaten kindred, waiting to see whether anyone wants it. off: it is running away. */
@@ -88,7 +88,7 @@ export class Sim implements Mind, Pack {
     if (p.act !== act && p.act === DEEDS[p.b.k] && this.fighting(p)) this.did(p, 'move'); if (p.ride && p.gait === 2 && this.tick % 60 === 0) this.did(p, 'gallop');
     if (p.foot !== foot && p.flow > flow && statsOf(p.b).rules.has('deep')) this.hasten(p, 30);
     if (i.btn & ~prev & BTN.use) this.use(p); if (i.btn & BTN.use && p.act === 'idle') this.help(p);
-    if (p.act === 'cast' && p.t === CAST.at) this.cast(p); this.strike(p);
+    if (p.act === 'cast' && p.t === CAST.at) this.cast(p, { x, y }); this.strike(p);
   }
   // ---- the powers at the end of the paths
   private feat(p: Player): Feats { let f = this.feats.get(p.id); if (!f) this.feats.set(p.id, f = { spell: -1, el: -1, heat: 0, beat: -999, drink: -99, ready: FEATS.map(() => 0), until: FEATS.map(() => 0), grove: { x: 0, y: 0 }, gear: 0, tusk: 0, chase: 0, warrior: 0, hellfire: 0, chains: 0, chi: 0, chiT: -999, aim: '', row: 0, rowT: -99, shots: 0, mark: '', smokeUntil: 0, smokeReady: 0, contractTarget: '', contractUntil: 0, contractReady: 0, song: [0, 0] }); return f; }
@@ -403,8 +403,41 @@ export class Sim implements Mind, Pack {
     for (const o of this.orbs.values()) if (o.own < 0 && Math.hypot(o.x - at.x, o.y - at.y) < r) this.pop(o);
   }
   // ---- magic
-  private cast(p: Player) {
-    const i = p.spell, s = SKILLS[i], twice = echoes(p); p.casts++; p.calm = Math.max(p.calm, 0); this.say('cast', p, i, p.id, { el: s.el }); const st = statsOf(p.b), f = this.feat(p), turned = st.rules.has('weather') && f.el >= 0 && f.el !== s.el; f.spell = i; f.el = s.el; this.verse.set(p.id, (p.b.c === 3 ? 0.08 * p.flow : 0) + (turned ? 0.2 : 0)); if (p.b.c === 3) p.flow = p.flowT = 0; if (st.rules.has('sap')) this.heal(p, p.maxHp * 0.03); if (this.call(p, 'grove')) this.grow(p); if (st.rules.has('lull')) this.sing(p, 1); this.work(p, s.id, p.b.t[i], s.el); if (twice) this.after(16, () => { if (p.act !== 'down') { this.say('cast', p, i, p.id, { el: s.el }); this.work(p, s.id, p.b.t[i], s.el); } });
+  private cast(p: Player, origin: { x: number; y: number }) {
+    const i = p.spell, s = SKILLS[i];
+    if (s.art) { this.classArt(p, origin); return; }
+    const twice = echoes(p); p.casts++; p.calm = Math.max(p.calm, 0); this.say('cast', p, i, p.id, { el: s.el }); const st = statsOf(p.b), f = this.feat(p), turned = st.rules.has('weather') && f.el >= 0 && f.el !== s.el; f.spell = i; f.el = s.el; this.verse.set(p.id, (p.b.c === 3 ? 0.08 * p.flow : 0) + (turned ? 0.2 : 0)); if (p.b.c === 3) p.flow = p.flowT = 0; if (st.rules.has('sap')) this.heal(p, p.maxHp * 0.03); if (this.call(p, 'grove')) this.grow(p); if (st.rules.has('lull')) this.sing(p, 1); this.work(p, s.id, p.b.t[i], s.el); if (twice) this.after(16, () => { if (p.act !== 'down') { this.say('cast', p, i, p.id, { el: s.el }); this.work(p, s.id, p.b.t[i], s.el); } });
+  }
+  /** Class arts use weapon damage and their own cooldowns, not elemental spell echoes. */
+  private classArt(p: Player, origin: { x: number; y: number }) {
+    const i = p.spell, s = SKILLS[i], w = p.b.w[p.arm], fx = p.fx, fy = p.fy, power = s.spell!.power(p.b.t[i]) * fedOf(p.b, s.id);
+    p.calm = 0; this.say('cast', p, i, p.id, { el: s.tint });
+    const how: How = { weapon: w, el: -1 };
+    const gearEl = weaponElement(p.b.g[HANDS + p.arm]), el = gearEl >= 0 ? gearEl : 4;
+    if (s.id === 'shadowstrike') {
+      // stepPlayer already moved the hero along a collidable path, including on predicted clients.
+      const dx = p.x - origin.x, dy = p.y - origin.y, length = Math.hypot(dx, dy);
+      const done = new Set<string>(), count = Math.max(1, Math.ceil(length / 0.55));
+      for (let j = 0; j <= count; j++) {
+        const at = { x: origin.x + dx * j / count, y: origin.y + dy * j / count };
+        this.say('blast', at, BLASTS.indexOf('cut'), p.id, { r: 1.15, el: 3 });
+        for (const e of this.near(p, at, 1.15)) if (!done.has(e.id)) { done.add(e.id); this.wound(e, p, power, fx, fy, { ...how, el: 3, poise: 2 }); }
+      }
+    } else if (s.id === 'venomshuriken') {
+      const a = Math.atan2(fy, fx);
+      for (const d of [-0.24, 0, 0.24]) this.bolt(p, 'shuriken', Math.cos(a+d), Math.sin(a+d), 18, 36, power, { ...how, el: POISON, venom: this.venomPower(p), poise: 0.7 }, 0, 0.4);
+    } else if (s.id === 'elementaltempest') {
+      this.blast(p, p, 2.9, power, { ...how, el, poise: 3, knock: 7, ...(el === 0 ? { root: 60 } : el === 1 ? { burn: this.fire(p) } : el === 2 ? { slow: 150, chill: true } : el === 3 ? { leech: 0.08 } : el === 6 ? { slow: 120 } : el === POISON ? { venom: this.venomPower(p) } : {}) }, 'cut', true);
+    } else if (s.id === 'quickdrawburst') {
+      const fire = () => { if (this.players.get(p.id) !== p || p.act === 'down' || p.b.w[p.arm] !== w || !p.b.t[i]) return; this.say('blast', p, BLASTS.indexOf('lead'), p.id, { r: 0.65 }); this.bolt(p, 'bullet', fx, fy, 27, 35, power, { ...how, poise: 0.7 }, 0, 0.42); };
+      fire(); this.after(5, fire); this.after(10, fire);
+    } else if (s.id === 'piercinground') {
+      this.say('blast', p, BLASTS.indexOf('lead'), p.id, { r: 0.8 });
+      this.bolt(p, 'bullet', fx, fy, 34, 38, power, { ...how, poise: 2 }, 3, 0.52);
+    } else if (s.id === 'executionshot') {
+      this.say('blast', p, BLASTS.indexOf('contract'), p.id, { r: 0.75 });
+      this.bolt(p, 'bullet', fx, fy, 35, 42, power, { ...how, crit: true, fell: true, fin: true, poise: 2.5 }, 0, 0.45);
+    }
   }
   private work(p: Player, id: string, r: number, el: number) {
     const fx = p.fx, fy = p.fy, x = p.x, y = p.y, a = Math.atan2(fy, fx), /* what other nodes add */ k0 = fedOf(p.b, id), verse = this.verse.get(p.id) ?? 0;
